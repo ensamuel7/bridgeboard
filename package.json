@@ -7,5 +7,7 @@
     "build": "pnpm --filter @bridgeboard/web build",
     "typecheck": "pnpm --filter @bridgeboard/web typecheck",
     "lint": "pnpm --filter @bridgeboard/web lint"
-  }
+  },
+  "author": "Enoch Sutherland",
+  "license": "MIT"
 }

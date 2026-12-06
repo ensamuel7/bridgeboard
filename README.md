@@ -14,7 +14,7 @@ Live updates run on [LiveThing](https://livething.dev), created by [Gyen Abubaka
 
 ## Running it
 
-You need dex 0.9.58, Node 24 with pnpm, and Postgres.
+You need dex 0.9.62, Node 24 with pnpm, and Postgres.
 
 ```sh
 pnpm install
@@ -47,3 +47,7 @@ Dockerfile            one image: the binary, the built app and the queue worker
 ## Deploying
 
 `docker build -t bridgeboard .` makes one image that migrates on start, then serves the app and API on 8000 and LiveThing on 8080, with a queue worker beside them. Route `/live` to port 8080, keep `/app/storage` on a volume for attachments, and set `SEED_DEMO=true` to load the demo team once.
+
+## License
+
+BridgeBoard is created by [Enoch Sutherland](https://github.com/ensamuel7) and released under the [MIT License](LICENSE).
