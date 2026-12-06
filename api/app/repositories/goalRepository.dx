@@ -18,7 +18,6 @@ struct NewGoal {
     boardIds: long[]
 }
 
-// The goal is owned by whoever sets it. An empty status or colour keeps the default.
 fn create(goal: NewGoal, by: User): Goal throws Exception {
     let values: json.Value = {
         teamId: goal.teamId,
@@ -48,7 +47,7 @@ fn create(goal: NewGoal, by: User): Goal throws Exception {
     return saved
 }
 
-// Changes the fields given; boardIds, when given, replace the goal's boards.
+// boardIds, when given, replace the goal's boards.
 fn update(goal: Goal, changes: json.Value, boardIds: long[]?, by: User): Goal throws Exception {
     DB.transaction(fn(): int {
         if (boardIds != null) {

@@ -20,7 +20,6 @@ import "@/app/models/user" as "User"
 import "@/app/repositories/commentRepository" as "CommentRepository"
 import "@/app/repositories/taskRepository" as "TaskRepository"
 
-// What an assistant can do in BridgeBoard, each tool with the input it takes as JSON Schema.
 fn list(): json.Value {
     return [
         tool("list_teams", "The teams you are in, with your role and permissions in each.", {}, []),
@@ -99,7 +98,7 @@ fn list(): json.Value {
     ]
 }
 
-// Runs a tool as the signed-in user, with exactly the permissions they have in the app.
+// Runs with exactly the permissions the user has in the app.
 fn call(me: User, name: string, args: json.Value): json.Value throws Exception {
     switch (name) {
         case "list_teams": {
@@ -183,7 +182,7 @@ private fn moveTask(me: User, args: json.Value): json.Value throws Exception {
     return json.of(TaskResource.make(moved))
 }
 
-// A tool's arguments meet the same rules as the API's request for that change, refused with the first rule broken.
+// Arguments meet the same rules as the API's request for that change.
 private fn ensureValid<T>(args: json.Value, sample: T): void throws Exception {
     let errors: validator.Errors = validator.check(args, sample)
     if (errors.failed()) {

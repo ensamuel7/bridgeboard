@@ -10,7 +10,7 @@ interface CappedListProps<T> {
   render: (items: T[]) => ReactNode;
 }
 
-// Keeps a card to a few rows so cards in a row stay even; the rest open in a sheet that scrolls.
+// Capped so cards in a row stay even; the rest open in a sheet.
 export function CappedList<T>({ items, limit = 6, title, empty, render }: CappedListProps<T>) {
   const [open, setOpen] = useState(false);
 

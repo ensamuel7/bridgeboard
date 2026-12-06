@@ -76,7 +76,6 @@ fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception 
     return response.noContent()
 }
 
-// Fibonacci up to 13 unless the board says otherwise.
 private fn scaleOf(scale: int[]): string {
     if (scale.len() == 0) {
         return "[1,2,3,5,8,13]"

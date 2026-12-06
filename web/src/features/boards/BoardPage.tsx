@@ -21,7 +21,6 @@ import { applyFilters, FiltersBar, noFilters } from "@/features/boards/Filters";
 import { Kanban } from "@/features/boards/Kanban";
 import { BoardSettingsDialog } from "@/features/boards/BoardSettingsDialog";
 
-// Live updates are a nicety, so their state is a quiet dot; a real problem saving work shows in the sidebar instead.
 function LiveDot({ joined }: { joined: boolean }) {
   return (
     <Tooltip content={joined ? "Live: your team's changes appear as they happen" : "Live updates are reconnecting. Your changes still save."}>

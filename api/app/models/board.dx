@@ -49,7 +49,6 @@ fn relations(r: builder.Relations<Board>): void throws Exception {
     relation.belongsToMany(r, "goals", Goal.query())
 }
 
-// A board as lists show it: with its columns and their counts, and its goals.
 fn withColumns(): builder.Query<Board> throws Exception {
     return query().with(["columns", "goals"])
 }
@@ -62,14 +61,13 @@ fn archived(teamId: long): builder.Query<Board> throws Exception {
     return query().where("team_id", teamId).whereNotNull("archived_at").latest("archived_at")
 }
 
-// A board as it opens: its columns, its goals, and the first fifty tasks of each column with their owners and tags.
 fn opened(id: long): Board throws Exception {
     let board: Board = withColumns().findOrFail(id)
     board.tasks = Task.firstOfEachColumn(board.id, perColumn: 50).get()
     return board
 }
 
-// Whether another board in the team already uses the key; except names the board being changed.
+// except names the board being changed.
 fn keyTaken(teamId: long, key: string, except: long = 0): bool throws Exception {
     return query().where("team_id", teamId).where("key", key).where("id !=", except).exists()
 }

@@ -172,10 +172,9 @@ export function AuditPage() {
     [boards, goals, sprints, entries],
   );
 
-  // A different filter starts again from the first page.
   useEffect(() => setPage(1), [filters]);
 
-  // A task's board is not in the log, so it is looked up before opening; a task that has gone since says so.
+  // A task's board is not in the log, so it is looked up first; a task that has gone since says so.
   const openTask = (id: number) =>
     api.tasks
       .get(id)

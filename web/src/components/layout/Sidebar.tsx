@@ -139,7 +139,6 @@ export function Sidebar() {
   );
 }
 
-// Phones get the same navigation in a drawer; following a link closes it.
 export function MobileBar() {
   const [open, setOpen] = useState(false);
   const location = useLocation();

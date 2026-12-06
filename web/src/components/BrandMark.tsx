@@ -1,7 +1,6 @@
 import { useId } from "react";
 import { cn } from "@/lib/utils";
 
-// Two arches on one deck: a small viaduct, and on its side the B of BridgeBoard.
 export const ARCHES = "M8 26.5 A8 8 0 0 1 24 26.5 A8 8 0 0 1 40 26.5";
 
 type Variant = "light" | "dark" | "inverse" | "glyph";
@@ -57,7 +56,6 @@ interface LockupProps {
   textClassName?: string;
 }
 
-// The mark beside the wordmark, for the login screen and anywhere the name needs saying.
 export function BrandLockup({ size = 28, variant = "light", className, textClassName }: LockupProps) {
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>

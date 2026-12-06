@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-// Renders a small, safe subset: paragraphs, headings, "- " and "1. " lists, fenced code, **bold**, `code` and links. No HTML is ever injected.
+// A small, safe subset; no HTML is ever injected.
 function inline(text: string): ReactNode[] {
   const parts: ReactNode[] = [];
   const pattern = /(\*\*[^*]+\*\*|`[^`]+`|https?:\/\/[^\s)]+)/g;

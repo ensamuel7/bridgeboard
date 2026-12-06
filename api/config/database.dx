@@ -15,7 +15,7 @@ fn load(): void {
     config.set("database.connections.postgres.database", env.get("DB_DATABASE", "savy"))
     config.set("database.connections.postgres.username", env.get("DB_USERNAME", "savy"))
     config.set("database.connections.postgres.password", env.get("DB_PASSWORD"))
-    // disable, prefer or require; unset is no TLS to this machine and prefer to any other.
+    // disable, prefer or require; unset means no TLS to localhost and prefer elsewhere.
     config.set("database.connections.postgres.sslmode", env.get("DB_SSLMODE"))
 
     config.set("database.connections.mysql.driver", "mysql")

@@ -15,7 +15,7 @@ struct Secrets {
     twoFactorRecoveryCodes: string?
 }
 
-// Starts two-factor for a user: a new secret, kept encrypted, which signs nothing in until a code from it is confirmed.
+// The new secret signs nothing in until a code from it is confirmed.
 fn begin(userId: long): string throws Exception {
     let secret: string = crypto.randomBase32(20)
     users(userId).update({
@@ -35,7 +35,6 @@ fn otpauthUrl(email: string, secret: string): string {
         "&issuer=BridgeBoard&algorithm=SHA1&digits=6&period=30"
 }
 
-// Turns two-factor on once the user proves their app has the secret, and hands back recovery codes, shown this once.
 fn confirm(userId: long, code: string): string[] throws Exception {
     if (!verify(userId, code)) {
         return []
@@ -65,9 +64,8 @@ fn disable(userId: long): void throws Exception {
     token.forget(userId)
 }
 
-// A code from the step before or after counts too, so a phone clock a little out stops nobody. Each step's code works
-// once: a step no later than the last one accepted is refused, and taking a step is one conditional write, so two
-// requests racing with the same code cannot both pass.
+// Adjacent steps count, for clock drift. Taking a step is one conditional write, so two requests racing
+// with the same code cannot both pass.
 fn verify(userId: long, code: string): bool throws Exception {
     let given: string = code.trim().replace(" ", "")
     if (given.len() != 6) {
@@ -91,8 +89,7 @@ fn verify(userId: long, code: string): bool throws Exception {
     return false
 }
 
-// Each recovery code works once. The codes are replaced only if nobody changed them since they were read, so the same
-// code sent twice at once is spent once; a lost race reads them again.
+// Replaced only if unchanged since read, so one code sent twice at once is spent once.
 fn useRecoveryCode(userId: long, code: string): bool throws Exception {
     let given: string = code.trim().toLower()
     if (given.isEmpty()) {

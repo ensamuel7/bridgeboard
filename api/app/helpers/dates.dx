@@ -9,12 +9,10 @@ struct Week {
 
 const DAY: long = 86400
 
-// A timestamp column's value for this moment, as the database stores it.
 fn now(): string {
     return stamp(time.unixNow())
 }
 
-// A timestamp column's value for the moment this many seconds ago.
 fn ago(seconds: int): string {
     let at: long = time.unixNow() - num.toLong(seconds)
     return stamp(at)
@@ -33,7 +31,6 @@ fn day(at: long): string {
     return time.format(at, "%Y-%m-%d")
 }
 
-// The Monday-to-Sunday week: this one for 0, next for 1.
 fn week(ahead: int = 0): Week {
     let now: long = time.unixNow()
     let weekday: long = str.toLong(time.format(now, "%u"))
@@ -41,7 +38,6 @@ fn week(ahead: int = 0): Week {
     return Week { start: day(monday), end: day(monday + 6 * DAY) }
 }
 
-// The week a client names: "next", or this one for anything else.
 fn weekNamed(which: string): Week {
     if (which == "next") {
         return week(ahead: 1)
@@ -62,12 +58,12 @@ fn monthEnd(): string {
     return time.format(now, "%Y-%m-") + "${last}"
 }
 
-// Whether one YYYY-MM-DD date comes before another; written that way, the dates order as numbers.
+// Written YYYY-MM-DD, dates order as numbers.
 fn before(a: string, b: string): bool {
     return str.toLong(a.replace("-", "")) < str.toLong(b.replace("-", ""))
 }
 
-// A real calendar date written YYYY-MM-DD: 2026-02-30 is not one.
+// The date must exist: 2026-02-30 does not.
 fn isDay(text: string): bool {
     if (text.len() != 10 || text.charAt(4) != '-' || text.charAt(7) != '-') {
         return false
@@ -89,7 +85,6 @@ fn isDay(text: string): bool {
     return date <= monthLength(year, month)
 }
 
-// Whole days from one YYYY-MM-DD date to another, negative when to comes first.
 fn daysBetween(from: string, to: string): long {
     return dayNumber(to) - dayNumber(from)
 }

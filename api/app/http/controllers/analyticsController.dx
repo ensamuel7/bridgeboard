@@ -6,8 +6,7 @@ import "@/app/helpers/dates"
 import "@/app/models/analytics" as "Analytics"
 import "@/app/models/user" as "User"
 
-// The team's numbers for ?from=&to= (YYYY-MM-DD), the last eight weeks unless the request names a range. The queries
-// are independent, so each runs on its own connection at the same time and the page waits for the slowest, not the sum.
+// The queries are independent, so each runs on its own connection at the same time.
 fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let range: Analytics.Range = rangeOf(req)
 
@@ -54,7 +53,7 @@ fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     })
 }
 
-// At most two years, so one request cannot ask the database to walk the whole history.
+// At most two years, so one request cannot walk the whole history.
 private fn rangeOf(req: http.HttpRequest): Analytics.Range throws Exception {
     let from: string = request.query(req, "from", dates.daysAgo(56))
     let to: string = request.query(req, "to", dates.today())

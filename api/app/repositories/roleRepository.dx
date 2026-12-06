@@ -23,8 +23,7 @@ fn create(
     return role
 }
 
-// Owner never changes, so a team can never lock itself out. The other built-in roles can take different permissions
-// but keep their names. Grants left null keep the role's permissions.
+// Owner never changes, so a team can never lock itself out; other built-in roles keep their names.
 fn update(role: permission.Role, changes: json.Value, grants: string[]?, by: User): permission.Role throws Exception {
     response.abortIf(role.name == "Owner", 409, "The Owner role cannot be changed.")
     roles.ensureNotOwnRole(by.id, role)

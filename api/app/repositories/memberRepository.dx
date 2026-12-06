@@ -10,13 +10,13 @@ import "@/app/helpers/dates"
 import "@/app/helpers/live"
 import "@/app/helpers/roles"
 
-// Puts a user in a team with a role, or changes the role of one already in it.
+// Also changes the role of someone already in the team.
 fn join(teamId: long, userId: long, roleId: long): void throws Exception {
     DB.table("team_members").upsert({ teamId: teamId, userId: userId, createdAt: dates.now() }, ["team_id", "user_id"])
     permission.syncRole(userId, roleId, teamId)
 }
 
-// The team's owner always keeps the Owner role, so a team can never be left without one.
+// The owner always keeps the Owner role, so a team is never left without one.
 fn changeRole(team: Team, userId: long, roleId: long, by: User): Member throws Exception {
     let role: permission.Role = roles.roleOf(team.id, roleId)
     response.abortIf(userId == team.ownerId && role.name != "Owner", 409, "The team's owner keeps the Owner role.")

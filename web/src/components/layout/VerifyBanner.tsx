@@ -14,7 +14,7 @@ function dismissedBefore() {
   }
 }
 
-// Shown until the address is verified; dismissing it lasts for this tab's visit only, since invitations still wait on it.
+// Dismissing lasts this visit only, since invitations still wait on verification.
 export function VerifyBanner() {
   const { data: me } = useMe();
   const [dismissed, setDismissed] = useState(dismissedBefore);

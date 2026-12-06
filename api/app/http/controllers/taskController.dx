@@ -11,8 +11,7 @@ import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
 import "@/app/repositories/taskRepository" as "TaskRepository"
 
-// A task sent again with a clientId already seen, as an offline client replaying its queue does, comes back as it is
-// rather than twice.
+// An offline client replaying its queue gets the existing task back rather than a second one.
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, tasks.SaveTask {})
 
@@ -40,8 +39,7 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     return response.ok(TaskResource.make(updated))
 }
 
-// A column that asks for confirmation answers 409 until the move says it was confirmed, so a client shows the question
-// first.
+// A column that asks for confirmation answers 409 until the move says confirmed, so the client asks first.
 fn move(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, tasks.Move {})
 

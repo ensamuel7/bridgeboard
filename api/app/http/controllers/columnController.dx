@@ -11,7 +11,6 @@ import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
 import "@/app/repositories/columnRepository" as "ColumnRepository"
 
-// A column's tasks fifty at a time, in board order: ?page=2 for the next fifty.
 fn tasks(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let page = Task.inColumn(request.id(req, "column")).paginate(req, 50)
     return response.ok(resource.paginated(page, TaskResource.make))

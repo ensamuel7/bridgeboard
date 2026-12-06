@@ -98,7 +98,6 @@ export function DateRange({ preset, custom, onPreset, onCustom }: DateRangeProps
   );
 }
 
-// Keeps a custom range within two years by moving the other end, so the request is always one the API accepts.
 function clamp(range: Range, changed: "from" | "to"): Range {
   const from = parseDate(range.from);
   const to = parseDate(range.to);

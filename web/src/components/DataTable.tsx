@@ -8,7 +8,7 @@ export interface DataColumn<T> {
   cell: (row: T) => ReactNode;
   className?: string;
   sortable?: boolean;
-  // On phones each row becomes a card: one column titles it, the rest are labelled lines unless hidden here.
+  // On phones rows become cards; this leaves the column off them.
   hideOnMobile?: boolean;
 }
 
@@ -26,7 +26,7 @@ interface DataTableProps<T> {
   empty?: ReactNode;
   busy?: boolean;
   caption: string;
-  // The column that titles each card on phones; the first column when not given.
+  // The column that titles each card on phones; the first when not given.
   mobileLead?: string;
 }
 
@@ -35,7 +35,6 @@ function SortIcon({ active, direction }: { active: boolean; direction: Sort["dir
   return direction === "asc" ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />;
 }
 
-// A plain table with a sticky header on wide screens, and the same rows as stacked cards on phones.
 export function DataTable<T>({ rows, columns, rowKey, sort, onSort, empty, busy, caption, mobileLead }: DataTableProps<T>) {
   if (rows.length === 0) return <>{empty}</>;
 

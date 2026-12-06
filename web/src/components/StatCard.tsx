@@ -50,7 +50,6 @@ export function Sparkline({ values, width = 64, height = 28 }: { values: number[
   );
 }
 
-// A ring for one value against a target: done inside planned, with capacity as a tick when given.
 export function ProgressRing({ value, total, capacity, size = 56 }: { value: number; total: number; capacity?: number; size?: number }) {
   const stroke = 6;
   const r = (size - stroke) / 2;

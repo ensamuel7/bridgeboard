@@ -9,7 +9,7 @@ import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
 import "@/app/repositories/attachmentRepository" as "AttachmentRepository"
 
-// The file is the request's body.
+// The file is the raw request body.
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let upload: request.UploadedFile? = request.file(req)
     if (upload == null) {

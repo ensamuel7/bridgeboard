@@ -43,8 +43,7 @@ fn register(): void {
         route.post("/verify-email", AuthController.verifyEmail)
     })
 
-    // Every route below needs a signed-in user. .can() asks app/gates/membership.dx whether they may do that in the
-    // team the URL is about.
+    // .can() checks app/gates/membership.dx against the team the URL names.
     let api = route.guard(token.user).prefix("/api").middleware(limits()).authorizeWith(membership.check)
 
     let me = api.prefix("/me")
@@ -72,7 +71,7 @@ fn register(): void {
     api.post("/teams", TeamController.store)
 
     let team = api.prefix("/teams/:team")
-    // Each analytics request runs nine queries over up to two years, so it has a tighter budget of its own.
+    // Each analytics request runs nine queries over up to two years, so it gets a tighter limit.
     team.middleware([rateLimiter.throttle(20, 60)]).get("/analytics", AnalyticsController.show).can("view")
     team.get("/", TeamController.show).can("view")
     team.patch("/", TeamController.update).can("team.manage")
@@ -153,7 +152,6 @@ fn register(): void {
     route.fallback(SpaController.serve)
 }
 
-// Requests a minute for each token; APP_RATE_LIMIT=0 turns the limit off.
 private fn limits(): route.Middleware[] {
     let perMinute: int = config.integer("app.rate_limit", 240)
     let around: route.Middleware[] = []

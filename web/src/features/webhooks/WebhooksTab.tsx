@@ -145,7 +145,7 @@ function RotateSheet({ team, hook, open, onOpenChange }: { team: Team; hook: Web
   );
 }
 
-// Pings are delivered by the queue worker, so poll briefly until the new delivery shows up.
+// Pings are delivered by the queue worker, so poll briefly until the delivery shows up.
 function awaitingPing(deliveries: Delivery[] | undefined, pingedAt: number | null) {
   if (pingedAt === null || Date.now() - pingedAt > 15_000) return false;
 

@@ -2,8 +2,7 @@ import "file"
 import "http"
 import "savy/http/response"
 
-// The React app: a file under public/ when the path names one, and index.html for the app's own paths, so a reload on
-// /boards/3 works. Built files carry a hash in their names, so they are cached for a year.
+// App paths get index.html so a reload works; built files carry a hash in their names, so they cache for a year.
 fn serve(req: http.HttpRequest): http.HttpResponse {
     if (req.path.startsWith("/api/")) {
         return response.notFound()

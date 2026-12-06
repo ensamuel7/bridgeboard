@@ -2,7 +2,7 @@ import { Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/ui/tooltip";
 
-// Says "this opens" on rows and cards that are links: shown on hover and keyboard focus, always on touch screens.
+// Always shown on touch screens, which have no hover.
 export function OpenHint({ label, className }: { label: string; className?: string }) {
   return (
     <Tooltip content={label}>
@@ -19,6 +19,5 @@ export function OpenHint({ label, className }: { label: string; className?: stri
   );
 }
 
-// The hover and focus treatment shared by every clickable row and card.
 export const clickable =
   "group cursor-pointer outline-none transition-[background-color,border-color,box-shadow,transform] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background";

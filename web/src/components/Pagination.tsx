@@ -2,7 +2,6 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn, pluralize } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
-// Page numbers with the first, last and neighbours of the current page, gaps elsewhere.
 function pages(current: number, last: number): (number | "gap")[] {
   const wanted = new Set([1, last, current - 1, current, current + 1].filter((p) => p >= 1 && p <= last));
   const sorted = [...wanted].sort((a, b) => a - b);

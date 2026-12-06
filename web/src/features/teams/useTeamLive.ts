@@ -9,7 +9,6 @@ import { api } from "@/lib/api";
 import { session } from "@/lib/session";
 import { useMe } from "@/features/auth/useMe";
 
-// Goals, sprints and the list of boards change for the whole team, so the app listens on the team's channel while it is open.
 export function useTeamLive(teamId: Id) {
   const queries = useQueryClient();
   const { data: me } = useMe();
@@ -18,7 +17,6 @@ export function useTeamLive(teamId: Id) {
   useEffect(() => {
     if (!teamId || !me) return;
 
-    // Removed from the team, or the team is gone: forget what was cached for it and move to another team, or to the no-team screen.
     const leaveTeam = async (id: Id, reason: string) => {
       const name = queries.getQueryData<Team[]>(keys.teams)?.find((t) => t.id === id)?.name ?? "the team";
 

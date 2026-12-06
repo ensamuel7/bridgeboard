@@ -13,7 +13,6 @@ fn editable(): string[] {
     return ["name", "color", "isDone", "requiresConfirmation", "wipLimit"]
 }
 
-// A new column goes after the board's last one.
 fn create(board: Board, name: string, fields: json.Value, by: User): Column throws Exception {
     let position: long = Column.onBoard(board.id).count()
     let values: json.Value = arr.merge(fields, { boardId: board.id, name: name.trim(), position: position })
@@ -49,7 +48,6 @@ fn delete(column: Column, by: User): void throws Exception {
     BoardUpdated.dispatch(board, by)
 }
 
-// The columns take the order of the ids given.
 fn reorder(board: Board, ids: long[], by: User): Column[] throws Exception {
     DB.transaction(fn(): int {
         for (let i: int = 0; i < ids.len(); i++) {

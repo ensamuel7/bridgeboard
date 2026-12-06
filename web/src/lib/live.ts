@@ -51,7 +51,6 @@ interface BridgeBoardSocket {
   };
 }
 
-// Where to connect comes from the server, which knows how live updates are routed in each place it runs.
 async function liveUrl(): Promise<string> {
   const configured = import.meta.env.VITE_LIVE_URL as string | undefined;
 
@@ -93,8 +92,8 @@ export function liveSocket(): Promise<LiveSocket> {
 
 let lastCheck = 0;
 
-// The server closes the sockets of a revoked token, or of other sessions after a password change. Asking /me settles which it was:
-// a 401 there signs this browser out through the usual clean-up, and anything else is an ordinary drop that reconnects.
+// The server closes the sockets of a revoked token. A 401 from /me signs this browser out; anything else is an
+// ordinary drop that reconnects.
 function checkStillSignedIn() {
   if (!session.token() || Date.now() - lastCheck < 5000) return;
 
@@ -102,7 +101,7 @@ function checkStillSignedIn() {
   void api.me.get().catch(() => undefined);
 }
 
-// Runs setup once the socket exists and returns the cleanup, which also covers unmounting before it got that far.
+// The cleanup also covers unmounting before the socket exists.
 export function withLive(setup: (socket: LiveSocket) => () => void): () => void {
   let cancelled = false;
   let cleanup = () => undefined as void;

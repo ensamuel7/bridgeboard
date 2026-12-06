@@ -9,7 +9,6 @@ export interface BarItem {
   detail: string;
 }
 
-// Horizontal bars for ranked categories: label on the left, value at the end, the detail on hover.
 export function BarList({ items, empty }: { items: BarItem[]; empty: string }) {
   const max = Math.max(...items.map((i) => i.value), 1);
 

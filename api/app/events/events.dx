@@ -12,8 +12,6 @@ import "@/app/listeners/liveUpdates"
 import "@/app/listeners/sendToWebhooks"
 import "@/app/listeners/notifyPeople"
 
-// Board viewers see every change on the board live, the whole team sees goals, sprints and the board list change, the
-// team's webhooks get the events they subscribed to, and the people who own a task are notified.
 fn register(): void {
     event.listen(TaskCreated.name(), [liveUpdates.toBoard, sendToWebhooks.handle])
     event.listen(TaskUpdated.name(), [liveUpdates.toBoard, sendToWebhooks.handle])

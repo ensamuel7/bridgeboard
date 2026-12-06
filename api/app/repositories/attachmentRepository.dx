@@ -14,8 +14,7 @@ struct NewAttachment {
     contents: string
 }
 
-// The file is kept under a random name, so a name the uploader chose never reaches the disk's paths. It is written
-// first and taken away again if its row cannot be, so no file is left that nothing points to.
+// A random stored name keeps uploader-chosen names out of disk paths; the file is removed if its row fails.
 fn attach(task: Task, file: NewAttachment, by: User): Attachment throws Exception {
     let path: string = "attachments/${task.id}/" + Str.uuid()
     response.abortUnless(storage.put(path, file.contents), 500, "The file could not be saved.")

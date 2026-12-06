@@ -2,7 +2,7 @@ import "savy/auth/permission"
 import "savy/http/response"
 import "@/app/models/team" as "Team"
 
-// Every permission BridgeBoard checks. A role holds some of these, or "*", or a family such as "tasks.*".
+// A role holds some of these, or "*", or a family such as "tasks.*".
 fn catalog(): string[] {
     return [
         "team.manage",
@@ -26,7 +26,6 @@ fn catalog(): string[] {
     ]
 }
 
-// Gives a new team its four roles and returns the Owner one, for whoever made the team.
 fn createDefaults(teamId: long): permission.Role throws Exception {
     let owner = permission.createRole("Owner", ["*"], teamId, "Everything, including deleting the team.")
     permission.createRole(
@@ -61,7 +60,7 @@ fn isSystem(name: string): bool {
     return builtIn.contains(name)
 }
 
-// A role the team can hand out: one of its own.
+// Only the team's own roles, so another team's cannot be handed out.
 fn roleOf(teamId: long, roleId: long): permission.Role throws Exception {
     let role: permission.Role = permission.findRole(roleId)
     response.abortIf(role.teamId != teamId, 422, "That role belongs to another team.")
@@ -74,8 +73,7 @@ fn ensureKnown(grants: string[]): void throws Exception {
     }
 }
 
-// Nobody hands out more than they hold: every grant must be one the giver's own permissions allow, and "*" only the
-// team's owner can give. Refused with 403.
+// Nobody grants more than they hold, and only the owner can grant "*".
 fn ensureGrantable(by: long, teamId: long, grants: string[]): void throws Exception {
     let team: Team = Team.findOrFail(teamId)
     if (by == team.ownerId) {
@@ -93,16 +91,14 @@ fn ensureGrantable(by: long, teamId: long, grants: string[]): void throws Except
     }
 }
 
-// Giving someone a role, by invitation or by changing theirs: the Owner role is the team owner's to give, and the
-// role may hold nothing the giver lacks.
+// Only the owner gives the Owner role.
 fn ensureCanGive(by: long, teamId: long, role: permission.Role): void throws Exception {
     let team: Team = Team.findOrFail(teamId)
     response.abortIf(role.name == "Owner" && by != team.ownerId, 403, "Only the team's owner can give the Owner role.")
     ensureGrantable(by, teamId, role.permissions)
 }
 
-// Whether someone may act on another member: the owner may on anyone, anyone else only on a member whose permissions
-// their own cover, so an Admin cannot demote or remove someone who can do more than they can.
+// So an Admin cannot demote or remove someone who can do more than they can.
 fn ensureOutranks(by: long, teamId: long, userId: long): void throws Exception {
     let team: Team = Team.findOrFail(teamId)
     if (by == team.ownerId) {
@@ -119,7 +115,7 @@ fn ensureOutranks(by: long, teamId: long, userId: long): void throws Exception {
     }
 }
 
-// A role someone holds is theirs to keep as it is: only the owner can change the permissions of a role they hold.
+// Only the owner can change the permissions of a role they hold.
 fn ensureNotOwnRole(by: long, role: permission.Role): void throws Exception {
     let team: Team = Team.findOrFail(role.teamId)
     if (by == team.ownerId) {

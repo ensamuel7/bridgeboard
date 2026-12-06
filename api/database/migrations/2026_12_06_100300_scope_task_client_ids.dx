@@ -2,7 +2,6 @@ import "savy/config/config"
 import "savy/database/schema"
 import "savy/database/db" as "DB"
 
-// A clientId is the creator's own, on one board: the same one from someone else makes a new task, not theirs.
 fn up(): void throws Exception {
     dropGlobalUnique()
     schema.table("tasks", fn(table: &schema.Blueprint): void {

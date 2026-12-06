@@ -1,13 +1,11 @@
 import "savy/config/config"
 import "savy/http/client" as "Http"
 
-// Whether the app may call the URL: only an address on the internet, unless WEBHOOKS_ALLOW_PRIVATE lets a local
-// receiver in development.
 fn allows(url: string): bool {
     return config.boolean("webhooks.allow_private") || Http.isPublic(url)
 }
 
-// A request to somewhere a team member named, pinned to an address checked as public when it is sent.
+// Pinned to an address checked as public when sent, so DNS cannot swap in a private one.
 fn request(): Http.PendingRequest {
     let pending: Http.PendingRequest = Http.request()
     if (!config.boolean("webhooks.allow_private")) {

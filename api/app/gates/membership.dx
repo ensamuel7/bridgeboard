@@ -15,7 +15,6 @@ import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
 import "@/app/models/webhook" as "Webhook"
 
-// Every route's .can() asks here, about the record the route names.
 fn check(req: http.HttpRequest, me: User, ability: string): void throws Exception {
     foreach (
         ["team", "board", "column", "task", "comment", "attachment", "goal", "sprint", "tag", "webhook", "role"] as kind
@@ -29,9 +28,7 @@ fn check(req: http.HttpRequest, me: User, ability: string): void throws Exceptio
     response.abort(404)
 }
 
-// Whether the user may do the ability to a record, answering with its team. Being in a team is holding a role there, so
-// someone with no permissions in it is not a member and is told the record does not exist. "view" needs membership
-// alone.
+// Holding no role in the team means not a member, so the record reads as not found.
 fn authorize(me: User, kind: string, id: long, ability: string): long throws Exception {
     let teamId: long = rememberedTeamOf(kind, id)
     let granted: string[] = permission.permissionsOf(me.id, teamId)
@@ -40,7 +37,7 @@ fn authorize(me: User, kind: string, id: long, ability: string): long throws Exc
     return teamId
 }
 
-// A record never changes team, so its team is remembered: most requests then reach the controller without a query here.
+// A record never changes team, so caching it skips a query on most requests.
 fn rememberedTeamOf(kind: string, id: long): long {
     let team: string = memo.remember("team-of:" + kind + ":" + id, 300, fn(): string {
         return "${teamOf(kind, id)}"
@@ -49,7 +46,6 @@ fn rememberedTeamOf(kind: string, id: long): long {
     return str.toLong(team)
 }
 
-// The team a record belongs to: each model knows its own.
 fn teamOf(kind: string, id: long): long throws Exception {
     switch (kind) {
         case "team": {

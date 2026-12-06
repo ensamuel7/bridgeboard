@@ -3,8 +3,6 @@ import "num"
 import "time"
 import "savy/routing/route"
 
-// How long the app took to answer, as a Server-Timing header the browser's network panel shows. Applied in
-// bootstrap/app.dx.
 fn handle(req: http.HttpRequest, next: route.Handler): http.HttpResponse {
     let started: long = time.nowNs()
     let res: http.HttpResponse = next(req)

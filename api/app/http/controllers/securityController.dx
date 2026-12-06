@@ -28,7 +28,7 @@ fn confirmTwoFactor(req: http.HttpRequest, me: User): http.HttpResponse throws E
     return response.ok({ recoveryCodes: codes })
 }
 
-// Turning two-factor off takes the password and a current code, so a session left open is not enough.
+// Takes the password and a current code, so a session left open is not enough.
 fn disableTwoFactor(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, auth.DisableTwoFactor {})
 
@@ -44,8 +44,7 @@ fn disableTwoFactor(req: http.HttpRequest, me: User): http.HttpResponse throws E
     return response.noContent()
 }
 
-// Personal tokens for scripts and integrations; the browser's own sign-ins, which carry the session ability, are not
-// listed.
+// The browser's own sign-ins, which carry the session ability, are left out.
 fn tokens(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let personal: warden.Token[] = []
     foreach (warden.getTokens(me.id) as t) {

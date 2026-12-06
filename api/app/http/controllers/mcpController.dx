@@ -4,7 +4,6 @@ import "savy/http/response"
 import "@/app/mcp/tools"
 import "@/app/models/user" as "User"
 
-// BridgeBoard as an MCP server, over HTTP: JSON-RPC 2.0 requests signed in with a personal API token, answered as JSON.
 fn handle(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let message: json.Value = json.decode(req.body)
     let method: string = message["method"].asString()
@@ -38,7 +37,7 @@ fn handle(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     return failure(message, -32601, "There is no method named " + method + ".")
 }
 
-// A tool that fails tells the assistant why in its result, as MCP asks, rather than as a protocol error.
+// A failing tool says why in its result, as MCP asks, rather than as a protocol error.
 private fn called(message: json.Value, me: User): http.HttpResponse throws Exception {
     let params: json.Value = message["params"]
     try {

@@ -20,7 +20,7 @@ import "@/app/events/taskAssigned" as "TaskAssigned"
 import "@/app/helpers/dates"
 import "@/app/helpers/audit"
 
-// A task to make. Optional fields left null are null in the database; an empty priority is medium.
+// An empty priority means medium.
 struct NewTask {
     title: string
     columnId: long?
@@ -40,8 +40,7 @@ fn editable(): string[] {
     return ["title", "description", "priority", "points", "dueOn", "sprintId", "goalId"]
 }
 
-// A new task goes to the bottom of its column, the board's first unless one is named, and takes the board's next
-// number. One made straight into a done column is completed.
+// A task created straight into a done column starts completed.
 fn create(board: Board, task: NewTask, by: User): Task throws Exception {
     let column: Column = columnFor(board, task.columnId)
     ensurePoints(board, json.of(task.points))
@@ -99,7 +98,6 @@ fn create(board: Board, task: NewTask, by: User): Task throws Exception {
     return saved
 }
 
-// Changes the fields given, and writes a line of history for each one whose value changed.
 fn update(task: Task, changes: json.Value, by: User): Task throws Exception {
     let board: Board = Board.findOrFail(task.boardId)
     ensurePoints(board, changes["points"])
@@ -127,7 +125,6 @@ fn needsConfirmation(task: Task, column: Column, confirmed: bool): bool {
     return column.id != task.columnId && column.requiresConfirmation && !confirmed
 }
 
-// Moves a task to a column and a place in it. Moving into a done column completes it; moving out reopens it.
 fn move(task: Task, column: Column, position: double, note: string, by: User): Task throws Exception {
     response.abortIf(column.boardId != task.boardId, 422, "That column is on another board.")
 
@@ -201,7 +198,6 @@ fn delete(task: Task, by: User): void throws Exception {
     TaskDeleted.dispatch(task, by)
 }
 
-// Saving the owners a task already has, in any order, changes nothing and records nothing.
 private fn sameOwners(task: Task, userIds: long[], primaryId: long?): bool {
     if (task.assignees.len() != userIds.len()) {
         return false
@@ -225,7 +221,7 @@ private fn ownerIds(task: Task): long[] {
     return ids
 }
 
-// Everyone given must be in the team. With no primary named, or one not among them, the first owns the task.
+// With no primary named, or one not among them, the first user owns the task.
 private fn syncAssignees(task: Task, teamId: long, userIds: long[], primaryId: long?): void throws Exception {
     let primary: long = 0
     if (userIds.len() > 0) {
@@ -277,7 +273,6 @@ private fn bottomOf(column: Column): double throws Exception {
     return last.position
 }
 
-// Each check takes the value as sent, null or absent when there is nothing to check.
 private fn ensurePoints(board: Board, points: json.Value): void throws Exception {
     if (points.asInt() == 0 || board.allowCustomPoints) {
         return
@@ -315,7 +310,7 @@ private fn ensureGoal(teamId: long, goalId: json.Value): void throws Exception {
     }
 }
 
-// Moving into a done column completes a task, keeping when it was first completed; moving out reopens it.
+// Keeps when the task was first completed.
 private fn placement(column: Column, position: double, completedAt: string?): json.Value {
     if (!column.isDone) {
         return { columnId: column.id, position: position, completedAt: null }
@@ -357,7 +352,7 @@ private fn shownBefore(task: Task, field: string): string {
     return ""
 }
 
-// A value as history shows it: nothing for null or zero, so clearing a field reads as emptying it.
+// Null and zero show as nothing, so clearing a field reads as emptying it.
 private fn shown(v: json.Value): string {
     if (v.isNull()) {
         return ""

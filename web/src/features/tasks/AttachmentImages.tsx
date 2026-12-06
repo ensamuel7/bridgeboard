@@ -16,7 +16,6 @@ function useBlob(attachment: Attachment) {
   return useQuery({ queryKey: keys.attachmentBlob(attachment.id), queryFn: () => attachmentBlob(attachment), staleTime: Infinity, gcTime: 10 * 60_000 });
 }
 
-// An object URL for the cached blob, revoked when the image leaves the screen.
 function useObjectUrl(blob: Blob | undefined) {
   const [url, setUrl] = useState<string | null>(null);
 

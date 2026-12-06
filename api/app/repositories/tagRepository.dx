@@ -4,7 +4,6 @@ import "@/app/models/tag" as "Tag"
 import "@/app/models/user" as "User"
 import "@/app/helpers/audit"
 
-// A tag's name is its own in the team.
 fn create(teamId: long, name: string, color: string): Tag throws Exception {
     let named: string = name.trim()
     if (Tag.inTeam(teamId).where("name", named).exists()) {

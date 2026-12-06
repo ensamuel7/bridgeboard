@@ -15,7 +15,6 @@ interface ListToolbarProps<F extends string, S extends string> {
   onSort: (value: S) => void;
 }
 
-// Search, a status filter and a sort, laid out the same on every list page.
 export function ListToolbar<F extends string, S extends string>({ search, onSearch, placeholder, filters, filter, onFilter, sorts, sort, onSort }: ListToolbarProps<F, S>) {
   return (
     <div className="flex flex-wrap items-center gap-2">

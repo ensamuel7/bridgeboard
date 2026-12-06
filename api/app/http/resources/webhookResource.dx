@@ -41,7 +41,6 @@ fn make(w: Webhook): WebhookResource {
     }
 }
 
-// The secret is shown once, when the webhook is made; it is kept encrypted after that.
 fn created(w: Webhook, secret: string): CreatedWebhook {
     return CreatedWebhook {
         id: w.id,

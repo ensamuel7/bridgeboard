@@ -23,7 +23,6 @@ export const families: Record<string, Family> = {
 
 export const fallbackFamily: Family = { key: "other", label: "Other", icon: KeyRound, tone: "bg-muted text-muted-foreground" };
 
-// What each action did, as the verb in "Ada archived the board Platform API".
 export const verbs: Record<string, { verb: string; noun: string; label: string }> = {
   "team.renamed": { verb: "renamed", noun: "the team to", label: "Team renamed" },
   "member.joined": { verb: "joined", noun: "the team", label: "Member joined" },

@@ -3,7 +3,6 @@ import "@/app/models/assignee" as "Assignee"
 import "@/app/models/user" as "User"
 import "@/app/services/notificationService" as "NotificationService"
 
-// The people who own a task hear when it moves or someone comments on it.
 fn taskMoved(e: json.Value): void throws Exception {
     let task: json.Value = e["data"]
     NotificationService.sendAll(
@@ -24,7 +23,6 @@ fn taskCommented(e: json.Value): void throws Exception {
     NotificationService.sendAll(owners(taskId), message(e, "TaskCommented", actor(e) + " commented", body), actorOf(e))
 }
 
-// Everyone assigned is told, whether newly or again; the person assigning is not.
 fn taskAssigned(e: json.Value): void throws Exception {
     let task: json.Value = e["data"]
     let assignees: json.Value = task["assignees"]

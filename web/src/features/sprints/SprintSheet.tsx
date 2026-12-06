@@ -17,7 +17,6 @@ interface SprintSheetProps {
   onOpenChange: (open: boolean) => void;
 }
 
-// A new sprint starts the Monday after the last one ends, or this Monday, and runs two weeks.
 function defaults(after?: Sprint) {
   const start = after ? mondayOf(addDays(parseDate(after.endsOn), 3)) : mondayOf(new Date());
   return { startsOn: toIsoDate(start), endsOn: toIsoDate(addDays(start, 11)) };

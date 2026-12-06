@@ -11,13 +11,13 @@ import "@/app/models/user" as "User"
 import "@/app/helpers/audit"
 import "@/app/helpers/outbound"
 
-// A webhook with its secret in the clear, which is shown this once.
+// Holds the secret in the clear, shown only this once.
 struct Created {
     hook: Webhook
     secret: string
 }
 
-// The secret is kept encrypted, so it can still sign deliveries.
+// Encrypted rather than hashed, since deliveries still need it to sign.
 fn create(teamId: long, url: string, events: string[], by: User): Created throws Exception {
     ensureEvents(events)
     ensureReachable(url)
@@ -36,7 +36,7 @@ fn create(teamId: long, url: string, events: string[], by: User): Created throws
     return Created { hook: hook, secret: secret }
 }
 
-// Changes the fields given; events, when given, replace the webhook's own.
+// events, when given, replace the webhook's own.
 fn update(hook: Webhook, changes: json.Value, events: string[]?): Webhook throws Exception {
     let values: json.Value = changes
     if (changes.has("url")) {
@@ -51,7 +51,6 @@ fn update(hook: Webhook, changes: json.Value, events: string[]?): Webhook throws
     return Webhook.updateOrFail(hook.id, values)
 }
 
-// A new secret replaces the old one at once, for a secret that leaked; shown this once, as when the webhook was made.
 fn rotateSecret(hook: Webhook, by: User): Created throws Exception {
     let secret: string = newSecret()
     let saved: Webhook = Webhook.updateOrFail(hook.id, { secret: crypt.encrypt(secret) })
@@ -84,7 +83,6 @@ private fn newSecret(): string {
     return "whsec_" + crypto.randomHex(24)
 }
 
-// A webhook calls only addresses on the internet, never this server's own network.
 private fn ensureReachable(url: string): void throws Exception {
     if (!outbound.allows(url)) {
         validator.reject("url", "Webhooks can only call public internet addresses.")

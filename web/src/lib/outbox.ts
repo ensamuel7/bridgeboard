@@ -94,7 +94,7 @@ function dropOthers() {
 }
 
 export const outbox = {
-  // Sends now when it can; queues it when the network is not there, so the caller can keep its optimistic change.
+  // Queues when the network is not there, so the caller can keep its optimistic change.
   async perform<T>(op: Operation): Promise<T | undefined> {
     if (queue.length > 0 || !navigator.onLine) {
       enqueue(op);
@@ -169,8 +169,8 @@ export const outbox = {
   status: () => status,
 };
 
-// The browser's online event only covers the network going away. A server that is down or restarting looks the same from
-// here, so retry on a backoff, and as soon as the tab is looked at again.
+// The online event only covers losing the network; a server that is down looks the same, so retry on a backoff
+// and when the tab is looked at again.
 const firstRetry = 2_000;
 let retryDelay = firstRetry;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -185,7 +185,7 @@ function scheduleRetry() {
   }, retryDelay);
 }
 
-// With work queued, sending it is the test; with nothing queued, a cheap request asks whether the server is back.
+// Sending queued work is the test; with nothing queued, a cheap request asks whether the server is back.
 async function attempt() {
   if (queue.length > 0) {
     await outbox.flush();

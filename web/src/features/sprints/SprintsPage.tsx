@@ -21,8 +21,7 @@ import { useAnalytics } from "@/features/analytics/hooks";
 import { SprintSheet } from "@/features/sprints/SprintSheet";
 import { CompleteSprintSheet } from "@/features/sprints/CompleteSprintSheet";
 
-// One template for every row, so the bar, the numbers, the percentage and the actions sit in the same columns down the list.
-// Below lg the cells stack into named areas instead.
+// One template for every row so the columns line up down the list; below lg the cells stack into named areas.
 const ROW =
   "[grid-template-areas:'name_name''bar_percent''numbers_actions'] grid-cols-[minmax(0,1fr)_auto] lg:[grid-template-areas:none] lg:grid-cols-[minmax(0,1fr)_12rem_10.5rem_3rem_10.5rem]";
 
@@ -105,7 +104,6 @@ function SprintRow({ team, sprint, planned, onEdit }: { team: number; sprint: Sp
   );
 }
 
-// How the sprint sits in time, in words.
 function timing(sprint: Sprint): string {
   if (sprint.status === "completed") return "completed";
 
@@ -117,7 +115,6 @@ function timing(sprint: Sprint): string {
   return `${pluralize(daysLeft(sprint), "day")} left`;
 }
 
-// Points done per week of the sprint so far, its own velocity.
 function perWeek(sprint: Sprint): number {
   const start = parseDate(sprint.startsOn).getTime();
   const end = Math.min(parseDate(sprint.endsOn).getTime(), parseDate(toIsoDate(new Date())).getTime());

@@ -55,7 +55,6 @@ function groupByColumn(board: Board, tasks: Task[]) {
   return byColumn;
 }
 
-// Where a drop lands: the column, and the index among that column's other loaded tasks.
 function dropTarget(event: DragEndEvent, byColumn: Map<Id, Task[]>, all: Task[]) {
   const activeId = Number(String(event.active.id).slice(2));
   const overId = String(event.over?.id ?? "");

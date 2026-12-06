@@ -7,7 +7,7 @@ export function Page({ children }: { children: ReactNode }) {
 
 interface PageBodyProps {
   children: ReactNode;
-  // "reading" keeps forms and long text to a comfortable line length; everything else uses the room it has.
+  // "reading" keeps forms and long text to a comfortable line length.
   width?: "full" | "reading";
   className?: string;
 }

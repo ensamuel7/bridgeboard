@@ -74,7 +74,6 @@ interface RoleSheetProps {
   onOpenChange: (open: boolean) => void;
 }
 
-// One sheet edits a role or, given none, creates one.
 function RoleSheet({ team, role, catalog, manage, open, onOpenChange }: RoleSheetProps) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");

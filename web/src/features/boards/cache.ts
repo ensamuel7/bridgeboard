@@ -23,7 +23,7 @@ function recount(columns: Column[] | undefined, before: Task | undefined, after:
   });
 }
 
-// Returns false when the board is loaded but the task is not among its loaded pages, so the caller can refetch instead.
+// False when the board is loaded but the task is not, so the caller can refetch instead.
 export function upsertBoardTask(queries: QueryClient, task: Task, options: { knownOnly?: boolean } = {}): boolean {
   let known = true;
 
@@ -69,7 +69,7 @@ export function removeBoardTask(queries: QueryClient, boardId: Id, taskId: Id) {
   });
 }
 
-// Adds a further page of a column's tasks, skipping any already here from a move or a live update.
+// Skips tasks already here from a move or a live update.
 export function mergeColumnPage(queries: QueryClient, boardId: Id, columnId: Id, page: number, tasks: Task[]) {
   queries.setQueryData<Board>(keys.board(boardId), (board) => {
     if (!board) return board;

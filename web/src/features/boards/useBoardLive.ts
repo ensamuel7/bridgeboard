@@ -6,7 +6,6 @@ import type { Comment, Id, Task, TaskDetail } from "@/lib/types";
 import { removeBoardTask, upsertBoardTask } from "@/features/boards/cache";
 import { useMe } from "@/features/auth/useMe";
 
-// Joins the board's channel so other people's changes appear without a refresh; returns whether it is joined.
 export function useBoardLive(boardId: Id): boolean {
   const queries = useQueryClient();
   const { data: me } = useMe();
@@ -51,7 +50,7 @@ export function useBoardLive(boardId: Id): boolean {
         }),
       ];
 
-      // Each time the socket opens, a reconnect included, whatever changed meanwhile was missed: refetch once.
+      // Whatever changed while the socket was closed was missed, so each (re)join refetches once.
       const join = () => {
         channel
           .subscribe()

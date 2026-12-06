@@ -73,7 +73,6 @@ interface Band {
   lane: number;
 }
 
-// Which part of each sprint falls in a row of seven days, stacked into lanes so overlapping sprints never collide.
 function bandsFor(week: Date[], sprints: Sprint[]): Band[] {
   const first = toIsoDate(week[0]);
   const last = toIsoDate(week[6]);

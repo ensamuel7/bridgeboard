@@ -33,8 +33,7 @@ struct Seed {
     comments: string[]
 }
 
-// A team with a few people, two boards, goals and work spread over this week and next, so the demo has something to
-// show. Everyone's password is "bridgeboard".
+// Everyone's password is "bridgeboard".
 fn run(): void throws Exception {
     let ada: User = person("Ada Lovelace", "demo@bridgeboard.app", "#6366f1")
     let grace: User = person("Grace Hopper", "grace@bridgeboard.app", "#10b981")

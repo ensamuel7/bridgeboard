@@ -41,7 +41,7 @@ export function AuthLayout() {
   const token = useToken();
   const { pathname } = useLocation();
 
-  // Resetting a password is reached from an email, so it works even in a browser that is signed in.
+  // These pages are reached from an email, so they work even in a browser that is signed in.
   if (token && !["/reset-password", "/forgot-password", "/verify-email"].includes(pathname)) return <Navigate to="/week" replace />;
 
   return (

@@ -33,7 +33,7 @@ export function pluralize(count: number, word: string, plural = `${word}s`): str
   return `${count} ${count === 1 ? word : plural}`;
 }
 
-// A short stagger for lists entering, capped so long lists don't keep animating.
+// Capped so long lists don't keep animating.
 export function stagger(index: number) {
   return { animationDelay: `${Math.min(index, 10) * 25}ms` };
 }

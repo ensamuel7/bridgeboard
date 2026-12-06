@@ -25,13 +25,13 @@ session.onSignOut(() => {
   void persister.removeClient();
 });
 
-// The saved user can be out of date (verified or renamed elsewhere) while still inside the stale time, so refresh it on load.
+// The saved user can be stale (verified or renamed elsewhere) within the stale time, so refresh it on load.
 function restored() {
   void queryClient.invalidateQueries({ queryKey: keys.me });
   void outbox.flush();
 }
 
-// The saved cache is keyed by the user, so one person's data never loads for the next person to sign in on this browser.
+// Keyed by user, so one person's cache never loads for the next person to sign in on this browser.
 function Root() {
   const userId = useUserId();
 

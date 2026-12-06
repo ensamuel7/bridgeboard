@@ -37,8 +37,6 @@ struct Load {
     openPoints: long
 }
 
-// How long work took somewhere: tasks finished there in the range, and the average and longest days from created to
-// done.
 struct Duration {
     label: string
     tasks: long
@@ -55,7 +53,7 @@ struct SlowTask {
     days: double
 }
 
-// Work done, work started and open work, for the range. Open counts and overdue are as of now.
+// Open counts and overdue are as of now, not the end of the range.
 fn totals(r: Range): Totals throws Exception {
     let found: Totals? = DB.selectOne(
         Totals {},
@@ -86,12 +84,10 @@ fn totals(r: Range): Totals throws Exception {
     return found
 }
 
-// Tasks and points done in each week of the range: the team's velocity.
 fn velocity(r: Range): Week[] throws Exception {
     return weekly(r, "completed_at")
 }
 
-// Tasks created in each week of the range, to set beside velocity.
 fn intake(r: Range): Week[] throws Exception {
     return weekly(r, "created_at")
 }
@@ -109,7 +105,6 @@ fn openByPriority(r: Range): Bucket[] throws Exception {
     )
 }
 
-// Open tasks and points each member owns, the most loaded first.
 fn workload(r: Range): Load[] throws Exception {
     return DB.select(
         Load {},
@@ -128,7 +123,6 @@ fn workload(r: Range): Load[] throws Exception {
     )
 }
 
-// Which boards took longest: tasks finished on each in the range, and how long they took.
 fn byBoard(r: Range): Duration[] throws Exception {
     return DB.select(
         Duration {},
@@ -144,7 +138,6 @@ fn byBoard(r: Range): Duration[] throws Exception {
     )
 }
 
-// Sprints that overlap the range, and how long their finished work took.
 fn bySprint(r: Range): Duration[] throws Exception {
     return DB.select(
         Duration {},
@@ -162,8 +155,7 @@ fn bySprint(r: Range): Duration[] throws Exception {
     )
 }
 
-// Where tasks wait: the average days spent in each column, from the history of moves. A task's time in a column runs
-// from when it arrived, by a move or by being created there, to when it moved on, or to now if it is still there.
+// Time in a column runs from arriving there, by a move or by being created there, to moving on, or to now.
 fn timeInColumn(r: Range): Duration[] throws Exception {
     return DB.select(
         Duration {},
@@ -192,7 +184,6 @@ fn timeInColumn(r: Range): Duration[] throws Exception {
     )
 }
 
-// The ten tasks finished in the range that took longest from created to done.
 fn slowest(r: Range): SlowTask[] throws Exception {
     return DB.select(
         SlowTask {},
@@ -207,7 +198,7 @@ fn slowest(r: Range): SlowTask[] throws Exception {
     )
 }
 
-// The column is one of the two the callers name, never input, so it is safe to write into the query.
+// column is one the callers name, never input, so it is safe to write into the query.
 private fn weekly(r: Range, column: string): Week[] throws Exception {
     let sql: string =
         `SELECT to_char(w.week, 'YYYY-MM-DD') AS week, count(t.id) AS tasks, COALESCE(sum(t.points), 0) AS points

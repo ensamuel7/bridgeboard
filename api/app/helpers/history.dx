@@ -1,7 +1,7 @@
 import "@/app/models/activity" as "Activity"
 import "@/app/models/user" as "User"
 
-// One line of a task's history. Values are kept as text, as they were shown.
+// Values are kept as text, as they were shown.
 fn record(
     taskId: long,
     kind: string,

@@ -9,7 +9,6 @@ import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
 import "@/app/helpers/dates"
 
-// Tasks due, and goals ending, between two dates: this month unless the request names others.
 fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let teamId: long = request.id(req, "team")
     let from: string = request.query(req, "from", dates.monthStart())

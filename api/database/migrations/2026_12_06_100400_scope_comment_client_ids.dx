@@ -2,7 +2,6 @@ import "savy/config/config"
 import "savy/database/schema"
 import "savy/database/db" as "DB"
 
-// A comment's clientId is its author's own, on one task.
 fn up(): void throws Exception {
     dropGlobalUnique()
     schema.table("comments", fn(table: &schema.Blueprint): void {

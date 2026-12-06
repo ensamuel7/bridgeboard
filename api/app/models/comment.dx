@@ -27,8 +27,7 @@ fn teamOf(id: long): long throws Exception {
     return Task.teamOf(query().findOrFail(id).taskId)
 }
 
-// The comment the user already posted on the task with this clientId, as an offline client replaying its queue sends
-// it.
+// Offline clients replay their queue, so a clientId already posted finds the existing comment.
 fn replayed(taskId: long, clientId: string?, by: User): Comment? throws Exception {
     if (clientId == null || clientId.isEmpty()) {
         return null

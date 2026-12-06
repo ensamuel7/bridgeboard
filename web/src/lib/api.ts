@@ -65,7 +65,7 @@ type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 const reachability = new Set<(reachable: boolean) => void>();
 
-// Every request says whether the server answered, so the app can tell offline from back online without waiting for the browser.
+// Lets the app tell offline from back online without waiting for the browser.
 export function watchReachability(listener: (reachable: boolean) => void) {
   reachability.add(listener);
   return () => reachability.delete(listener);
@@ -143,7 +143,6 @@ async function request<T>(method: Method, path: string, options: RequestOptions 
   return data as T;
 }
 
-// Status codes whose server wording is terse get a sentence that says what to do.
 function friendly(response: Response, body: Record<string, unknown>): Record<string, unknown> {
   if (response.status === 413) return { ...body, message: "That file is too big. Attachments can be up to 20 MB." };
 
@@ -352,8 +351,7 @@ export const api = {
   },
 };
 
-// Attachments are downloaded with the token, which a plain link cannot carry.
-// Files need the token, which a plain <img> or link cannot send, so they are fetched as blobs.
+// Fetched as blobs because a plain <img> or link cannot send the token.
 export async function attachmentBlob(attachment: Pick<Attachment, "id">): Promise<Blob> {
   const response = await fetch(`/api/attachments/${attachment.id}/download`, {
     headers: { Authorization: `Bearer ${session.token() ?? ""}` },

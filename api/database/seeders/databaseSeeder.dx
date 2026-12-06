@@ -2,8 +2,7 @@ import "fmt"
 import "savy/config/config"
 import "@/database/seeders/demoSeeder"
 
-// The demo team, its people and their passwords only ever go into a database outside production, unless SEED_DEMO=true
-// asks for them, as the public demo does.
+// Demo accounts have known passwords, so they are seeded outside production only, unless SEED_DEMO=true.
 fn run(): void throws Exception {
     let production: bool = config.get("app.env") == "production"
     if (production && !config.boolean("app.seed_demo")) {

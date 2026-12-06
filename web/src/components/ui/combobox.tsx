@@ -19,7 +19,7 @@ interface BaseProps {
   disabled?: boolean;
   className?: string;
   align?: "start" | "end";
-  // A trigger of the caller's own, such as a "+ Assign" button; the default is a select-like field.
+  // The default is a select-like field.
   trigger?: ReactNode;
   "aria-label"?: string;
 }
@@ -48,7 +48,6 @@ interface ListProps {
   multi: boolean;
 }
 
-// The searchable list inside the popover: type to narrow, arrows to move, Enter to pick, Escape to close.
 function ComboList({ options, selected, onPick, searchPlaceholder, emptyText, multi }: ListProps) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);

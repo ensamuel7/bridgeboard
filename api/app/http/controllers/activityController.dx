@@ -6,7 +6,6 @@ import "@/app/http/resources/taskDetailResource" as "TaskDetailResource"
 import "@/app/models/activity" as "Activity"
 import "@/app/models/user" as "User"
 
-// A task's history, newest first, twenty lines a page: ?page=2 for the next.
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let history = Activity.with(["user"]).where("task_id", request.id(req, "task")).latest().paginate(req, 20)
     return response.ok(resource.paginated(history, TaskDetailResource.activity))

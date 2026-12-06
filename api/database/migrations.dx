@@ -1,7 +1,6 @@
 import "savy/database/migration"
 import "@/database/migrations/*" as "migrations"
 
-// Every file in database/migrations, oldest first by its dated name.
 fn register(): void {
     foreach (migrations as m) {
         migration.add(m.name, m.up, m.down)

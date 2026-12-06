@@ -10,8 +10,7 @@ import "@/app/helpers/audit"
 import "@/app/helpers/dates"
 import "@/app/helpers/roles"
 
-// Inviting the same address again changes the role. The person sees it once they sign in with that address, whether
-// they have an account yet or not.
+// Inviting the same address again changes the role.
 fn send(teamId: long, email: string, roleId: long, by: User): Invitation throws Exception {
     let address: string = email.trim().toLower()
     let role: permission.Role = roles.roleOf(teamId, roleId)
@@ -48,7 +47,7 @@ fn revoke(invitation: Invitation, by: User): void throws Exception {
     audit.record("invitation.revoked", team: invitation.teamId, subject: invitation.id, name: invitation.email, by: by)
 }
 
-// Only someone who has proved they own the address, by the link emailed when they signed up, can take its invitations.
+// Only a verified address, which proves the person owns it, can take its invitations.
 fn accept(invitation: Invitation, by: User): void throws Exception {
     response.abortIf(invitation.email != by.email, 403, "This invitation was sent to another address.")
     response.abortIf(by.emailVerifiedAt == null, 403, "Verify your email address before joining a team.")
@@ -68,7 +67,6 @@ fn accept(invitation: Invitation, by: User): void throws Exception {
     )
 }
 
-// Only an invitation sent to the user's own, verified address can be declined by them.
 fn decline(token: string, by: User): void throws Exception {
     response.abortIf(by.emailVerifiedAt == null, 403, "Verify your email address before answering invitations.")
     DB.table("invitations").where("token", token).where("email", by.email).delete()

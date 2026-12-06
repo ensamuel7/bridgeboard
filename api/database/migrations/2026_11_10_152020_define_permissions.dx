@@ -1,7 +1,6 @@
 import "savy/auth/permission"
 import "@/app/helpers/roles"
 
-// Registers every permission BridgeBoard checks, so roles can be given them.
 fn up(): void throws Exception {
     permission.define(roles.catalog())
 }

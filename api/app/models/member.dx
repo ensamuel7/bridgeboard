@@ -1,7 +1,6 @@
 import "savy/database/db" as "DB"
 import "savy/database/query" as "builder"
 
-// A team member as the team sees them: the user, and the role they hold there.
 struct Member {
     userId: long
     teamId: long

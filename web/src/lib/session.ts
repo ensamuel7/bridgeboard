@@ -39,7 +39,7 @@ export const session = {
   teamId: () => teamId,
   userId: () => userId,
 
-  // The signed-in user, once /me answers: what outbox entries and the saved cache are keyed by.
+  // What outbox entries and the saved cache are keyed by.
   setUser(id: number) {
     if (id === userId) return;
 

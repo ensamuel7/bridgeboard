@@ -31,7 +31,6 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     return response.ok(UserResource.make(user))
 }
 
-// Every other session and token is signed out; this one stays.
 fn password(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, auth.ChangePassword {})
 
@@ -60,7 +59,6 @@ fn resendVerification(req: http.HttpRequest, me: User): http.HttpResponse throws
     return response.ok({ message: "A new verification link is on its way to " + me.email + "." })
 }
 
-// What to do this week, or next: the tasks planned for it or due in it, and the points they add up to.
 fn week(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let w: dates.Week = dates.weekNamed(request.query(req, "week"))
     let tasks: Task[] = Task.forWeek(me.id, w).get()
@@ -73,7 +71,7 @@ fn week(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     })
 }
 
-// Invitations go to an address, so they show only once the user has proved the address is theirs.
+// Invitations go to an address, so they show only once it is verified.
 fn invitations(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     if (me.emailVerifiedAt == null) {
         let none: Invitation[] = []

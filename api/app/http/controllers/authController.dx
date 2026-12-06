@@ -14,7 +14,7 @@ import "@/app/models/user" as "User"
 import "@/app/repositories/userRepository" as "UserRepository"
 import "@/app/services/twoFactorService" as "TwoFactorService"
 
-// Stands in for a password hash when no account has the address, so a wrong address takes as long as a wrong password.
+// Checked when no account has the address, so a wrong address takes as long as a wrong password.
 const DUMMY_HASH: string =
     "pbkdf2-sha256$600000$d7763bf4b1ae610142f267908bd13e00$2985370b3500c54c92d4355b0819676e4805361f096464655b2da38d3dd3c9a9"
 
@@ -26,7 +26,6 @@ fn register(req: http.HttpRequest): http.HttpResponse throws Exception {
     return response.created(signIn(user))
 }
 
-// A user with two-factor on gets a five-minute challenge to answer with their code, rather than a token.
 fn login(req: http.HttpRequest): http.HttpResponse throws Exception {
     let input = validator.validate(req, auth.Login {})
 
@@ -46,8 +45,7 @@ fn login(req: http.HttpRequest): http.HttpResponse throws Exception {
     return response.ok({ twoFactor: true, challenge: challenge })
 }
 
-// Five wrong codes in fifteen minutes lock the account's codes, however many sign-ins they are spread over. Only a
-// right code clears that, and the sign-in attempts the password had counted.
+// Five wrong codes in fifteen minutes lock the account's codes across sign-ins; only a right code clears it.
 fn twoFactorChallenge(req: http.HttpRequest): http.HttpResponse throws Exception {
     let input = validator.validate(req, auth.TwoFactorChallenge {})
 
@@ -92,8 +90,7 @@ fn verifyEmail(req: http.HttpRequest): http.HttpResponse throws Exception {
     return response.ok({ message: "Your email address is verified." })
 }
 
-// Five wrong tries a minute for an address, then a wait. A right password does not reset the count while a second
-// factor is still to come; the code does.
+// A right password does not reset the count while a second factor is still to come; the code does.
 private fn attempt(email: string, password: string): User.Credentials? throws Exception {
     let key: string = "login:" + email
     if (!rateLimiter.attempt(key, 5, 60)) {

@@ -4,8 +4,7 @@ import "savy/auth/warden"
 import "savy/cache/memo"
 import "@/app/models/user" as "User"
 
-// The user whose token the request carries. A token without the write ability, a read-only API token, may only read.
-// The user is kept for a few seconds, as every request asks; forget() drops them when they change.
+// A token without the write ability may only read. Users are cached briefly; forget() drops them on change.
 fn user(req: http.HttpRequest): User? throws Exception {
     let t: warden.Token? = warden.getToken(req)
     if (t == null || (req.method != "GET" && t.cant("write"))) {

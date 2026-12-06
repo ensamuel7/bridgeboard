@@ -6,7 +6,6 @@ import "@/app/models/comment" as "Comment"
 import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
 
-// Posts a comment, records it in the task's history and tells the board, the webhooks and the task's owners.
 fn post(task: Task, body: string, by: User, clientId: string? = null): Comment throws Exception {
     let comment: Comment = Comment.create({ taskId: task.id, userId: by.id, body: body.trim(), clientId: clientId })
     comment.author = by
@@ -18,7 +17,6 @@ fn post(task: Task, body: string, by: User, clientId: string? = null): Comment t
     return comment
 }
 
-// Only whoever wrote a comment can take it back.
 fn delete(comment: Comment, by: User): void throws Exception {
     response.abortIf(comment.userId != by.id, 403, "Only its author can delete a comment.")
     Comment.deleteOrFail(comment.id)

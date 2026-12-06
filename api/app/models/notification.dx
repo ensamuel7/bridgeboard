@@ -1,7 +1,7 @@
 import "savy/database/db" as "DB"
 import "savy/database/query" as "builder"
 
-// What the database notification channel keeps for a user. Times are unix seconds, and readAt is 0 until read.
+// Times are unix seconds; readAt is 0 until read.
 struct Notification {
     id: string
     kind: string `db:"type"`

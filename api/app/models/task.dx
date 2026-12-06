@@ -63,18 +63,16 @@ fn relations(r: builder.Relations<Task>): void throws Exception {
     relation.hasMany(r, "activity", Activity.latest())
 }
 
-// A task as boards and lists show it: with who owns it and its tags, two queries for any number of tasks.
+// Owners and tags load in two queries for any number of tasks.
 fn listed(): builder.Query<Task> throws Exception {
     return query().with(["assignees", "tags"])
 }
 
-// A task as its own page shows it, with its comments and attachments and who wrote and uploaded them.
 fn detailed(): builder.Query<Task> throws Exception {
     return listed().with(["comments.author", "attachments.uploader"])
 }
 
-// The task someone already made on a board with this clientId, as an offline client replaying its queue sends it again.
-// A clientId is its creator's own: someone else's never finds it.
+// For offline replays. A clientId is its creator's own: someone else's never finds it.
 fn replayed(boardId: long, clientId: string?, by: User): Task? throws Exception {
     if (clientId == null || clientId.isEmpty()) {
         return null
@@ -83,8 +81,6 @@ fn replayed(boardId: long, clientId: string?, by: User): Task? throws Exception 
     return listed().where("board_id", boardId).where("created_by", by.id).where("client_id", clientId).first()
 }
 
-// What a user has on in a week: tasks they own that are planned for it or due in it, open ones first, then by due
-// date and priority.
 fn forWeek(userId: long, week: dates.Week): builder.Query<Task> throws Exception {
     return listed()
         .whereRaw("tasks.id IN (SELECT task_id FROM task_user WHERE user_id = :user)", { user: userId })
@@ -101,8 +97,6 @@ fn dueBetween(teamId: long, from: string, to: string): builder.Query<Task> throw
     return inTeam(teamId).whereRaw("tasks.due_on BETWEEN :from AND :to", { from: from, to: to }).orderBy("due_on")
 }
 
-// The first tasks of every column on a board, in order: a board opens with these and loads the rest of a column as it
-// scrolls.
 fn firstOfEachColumn(boardId: long, perColumn: int): builder.Query<Task> throws Exception {
     return listed()
         .whereRaw(
@@ -123,7 +117,6 @@ fn inColumn(columnId: long): builder.Query<Task> throws Exception {
     return listed().where("column_id", columnId).orderBy("position")
 }
 
-// The task numbered so on a board of the team whose key is given, as WEB-12 names it.
 fn byKey(teamId: long, key: string, number: long): builder.Query<Task> throws Exception {
     return inTeam(teamId).where("b.key", key).where("number", number)
 }

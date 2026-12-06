@@ -2,13 +2,11 @@ import "savy/config/config"
 import "savy/support/env"
 
 fn load(): void {
-    // savy runs Savy's own broadcasting server beside the app; livething runs a LiveThing server for @livething/client;
-    // log prints each event; null sends nothing.
+    // savy, livething (a LiveThing server for @livething/client), log or null.
     config.set("broadcasting.default", env.get("BROADCAST_CONNECTION", "null"))
     config.set("broadcasting.port", env.get("BROADCAST_PORT", "8080"))
     config.set("broadcasting.key", env.get("BROADCAST_KEY", "savy-key"))
     config.set("broadcasting.secret", env.get("BROADCAST_SECRET"))
-    // Where browsers reach LiveThing, such as wss://example.com/live behind a proxy; empty means this host on
-    // BROADCAST_PORT.
+    // Public LiveThing URL, e.g. wss://example.com/live behind a proxy; empty means this host on BROADCAST_PORT.
     config.set("broadcasting.public_url", env.get("LIVE_URL"))
 }

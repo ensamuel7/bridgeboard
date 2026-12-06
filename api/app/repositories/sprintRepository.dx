@@ -46,7 +46,7 @@ fn update(sprint: Sprint, changes: json.Value, by: User): Sprint throws Exceptio
     return saved
 }
 
-// Ends a sprint. Its unfinished tasks go to the sprint named, or back to the backlog when moveTo is null or 0.
+// Unfinished tasks move to moveTo, or back to the backlog when it is null or 0.
 fn complete(sprint: Sprint, moveTo: long?, by: User): Sprint throws Exception {
     let next: long? = null
     if (moveTo != null && moveTo != 0) {

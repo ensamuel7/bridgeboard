@@ -1,6 +1,6 @@
 import "@/app/models/board" as "Board"
 
-// A team's live channels, its own and every board's, as routes/channels.dx names them.
+// Must match the channel names in routes/channels.dx.
 fn channelsOf(teamId: long): string[] throws Exception {
     let channels: string[] = ["private-teams.${teamId}"]
     foreach (Board.where("team_id", teamId).select(["id", "team_id"]).get() as b) {

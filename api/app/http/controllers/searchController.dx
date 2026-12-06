@@ -17,8 +17,6 @@ import "@/app/models/sprint" as "Sprint"
 import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
 
-// Everything in the team whose name matches ?q=: boards, tasks by title or by key such as WEB-12, people, goals and
-// sprints, a few of each, searched at the same time.
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let teamId: long = request.id(req, "team")
     let q: string = request.query(req, "q").trim()
@@ -52,7 +50,6 @@ fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     })
 }
 
-// A key such as WEB-12 finds that task first; otherwise tasks whose title holds the words.
 private fn matchingTasks(teamId: long, q: string, like: string): Task[] throws Exception {
     let dash: int = q.indexOf("-")
     if (dash > 0 && q.substring(dash + 1, q.len()).isNumeric()) {

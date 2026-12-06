@@ -59,7 +59,6 @@ export function useAcceptInvitation() {
   });
 }
 
-// Invalidates everything under the team once a change succeeds, which keeps the many small team mutations to one line each.
 export function useTeamMutation<TInput, TResult>(team: Id, fn: (input: TInput) => Promise<TResult>, success?: string) {
   const queries = useQueryClient();
 

@@ -112,7 +112,7 @@ interface PointsPickerProps {
   onChange: (points: number | null) => void;
 }
 
-// The board's scale as chips; a board that allows custom points also takes any whole number from 1 to 1000.
+// A board that allows custom points also takes any whole number from 1 to 1000.
 function PointsPicker({ board, value, editable, onChange }: PointsPickerProps) {
   const custom = value !== null && !board.pointScale.includes(value);
   const [draft, setDraft] = useState(custom ? String(value) : "");

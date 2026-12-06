@@ -17,7 +17,7 @@ interface PageHeaderProps {
   icon?: ReactNode;
   actions?: ReactNode;
   toolbar?: ReactNode;
-  // The pages above this one, after the team; the title is the current page and is never a link.
+  // The pages between the team and this one; the title is never a link.
   crumbs?: Crumb[];
 }
 

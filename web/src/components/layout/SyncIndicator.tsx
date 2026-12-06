@@ -2,7 +2,6 @@ import { CloudOff, RefreshCw } from "lucide-react";
 import { useOutboxStatus } from "@/lib/outbox";
 import { pluralize } from "@/lib/utils";
 
-// Silent while everything is saved; it speaks up only when work is waiting to reach the server.
 export function SyncIndicator() {
   const { online, syncing, pending } = useOutboxStatus();
 

@@ -2,7 +2,7 @@ import "savy/config/config"
 import "savy/support/env"
 
 fn load(): void {
-    // local keeps files under storage/app; s3 in a bucket, at AWS or at AWS_ENDPOINT for MinIO, R2 or Spaces.
+    // local (storage/app) or s3; AWS_ENDPOINT points s3 at MinIO, R2 or Spaces.
     config.set("filesystems.default", env.get("FILESYSTEM_DISK", "local"))
     config.set("filesystems.local.root", "storage/app")
     config.set("filesystems.public.root", "storage/app/public")

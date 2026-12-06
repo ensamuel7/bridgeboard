@@ -21,9 +21,7 @@ struct ResetToken {
     createdAt: string
 }
 
-// Without a colour given, the address picks one, so a user keeps theirs. Addresses are kept lower-case, so one taken in
-// any case is taken. A new account is sent a link to verify its address, unless made verified, as the demo's people
-// are.
+// Addresses are stored lower-case, so one taken in any case is taken.
 fn register(
     name: string,
     email: string,
@@ -61,7 +59,7 @@ fn register(
     return user
 }
 
-// Emails a link that proves the address is the user's, a fresh token replacing any before it; only its hash is kept.
+// Only the token's hash is stored.
 fn sendVerification(user: User): void throws Exception {
     let plain: string = Str.random(48)
     DB.table("email_verification_tokens").upsert(
@@ -73,7 +71,7 @@ fn sendVerification(user: User): void throws Exception {
     mail.queue(verificationMail(user, plain))
 }
 
-// Marks the address verified and uses up the link. False when the link is invalid or older than a day.
+// False when the link is invalid or older than a day.
 fn verifyEmail(email: string, verifyToken: string): bool throws Exception {
     let stored: ResetToken? = DB.model(ResetToken {}, "email_verification_tokens")
         .where("email", email)
@@ -93,8 +91,7 @@ fn verifyEmail(email: string, verifyToken: string): bool throws Exception {
     return true
 }
 
-// Whether the password is the user's, for an action that asks for it again. Five wrong tries in five minutes, then a
-// wait, so a stolen session cannot guess its way to changing the password or turning two-factor off.
+// Rate-limited so a stolen session cannot guess its way to changing the password or turning two-factor off.
 fn passwordConfirmed(user: User, password: string): bool throws Exception {
     let key: string = "password-confirm:" + user.id
     response.abortIf(
@@ -118,7 +115,7 @@ fn update(user: User, changes: json.Value): User throws Exception {
     return saved
 }
 
-// Signs the account out everywhere but the session changing it, live connections included.
+// Signs out every other session, live connections included.
 fn changePassword(user: User, password: string, keepTokenId: long): void throws Exception {
     User.updateOrFail(user.id, { password: hash.make(password) })
     token.forget(user.id)
@@ -127,8 +124,7 @@ fn changePassword(user: User, password: string, keepTokenId: long): void throws 
     broadcast.disconnectTokens(revoked)
 }
 
-// The browser's sign-in, marked by its session ability so Settings can leave it out of the personal tokens; it lasts
-// thirty days.
+// The session ability lets Settings leave it out of the personal tokens.
 fn startSession(user: User): warden.NewToken throws Exception {
     return warden.createToken(user.id, "BridgeBoard web", ["read", "write", "session"], 60 * 60 * 24 * 30)
 }
@@ -138,7 +134,6 @@ fn signOut(t: warden.Token): void throws Exception {
     broadcast.disconnectTokens([t.id])
 }
 
-// A token reads, or reads and writes, and lasts for the days given or until revoked.
 fn createToken(user: User, name: string, canWrite: bool, expiresInDays: int = 0): warden.NewToken throws Exception {
     let abilities: string[] = ["read"]
     if (canWrite) {
@@ -148,7 +143,7 @@ fn createToken(user: User, name: string, canWrite: bool, expiresInDays: int = 0)
     return warden.createToken(user.id, name, abilities, expiresInDays * 86400)
 }
 
-// Only one of the user's own tokens can be revoked; false when the id is not theirs. Its live connections close too.
+// False when the token is not the user's; its live connections close too.
 fn revokeToken(user: User, tokenId: long): bool throws Exception {
     foreach (warden.getTokens(user.id) as t) {
         if (t.id == tokenId) {
@@ -161,7 +156,7 @@ fn revokeToken(user: User, tokenId: long): bool throws Exception {
     return false
 }
 
-// Emails a link to choose a new password, with a fresh token replacing any before it; only its hash is kept.
+// Only the token's hash is stored.
 fn sendPasswordReset(user: User): void throws Exception {
     let plain: string = Str.random(48)
     DB.table("password_reset_tokens").upsert(
@@ -173,8 +168,7 @@ fn sendPasswordReset(user: User): void throws Exception {
     mail.queue(resetMail(user, plain))
 }
 
-// Sets the new password, signs the account out everywhere, and uses up the link, all or none of it. False when the
-// link is invalid or expired.
+// All or nothing: the password, the sign-outs and spending the link.
 fn resetPassword(email: string, resetToken: string, password: string): bool throws Exception {
     if (!validReset(email, resetToken)) {
         return false
@@ -192,7 +186,6 @@ fn resetPassword(email: string, resetToken: string, password: string): bool thro
     return true
 }
 
-// A link works for an hour.
 private fn validReset(email: string, resetToken: string): bool throws Exception {
     let stored: ResetToken? = DB.model(ResetToken {}, "password_reset_tokens")
         .where("email", email)

@@ -49,7 +49,6 @@ function fromLive(n: LiveNotification): AppNotification {
   };
 }
 
-// Listens on the user's own channel for the app's lifetime: each notification is toasted and counted on the bell.
 export function useNotificationsLive() {
   const queries = useQueryClient();
   const navigate = useNavigate();

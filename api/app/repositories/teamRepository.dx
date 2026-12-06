@@ -10,7 +10,6 @@ import "@/app/helpers/audit"
 import "@/app/helpers/live"
 import "@/app/helpers/roles"
 
-// Makes a team with its four roles, its maker in it as Owner.
 fn create(name: string, by: User): Team throws Exception {
     return DB.transaction(fn(): Team {
         let team: Team = Team.create({
@@ -37,7 +36,7 @@ fn rename(team: Team, name: string, by: User): void throws Exception {
     )
 }
 
-// Everyone in it loses it at once: their permissions there are forgotten and they are taken off its live channels.
+// Members' cached permissions and live channels are dropped at once.
 fn delete(team: Team): void throws Exception {
     let members: Member[] = Member.inTeam(team.id).get()
     let channels: string[] = live.channelsOf(team.id)

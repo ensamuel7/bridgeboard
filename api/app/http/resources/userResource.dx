@@ -30,7 +30,6 @@ fn make(u: User): UserResource {
     }
 }
 
-// Who did something, as a comment or a line of history names them.
 fn person(u: User?): Person {
     if (u == null) {
         return Person { id: 0, name: "Someone", avatarColor: "#94a3b8" }

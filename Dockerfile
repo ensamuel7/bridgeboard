@@ -1,10 +1,4 @@
-# Build context: the repository root, which holds web/ and api/.
-#
-#   docker build -t bridgeboard .
-#
-# Savy is fetched from its published module rather than the ../../Savy replace used in development, and the compiler is a
-# published release: forward declarations and os.threadId, which Savy's per-thread transactions use, need DEX_VERSION or later.
-
+# Savy's per-thread transactions need forward declarations and os.threadId, so this release or later.
 ARG DEX_VERSION=v0.9.62
 
 FROM node:24-bookworm-slim AS web
@@ -30,6 +24,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=dex /usr/local/bin/dex /usr/local/bin/dex
 WORKDIR /api
 COPY api/dex.mod api/dex.sum ./
+# Use Savy's published module, not the ../../Savy replace used in development.
 RUN sed -i '/^replace /d' dex.mod && dex mod download
 COPY api/ ./
 RUN sed -i '/^replace /d' dex.mod && dex build main.dx --no-format

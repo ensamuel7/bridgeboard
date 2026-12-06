@@ -1,8 +1,7 @@
 import "@/app/models/auditEntry" as "AuditEntry"
 import "@/app/models/user" as "User"
 
-// Keeps a line in the team's audit log. The subject's type is the action's first word, board for board.created, and
-// its name is copied, so the line still reads after the subject is gone.
+// The subject's name is copied, so the line still reads after the subject is gone.
 fn record(
     action: string,
     team: long,

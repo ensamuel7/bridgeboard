@@ -9,7 +9,7 @@ import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
 import "@/app/repositories/commentRepository" as "CommentRepository"
 
-// Posting the same clientId twice, as an offline client replaying its queue may, keeps one comment.
+// An offline client replaying its queue may post the same clientId twice; it keeps one comment.
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, tasks.SaveComment {})
 

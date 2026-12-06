@@ -159,7 +159,6 @@ function useLoadMore(board: Board, column: Column) {
   return { load, loading, more };
 }
 
-// Loads the next page once the end of the list scrolls into view.
 function EndSentinel({ onVisible, root }: { onVisible: () => void; root: HTMLElement | null }) {
   const ref = useRef<HTMLDivElement>(null);
 

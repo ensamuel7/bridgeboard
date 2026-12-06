@@ -10,13 +10,11 @@ import { PriorityIcon } from "@/components/PriorityIcon";
 interface TaskRowProps {
   task: Task;
   board?: Board;
-  // Something the row shows before the points, such as the due date when rows are grouped by board.
   meta?: ReactNode;
   index?: number;
   onOpen: () => void;
 }
 
-// A task as one compact line, for lists outside the board: My week, a goal.
 export function TaskRow({ task, board, meta, index = 0, onOpen }: TaskRowProps) {
   const done = !!task.completedAt;
   const loud = task.priority === "urgent" || task.priority === "high";

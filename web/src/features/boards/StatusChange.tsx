@@ -97,7 +97,7 @@ function StatusChangeSheet({ board, request, stacked, onCancel, onConfirm }: Sta
   );
 }
 
-// A task moved by its status rather than dragged goes to the top of its new column: the top is always loaded, the end may not be.
+// The top of a column is always loaded; the end may not be.
 export function topOf(board: Board, columnId: Id, exceptTaskId?: Id): number {
   const column = sortByPosition((board.tasks ?? []).filter((t) => t.columnId === columnId && t.id !== exceptTaskId));
   return positionAt(column, 0);

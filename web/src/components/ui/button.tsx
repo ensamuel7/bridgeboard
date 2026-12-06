@@ -30,7 +30,6 @@ const buttonVariants = cva(
 
 export interface ButtonProps extends ComponentProps<"button">, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
-  // Icon-only buttons say what they do on hover and focus.
   tooltip?: string;
 }
 

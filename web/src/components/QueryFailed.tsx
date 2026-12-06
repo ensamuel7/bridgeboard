@@ -5,7 +5,6 @@ import { errorMessage } from "@/lib/errors";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
 
-// A page whose data could not be loaded says so, rather than spinning forever.
 export function QueryFailed({ error, what, back, onRetry }: { error: unknown; what: string; back: { to: string; label: string }; onRetry: () => void }) {
   const missing = error instanceof ApiError && (error.status === 404 || error.status === 403);
 

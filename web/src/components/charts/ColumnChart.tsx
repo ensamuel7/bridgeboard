@@ -22,7 +22,6 @@ function niceMax(value: number): number {
   return step * magnitude * 4;
 }
 
-// Grouped columns on one axis: a legend for identity, the last group labelled, everything else on hover.
 export function ColumnChart({ labels, series, unit, height = 200 }: ColumnChartProps) {
   const [hover, setHover] = useState<number | null>(null);
   const max = niceMax(Math.max(...series.flatMap((s) => s.values), 0));

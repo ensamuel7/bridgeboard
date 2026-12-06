@@ -32,7 +32,7 @@ fn relations(r: builder.Relations<Goal>): void throws Exception {
     relation.belongsToMany(r, "boards", Board.whereNull("archived_at"))
 }
 
-// A goal as the API shows it: its boards, and its progress over the tasks linked to it and every task on its boards.
+// Progress counts the tasks linked to the goal and every task on its boards.
 fn withProgress(): builder.Query<Goal> throws Exception {
     let shown: builder.Query<Goal> = query().with(["boards"])
     let counted: string =

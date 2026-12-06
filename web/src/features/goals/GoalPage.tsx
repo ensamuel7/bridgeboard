@@ -112,7 +112,6 @@ export function GoalPage() {
   );
 }
 
-// The goal's tasks as far as its boards have loaded them: those linked directly first, then the rest of each board.
 function linkedTasks(goal: Goal, boards: UseQueryResult<Board>[]): Task[] {
   const all = boards.flatMap((b) => b.data?.tasks ?? []);
   const direct = all.filter((t) => t.goalId === goal.id);

@@ -7,7 +7,6 @@ import "@/app/models/board" as "Board"
 import "@/app/models/member" as "Member"
 import "@/app/models/user" as "User"
 
-// Who may listen on which LiveThing channel: a board's and a team's are for the team, a user's for themselves.
 fn register(): void {
     broadcast.channel("boards.{id}", fn(req: http.HttpRequest, params: string[]): bool {
         try {

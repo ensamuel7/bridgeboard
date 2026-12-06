@@ -1,6 +1,6 @@
 import "savy/database/schema"
 
-// What the database notification channel keeps: read_at is 0 until read.
+// read_at is 0 until read.
 fn up(): void throws Exception {
     schema.create("notifications", fn(table: &schema.Blueprint): void {
         table.string("id", 36).unique()
