@@ -4,6 +4,7 @@ import "@/app/models/board" as "Board"
 import "@/app/models/column" as "Column"
 import "@/app/models/goal" as "Goal"
 import "@/app/http/resources/taskResource" as "TaskResource"
+import "@/app/helpers/optional"
 
 struct BoardResource {
     id: long
@@ -13,13 +14,18 @@ struct BoardResource {
     description: string
     color: string
     pointScale: json.Value
-    allowCustomPoints: bool
     goalIds: long[]
     columns: Column[]
     tasks: TaskResource[]
+    status: string
+    archivedAt: string?
     createdAt: string
     weeklyCapacity: int
     taskCount: int
+    openTasks: int
+    doneTasks: int
+    openPoints: int
+    allowCustomPoints: bool
 }
 
 fn make(b: Board): BoardResource {
@@ -37,6 +43,11 @@ fn make(b: Board): BoardResource {
         columns: b.columns,
         tasks: resource.collection(b.tasks, TaskResource.make),
         taskCount: b.taskCounter,
+        openTasks: b.openTasks,
+        doneTasks: b.doneTasks,
+        openPoints: b.openPoints,
+        status: b.status,
+        archivedAt: optional.text(b.archivedAt),
         createdAt: b.createdAt
     }
 }

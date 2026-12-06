@@ -17,3 +17,7 @@ forward query()
 fn inTeam(teamId: long): builder.Query<Tag> throws Exception {
     return query().where("team_id", "=", "${teamId}")
 }
+
+fn teamOf(id: long): long throws Exception {
+    return query().select(["id", "team_id"]).findOrFail(id).teamId
+}

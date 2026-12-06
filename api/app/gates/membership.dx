@@ -7,72 +7,73 @@ import "@/app/models/board" as "Board"
 import "@/app/models/column" as "Column"
 import "@/app/models/comment" as "Comment"
 import "@/app/models/goal" as "Goal"
-import "@/app/models/member" as "Member"
 import "@/app/models/sprint" as "Sprint"
 import "@/app/models/tag" as "Tag"
 import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
 import "@/app/models/webhook" as "Webhook"
 
-// Every route's .can() asks here. Only members see a team, so anyone else is told the record does not exist rather than that it is forbidden. "view" asks for membership alone.
+// Every route's .can() asks here, about the record the route names.
 fn check(req: http.HttpRequest, me: User, ability: string): void throws Exception {
-    let teamId: long = teamOf(req)
-    response.abortUnless(Member.isMember(teamId, me.id), 404)
-
-    if (ability != "view") {
-        permission.authorize(me.id, ability, teamId)
+    foreach (
+        ["team", "board", "column", "task", "comment", "attachment", "goal", "sprint", "tag", "webhook", "role"] as kind
+    ) {
+        if (!req.params.get(kind).isEmpty()) {
+            authorize(me, kind, request.id(req, kind), ability)
+            return
+        }
     }
+
+    response.abort(404)
 }
 
-// The team a request is about, from the record its route names.
-fn teamOf(req: http.HttpRequest): long throws Exception {
-    if (names(req, "team")) {
-        return request.id(req, "team")
-    }
+// Whether the user may do the ability to a record, answering with its team. Being in a team is holding a role there, so
+// someone with no permissions in it is not a member and is told the record does not exist. "view" needs membership alone.
+fn authorize(me: User, kind: string, id: long, ability: string): long throws Exception {
+    let teamId: long = teamOf(kind, id)
+    let granted: string[] = permission.permissionsOf(me.id, teamId)
+    response.abortIf(granted.len() == 0, 404)
+    response.abortUnless(ability == "view" || permission.allows(granted, ability), 403)
+    return teamId
+}
 
-    if (names(req, "board")) {
-        return Board.findOrFail(request.id(req, "board")).teamId
-    }
-
-    if (names(req, "column")) {
-        return Board.findOrFail(Column.findOrFail(request.id(req, "column")).boardId).teamId
-    }
-
-    if (names(req, "task")) {
-        return Task.findOrFail(request.id(req, "task")).teamId
-    }
-
-    if (names(req, "comment")) {
-        return Task.findOrFail(Comment.findOrFail(request.id(req, "comment")).taskId).teamId
-    }
-
-    if (names(req, "attachment")) {
-        return Task.findOrFail(Attachment.findOrFail(request.id(req, "attachment")).taskId).teamId
-    }
-
-    if (names(req, "goal")) {
-        return Goal.findOrFail(request.id(req, "goal")).teamId
-    }
-
-    if (names(req, "sprint")) {
-        return Sprint.findOrFail(request.id(req, "sprint")).teamId
-    }
-
-    if (names(req, "tag")) {
-        return Tag.findOrFail(request.id(req, "tag")).teamId
-    }
-
-    if (names(req, "webhook")) {
-        return Webhook.findOrFail(request.id(req, "webhook")).teamId
-    }
-
-    if (names(req, "role")) {
-        return permission.findRole(request.id(req, "role")).teamId
+// The team a record belongs to: each model knows its own.
+fn teamOf(kind: string, id: long): long throws Exception {
+    switch (kind) {
+        case "team": {
+            return id
+        }
+        case "board": {
+            return Board.teamOf(id)
+        }
+        case "column": {
+            return Column.teamOf(id)
+        }
+        case "task": {
+            return Task.teamOf(id)
+        }
+        case "comment": {
+            return Comment.teamOf(id)
+        }
+        case "attachment": {
+            return Attachment.teamOf(id)
+        }
+        case "goal": {
+            return Goal.teamOf(id)
+        }
+        case "sprint": {
+            return Sprint.teamOf(id)
+        }
+        case "tag": {
+            return Tag.teamOf(id)
+        }
+        case "webhook": {
+            return Webhook.teamOf(id)
+        }
+        case "role": {
+            return permission.findRole(id).teamId
+        }
     }
 
     throw response.HttpException("Not found.", 404)
-}
-
-private fn names(req: http.HttpRequest, param: string): bool {
-    return !req.params.get(param).isEmpty()
 }

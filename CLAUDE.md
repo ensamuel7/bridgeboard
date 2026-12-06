@@ -22,9 +22,4 @@ Monorepo: `api/` (Savy app in Dex) and `web/` (React 19 + Vite + Tailwind 4, sha
 - `pnpm typecheck && pnpm build`. The deployed binary serves `web/dist` from `api/public` through `route.fallback`.
 
 ## Deploying to DexRail
-dex v0.9.58 and Savy v0.2.0 are released; the Dockerfile drops the `replace` line and fetches both. Savy's GitHub repo is private, so the build needs it public or a token to fetch it. One repo-built service from the root `Dockerfile`, main port 8000, an extra address `host/live 8080` for LiveThing, a volume at `/app/storage`, env from `api/.env.example` with `APP_KEY` (`bridgeboard key:generate` prints into .env), `BROADCAST_SECRET`, the Postgres credentials and `SEED_DEMO=true`.
-
-## Known gaps
-- Dex closures capture locals by value, so writes inside a lambda are lost silently; `DB.transaction` returns the closure's value for this reason. A compiler error on assigning to a captured local would catch it.
-- A generic `T` cannot be `void` or an array (`T[]` of arrays), so `DB.transaction` closures return a value such as a count.
-- Savy's SQLite pool can keep a stale schema across connections after a DROP and re-CREATE of an index (see Savy TECHNICAL.md); Postgres is unaffected.
+The Dockerfile fetches dex and Savy by the versions in `Dockerfile` and `api/dex.mod`, dropping the `replace` line. One repo-built service from the root `Dockerfile`: main port 8000, an extra address `host/live 8080` for LiveThing with `LIVE_URL=wss://<host>/live`, a volume at `/app/storage`, env from `api/.env.example` with `APP_KEY`, `BROADCAST_SECRET`, the Postgres credentials (`DB_SSLMODE=require` for a database on another machine) and `SEED_DEMO=true` for the public demo.

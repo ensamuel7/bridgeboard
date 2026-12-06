@@ -49,3 +49,7 @@ fn listening(teamId: long, event: string): Webhook[] throws Exception {
 
     return listeners
 }
+
+fn teamOf(id: long): long throws Exception {
+    return query().select(["id", "team_id"]).findOrFail(id).teamId
+}

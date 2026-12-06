@@ -1,5 +1,6 @@
 import "savy/database/db" as "DB"
 import "savy/database/query" as "builder"
+import "@/app/models/board" as "Board"
 
 struct Column {
     id: long
@@ -27,4 +28,8 @@ forward query()
 
 fn onBoard(boardId: long): builder.Query<Column> throws Exception {
     return query().where("board_id", "=", "${boardId}")
+}
+
+fn teamOf(id: long): long throws Exception {
+    return Board.teamOf(query().select(["id", "board_id"]).findOrFail(id).boardId)
 }

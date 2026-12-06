@@ -1,0 +1,24 @@
+import "json"
+import "savy/support/arr"
+import "@/app/events/commentCreated" as "CommentCreated"
+import "@/app/events/taskUpdated" as "TaskUpdated"
+import "@/app/helpers/history"
+import "@/app/models/comment" as "Comment"
+import "@/app/models/task" as "Task"
+import "@/app/models/user" as "User"
+
+// Posts a comment, records it in the task's history and tells the board, the webhooks and the task's owners.
+fn post(task: Task, body: string, by: User, clientId: string = ""): Comment throws Exception {
+    let values: json.Value = { taskId: task.id, userId: by.id, body: body.trim() }
+    if (!clientId.isEmpty()) {
+        values = arr.merge(values, { clientId: clientId })
+    }
+
+    let comment: Comment = Comment.create(values)
+    comment.author = by
+    history.record(task.id, by: by.id, kind: "commented")
+
+    CommentCreated.dispatch(task, comment, by)
+    TaskUpdated.dispatch(Task.listed().findOrFail(task.id), by)
+    return comment
+}

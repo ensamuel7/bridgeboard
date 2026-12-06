@@ -16,6 +16,7 @@ struct EditBoard {
     pointScale: int[] `validate:"nullable|array"`
     weeklyCapacity: int `validate:"nullable|integer|min:0|max:10000"`
     allowCustomPoints: bool `validate:"nullable|boolean"`
+    status: string `validate:"nullable|in:active,on_hold,completed"`
     goalIds: long[] `validate:"nullable|array"`
 }
 

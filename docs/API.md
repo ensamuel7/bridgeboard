@@ -12,6 +12,18 @@ Errors:
 
 Dates are `YYYY-MM-DD`; timestamps are `YYYY-MM-DD HH:MM:SS` in UTC.
 
+## Config
+
+`GET /api/config` (no token) answers `{ name, liveUrl }`: where the browser connects for live updates.
+
+## Search
+
+`GET /teams/:team/search?q=` (two characters or more) answers `{ boards, tasks, members, goals, sprints }`, a few of each whose name matches; a task key such as `WEB-12` finds that task.
+
+## Analytics
+
+`GET /teams/:team/analytics` answers `{ totals: { openTasks, openPoints, doneThisWeek, pointsThisWeek, overdue, cycleDays }, velocity: Week[], intake: Week[], byPriority: Bucket[], byBoard: Bucket[], workload: Load[] }`, where `Week { week, tasks, points }` covers the last eight weeks oldest first (velocity counts tasks completed, intake tasks created), `Bucket { label, tasks, points }` counts open work, and `Load { userId, name, avatarColor, openTasks, openPoints }` is each member's open work, most loaded first. `cycleDays` is the average from created to done over the last 30 days.
+
 ## Auth
 
 | Method | Path | Body | Answer |
@@ -20,6 +32,8 @@ Dates are `YYYY-MM-DD`; timestamps are `YYYY-MM-DD HH:MM:SS` in UTC.
 | POST | `/auth/login` | `email, password` | `{ token, user }`, or `{ twoFactor: true, challenge }` |
 | POST | `/auth/two-factor-challenge` | `challenge`, and `code` or `recoveryCode` | `{ token, user }` |
 | POST | `/auth/logout` | | 204 |
+| POST | `/auth/forgot-password` | `email` | `{ message }`, the same whether or not the address has an account; emails a link to `/reset-password?email=&token=` that works for an hour |
+| POST | `/auth/reset-password` | `email, token, password` | `{ message }`; signs the account out everywhere. 422 with `errors.token` when the link is invalid or expired |
 
 ## Me
 
@@ -69,11 +83,12 @@ Permissions: `team.manage`, `members.manage`, `roles.manage`, `boards.create`, `
 
 | Method | Path | Body | Answer |
 |---|---|---|---|
-| GET | `/teams/:team/boards` | | `Board[]` (no tasks) |
+| GET | `/teams/:team/boards?archived=` | | `Board[]` (no tasks); `archived=true` lists the archived ones |
 | POST | `/teams/:team/boards` | `name, key, description?, color?, pointScale?, allowCustomPoints?, weeklyCapacity?` | `Board` |
 | GET | `/boards/:board` | | `Board` with `columns` and the first 50 `tasks` of each column |
-| PATCH | `/boards/:board` | any of the create fields, `goalIds?` | `Board` |
+| PATCH | `/boards/:board` | any of the create fields, `status?` (`active`, `on_hold` or `completed`), `goalIds?` | `Board` |
 | DELETE | `/boards/:board` | | 204 (archives) |
+| POST | `/boards/:board/restore` | | `Board`, no longer archived |
 | POST | `/boards/:board/columns` | `name, color?, isDone?, requiresConfirmation?, wipLimit?` | `Column` |
 | GET | `/columns/:column/tasks?page=` | | the column's tasks in order, 50 a page: `{ data, currentPage, lastPage, total, ... }` |
 | PATCH | `/columns/:column` | same fields | `Column` |
@@ -144,6 +159,14 @@ A goal's `status` is `on_track`, `at_risk`, `off_track` or `done`. Its progress 
 
 Events: `task.created`, `task.updated`, `task.moved`, `task.deleted`, `comment.created`, `goal.updated`, or `*`. Each delivery is a POST of `{ id, event, teamId, data, sentAt }` with headers `X-BridgeBoard-Event`, `X-BridgeBoard-Delivery` and `X-BridgeBoard-Signature: sha256=<HMAC-SHA256 of the body under the secret>`. A delivery that fails is tried again three times.
 
+## MCP
+
+`POST /api/mcp` makes BridgeBoard an MCP server over HTTP: JSON-RPC 2.0, protocol `2025-06-18`, signed in with a personal API token that can write. Tools: `list_teams`, `list_boards`, `get_board`, `search_tasks`, `get_task`, `create_task`, `update_task`, `move_task`, `add_comment` and `my_week`, each with exactly the permissions its user has in the app. For Claude Code:
+
+```sh
+claude mcp add --transport http bridgeboard https://<host>/api/mcp --header "Authorization: Bearer <token>"
+```
+
 ## Live updates
 
 The server speaks [LiveThing](https://livething.dev)'s protocol at `/live` (or `VITE_LIVE_URL` in development), for `@livething/client`, authenticated with the same token. Subscribe to `private-boards.<id>` for `task.created`, `task.updated`, `task.moved`, `task.deleted` and `board.updated`, each `{ actorId, data }` so a client can skip its own changes. Subscribe to `private-teams.<id>` for `goal.updated`, `sprint.updated` and `board.updated` (the board list), and comments arrive on the board channel as `comment.created`. Subscribe to `private-users.<id>` for `Illuminate\Notifications\Events\BroadcastNotificationCreated`, `{ id, type, title, body, taskId, boardId }`.
@@ -161,7 +184,8 @@ Member     { userId, name, email, avatarColor, role: { id, name }, joinedAt }
 Role       { id, teamId, name, description, permissions: string[], isSystem }
 Invitation { id, teamId, teamName, email, role: { id, name }, token, invitedBy, createdAt }
 ApiToken   { id, name, abilities: string[], lastUsedAt, createdAt }
-Board      { id, teamId, key, name, description, color, pointScale: number[], allowCustomPoints, weeklyCapacity,
+Board      { id, teamId, key, name, description, color, status: active|on_hold|completed, archivedAt, openTasks, doneTasks, openPoints,
+             pointScale: number[], allowCustomPoints, weeklyCapacity,
              goalIds: number[], columns?: Column[], tasks?: Task[], taskCount, createdAt }
 Column     { id, boardId, name, color, position, isDone, requiresConfirmation, wipLimit, taskCount, totalPoints }
 Task       { id, boardId, columnId, number, key, title, priority, points, position, dueOn, sprintId,

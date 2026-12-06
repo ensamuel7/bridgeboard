@@ -1,0 +1,208 @@
+import "json"
+import "num"
+import "savy/http/response"
+import "savy/http/resource"
+import "savy/support/arr"
+import "@/app/gates/membership"
+import "@/app/helpers/dates"
+import "@/app/http/requests/tasks"
+import "@/app/http/resources/boardResource" as "BoardResource"
+import "@/app/http/resources/taskDetailResource" as "TaskDetailResource"
+import "@/app/http/resources/taskResource" as "TaskResource"
+import "@/app/http/resources/teamResource" as "TeamResource"
+import "@/app/models/board" as "Board"
+import "@/app/models/column" as "Column"
+import "@/app/models/task" as "Task"
+import "@/app/models/user" as "User"
+import "@/app/services/boardService" as "BoardService"
+import "@/app/services/commentService" as "CommentService"
+import "@/app/services/taskService" as "TaskService"
+import "@/app/services/teamService" as "TeamService"
+
+// What an assistant can do in BridgeBoard, each tool with the input it takes as JSON Schema.
+fn list(): json.Value {
+    return [
+        tool("list_teams", "The teams you are in, with your role and permissions in each.", {}, []),
+        tool(
+            "list_boards",
+            "A team's boards with their open and done task counts.",
+            { teamId: number("The team's id") },
+            ["teamId"]
+        ),
+        tool(
+            "get_board",
+            "A board's columns and the tasks in each.",
+            { boardId: number("The board's id") },
+            ["boardId"]
+        ),
+        tool(
+            "search_tasks",
+            "Tasks in a team whose title contains the text.",
+            { teamId: number("The team's id"), text: text("Words in the title") },
+            ["teamId", "text"]
+        ),
+        tool(
+            "get_task",
+            "A task with its description, owners, tags and comments.",
+            { taskId: number("The task's id") },
+            ["taskId"]
+        ),
+        tool(
+            "create_task",
+            "Adds a task to the bottom of a board's first column.",
+            {
+                boardId: number("The board's id"),
+                title: text("What needs doing"),
+                description: text("More detail, optional"),
+                priority: text("low, medium, high or urgent"),
+                points: number("An estimate from the board's point scale"),
+                dueOn: text("A due date, YYYY-MM-DD")
+            },
+            ["boardId", "title"]
+        ),
+        tool(
+            "update_task",
+            "Changes a task's title, description, priority, points or due date. Null clears a value.",
+            {
+                taskId: number("The task's id"),
+                title: text("A new title"),
+                description: text("A new description"),
+                priority: text("low, medium, high or urgent"),
+                points: number("A new estimate"),
+                dueOn: text("A due date, YYYY-MM-DD")
+            },
+            ["taskId"]
+        ),
+        tool(
+            "move_task",
+            "Moves a task to another column of its board by the column's name, as if confirmed, with an optional note for its history.",
+            {
+                taskId: number("The task's id"),
+                column: text("The column's name, such as Review or Done"),
+                note: text("Why it moved")
+            },
+            ["taskId", "column"]
+        ),
+        tool(
+            "add_comment",
+            "Comments on a task.",
+            { taskId: number("The task's id"), body: text("The comment") },
+            ["taskId", "body"]
+        ),
+        tool(
+            "my_week",
+            "Your tasks for this week or next: due then, or in a sprint running then.",
+            { week: text("this or next") },
+            []
+        )
+    ]
+}
+
+// Runs a tool as the signed-in user, with exactly the permissions they have in the app.
+fn call(me: User, name: string, args: json.Value): json.Value throws Exception {
+    switch (name) {
+        case "list_teams": {
+            return shown(resource.collection(TeamService.of(me), TeamResource.make))
+        }
+        case "list_boards": {
+            let teamId: long = membership.authorize(me, "team", idOf(args, "teamId"), "view")
+            return shown(resource.collection(Board.active(teamId).get(), BoardResource.make))
+        }
+        case "get_board": {
+            membership.authorize(me, "board", idOf(args, "boardId"), "view")
+            return shown(BoardResource.make(BoardService.load(idOf(args, "boardId"))))
+        }
+        case "search_tasks": {
+            let teamId: long = membership.authorize(me, "team", idOf(args, "teamId"), "view")
+            let found: Task[] = Task.inTeam(teamId)
+                .where("title", "ilike", "%" + args["text"].asString() + "%")
+                .limit(25)
+                .get()
+            return shown(resource.collection(found, TaskResource.make))
+        }
+        case "get_task": {
+            membership.authorize(me, "task", idOf(args, "taskId"), "view")
+            return shown(
+                TaskDetailResource.make(
+                    Task.listed().with(["comments.author", "attachments.uploader"]).findOrFail(idOf(args, "taskId"))
+                )
+            )
+        }
+        case "create_task": {
+            return createTask(me, args)
+        }
+        case "update_task": {
+            membership.authorize(me, "task", idOf(args, "taskId"), "tasks.update")
+            let task: Task =
+                TaskService.update(TaskService.find(idOf(args, "taskId")), arr.only(args, TaskService.editable()), me)
+            return shown(TaskResource.make(task))
+        }
+        case "move_task": {
+            return moveTask(me, args)
+        }
+        case "add_comment": {
+            membership.authorize(me, "task", idOf(args, "taskId"), "comments.create")
+            let comment = CommentService.post(Task.findOrFail(idOf(args, "taskId")), args["body"].asString(), me)
+            return shown(TaskDetailResource.comment(comment))
+        }
+        case "my_week": {
+            let offset: int = 0
+            if (args["week"].asString() == "next") {
+                offset = 1
+            }
+
+            let w: dates.Week = dates.week(offset)
+            return shown(resource.collection(Task.forWeek(me.id, w.start, w.end).get(), TaskResource.make))
+        }
+    }
+
+    throw response.HttpException("There is no tool named " + name + ".", 404)
+}
+
+private fn createTask(me: User, args: json.Value): json.Value throws Exception {
+    membership.authorize(me, "board", idOf(args, "boardId"), "tasks.create")
+    let board: Board = Board.findOrFail(idOf(args, "boardId"))
+    let input: tasks.SaveTask = json.decode(json.encode(arr.only(args, ["title", "points"])))
+    let task: Task =
+        TaskService.create(board, input, arr.only(args, ["description", "priority", "points", "dueOn"]), me)
+    return shown(TaskResource.make(task))
+}
+
+private fn moveTask(me: User, args: json.Value): json.Value throws Exception {
+    membership.authorize(me, "task", idOf(args, "taskId"), "tasks.move")
+    let task: Task = TaskService.find(idOf(args, "taskId"))
+    let column: Column = Column.onBoard(task.boardId).where("name", "ilike", args["column"].asString()).firstOrFail()
+    let position: double = num.toDouble(column.taskCount + 1) * 1024.0
+    let note: string = "Moved by an assistant"
+    if (args.has("note")) {
+        note = args["note"].asString()
+    }
+
+    return shown(TaskResource.make(TaskService.move(task, column, position, note, me)))
+}
+
+private fn idOf(args: json.Value, key: string): long throws Exception {
+    response.abortUnless(args.has(key), 422, key + " is required.")
+    return args[key].asLong()
+}
+
+private fn shown<T>(value: T): json.Value {
+    let out: json.Value = json.decode(json.encode(value))
+    return out
+}
+
+private fn tool(name: string, description: string, properties: json.Value, required: string[]): json.Value {
+    return {
+        name: name,
+        description: description,
+        inputSchema: { type: "object", properties: properties, required: required }
+    }
+}
+
+private fn number(description: string): json.Value {
+    return { type: "number", description: description }
+}
+
+private fn text(description: string): json.Value {
+    return { type: "string", description: description }
+}

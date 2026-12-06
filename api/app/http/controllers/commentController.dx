@@ -1,17 +1,13 @@
 import "http"
-import "json"
 import "savy/http/request"
 import "savy/http/response"
-import "savy/support/arr"
 import "savy/validation/validator"
 import "@/app/http/requests/tasks"
 import "@/app/http/resources/taskDetailResource" as "TaskDetailResource"
 import "@/app/models/comment" as "Comment"
 import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
-import "@/app/helpers/history"
-import "@/app/events/commentCreated" as "CommentCreated"
-import "@/app/events/taskUpdated" as "TaskUpdated"
+import "@/app/services/commentService" as "CommentService"
 
 // Posting the same clientId twice, as an offline client replaying its queue may, keeps one comment.
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
@@ -28,14 +24,7 @@ fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     }
 
     let task: Task = Task.findOrFail(request.id(req, "task"))
-    let comment: Comment = Comment.create(
-        arr.merge(request.only(req, ["clientId"]), { taskId: task.id, userId: me.id, body: input.data.body.trim() })
-    )
-    comment.author = me
-    history.record(task.id, by: me.id, kind: "commented")
-
-    CommentCreated.dispatch(task, comment, me)
-    TaskUpdated.dispatch(Task.listed().findOrFail(task.id), me)
+    let comment: Comment = CommentService.post(task, input.data.body, me, clientId: input.data.clientId)
     return response.created(TaskDetailResource.comment(comment))
 }
 

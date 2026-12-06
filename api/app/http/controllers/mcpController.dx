@@ -1,0 +1,59 @@
+import "http"
+import "json"
+import "savy/http/response"
+import "@/app/mcp/tools"
+import "@/app/models/user" as "User"
+
+// BridgeBoard as an MCP server, over HTTP: JSON-RPC 2.0 requests signed in with a personal API token, answered as JSON.
+fn handle(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let message: json.Value = json.decode(req.body)
+    let method: string = message["method"].asString()
+    if (!message.has("id")) {
+        return http.response(202, "", "application/json")
+    }
+
+    switch (method) {
+        case "initialize": {
+            return answer(
+                message,
+                {
+                    protocolVersion: "2025-06-18",
+                    capabilities: { tools: {} },
+                    serverInfo: { name: "bridgeboard", version: "1.0.0" },
+                    instructions: "BridgeBoard plans a team's work on boards. Start with list_teams, then list_boards; tasks have ids and keys such as WEB-12."
+                }
+            )
+        }
+        case "ping": {
+            let nothing: json.Value = json.decode("{}")
+            return answer(message, nothing)
+        }
+        case "tools/list": {
+            return answer(message, { tools: tools.list() })
+        }
+        case "tools/call": {
+            return called(message, me)
+        }
+    }
+
+    return failure(message, -32601, "There is no method named " + method + ".")
+}
+
+// A tool that fails tells the assistant why in its result, as MCP asks, rather than as a protocol error.
+private fn called(message: json.Value, me: User): http.HttpResponse throws Exception {
+    let params: json.Value = message["params"]
+    try {
+        let result: json.Value = tools.call(me, params["name"].asString(), params["arguments"])
+        return answer(message, { content: [{ type: "text", text: json.encode(result) }], isError: false })
+    } catch (e: response.HttpException) {
+        return answer(message, { content: [{ type: "text", text: e.message }], isError: true })
+    }
+}
+
+private fn answer(message: json.Value, result: json.Value): http.HttpResponse {
+    return response.ok({ jsonrpc: "2.0", id: message["id"], result: result })
+}
+
+private fn failure(message: json.Value, code: int, text: string): http.HttpResponse {
+    return response.ok({ jsonrpc: "2.0", id: message["id"], error: { code: code, message: text } })
+}

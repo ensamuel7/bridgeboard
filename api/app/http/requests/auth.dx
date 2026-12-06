@@ -38,3 +38,13 @@ struct NewToken {
     name: string `validate:"required|string|max:100"`
     abilities: string[] `validate:"nullable|array"`
 }
+
+struct ForgotPassword {
+    email: string `validate:"required|email"`
+}
+
+struct ResetPassword {
+    email: string `validate:"required|email"`
+    token: string `validate:"required|string|max:100"`
+    password: string `validate:"required|string|min:8|max:200"`
+}

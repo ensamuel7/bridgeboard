@@ -30,7 +30,7 @@ fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
 fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let task: Task = Task.listed().with(["comments.author", "attachments.uploader"]).findOrFail(request.id(req, "task"))
-    return response.ok(TaskDetailResource.make(task, Board.findOrFail(task.boardId).name))
+    return response.ok(TaskDetailResource.make(task))
 }
 
 fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {

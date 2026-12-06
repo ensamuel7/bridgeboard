@@ -23,7 +23,7 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
         return input.response()
     }
 
-    User.where("id", "=", "${me.id}").update(request.only(req, ["name", "avatarColor"]))
+    User.where("id", "=", "${me.id}").update(request.only(req, ["name", "avatarColor", "notifyByEmail"]))
     let user: User = User.findOrFail(me.id)
     return response.ok(UserResource.make(user))
 }

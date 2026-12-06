@@ -23,13 +23,22 @@ import "@/app/http/controllers/webhookController" as "WebhookController"
 import "@/app/http/controllers/spaController" as "SpaController"
 import "@/app/http/controllers/sprintController" as "SprintController"
 import "@/app/http/controllers/activityController" as "ActivityController"
+import "@/app/http/controllers/analyticsController" as "AnalyticsController"
+import "@/app/http/controllers/configController" as "ConfigController"
+import "@/app/http/controllers/passwordResetController" as "PasswordResetController"
+import "@/app/http/controllers/mcpController" as "McpController"
+import "@/app/http/controllers/searchController" as "SearchController"
 
 fn register(): void {
+    route.get("/api/config", ConfigController.show)
+
     route.group("/api/auth", [rateLimiter.throttle(20, 60)], fn(): void {
         route.post("/register", AuthController.register)
         route.post("/login", AuthController.login)
         route.post("/two-factor-challenge", AuthController.twoFactorChallenge)
         route.post("/logout", AuthController.logout)
+        route.post("/forgot-password", PasswordResetController.forgot)
+        route.post("/reset-password", PasswordResetController.reset)
     })
 
     // Every route below needs a signed-in user. .can() asks app/gates/membership.dx whether they may do that in the team the URL is about.
@@ -54,6 +63,7 @@ fn register(): void {
     api.post("/invitations/:token/accept", InvitationController.accept)
     api.post("/invitations/:token/decline", InvitationController.decline)
     api.get("/permissions", RoleController.permissions)
+    api.post("/mcp", McpController.handle)
     api.get("/teams", TeamController.index)
     api.post("/teams", TeamController.store)
 
@@ -76,6 +86,8 @@ fn register(): void {
     team.get("/goals", GoalController.index).can("view")
     team.post("/goals", GoalController.store).can("goals.manage")
     team.get("/calendar", CalendarController.show).can("view")
+    team.get("/analytics", AnalyticsController.show).can("view")
+    team.get("/search", SearchController.index).can("view")
     team.get("/sprints", SprintController.index).can("view")
     team.post("/sprints", SprintController.store).can("sprints.manage")
     team.get("/webhooks", WebhookController.index).can("webhooks.manage")
@@ -90,6 +102,7 @@ fn register(): void {
     board.get("/", BoardController.show).can("view")
     board.patch("/", BoardController.update).can("boards.manage")
     board.delete("/", BoardController.destroy).can("boards.manage")
+    board.post("/restore", BoardController.restore).can("boards.manage")
     board.post("/columns", ColumnController.store).can("boards.manage")
     board.put("/columns/order", ColumnController.reorder).can("boards.manage")
     board.post("/tasks", TaskController.store).can("tasks.create")

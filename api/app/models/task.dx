@@ -6,6 +6,7 @@ import "@/app/models/tag" as "Tag"
 import "@/app/models/comment" as "Comment"
 import "@/app/models/attachment" as "Attachment"
 import "@/app/models/activity" as "Activity"
+import "@/app/models/board" as "Board"
 
 struct Task {
     id: long
@@ -24,6 +25,7 @@ struct Task {
     updatedAt: string
     teamId: long
     boardKey: string
+    boardName: string
     assignees: Assignee[] `db:"-"`
     tags: Tag[] `db:"-"`
     comments: Comment[] `db:"-"`
@@ -39,6 +41,7 @@ fn query(): builder.Query<Task> throws Exception {
     return DB.model(Task {})
         .selectRaw("(SELECT b.team_id FROM boards b WHERE b.id = tasks.board_id) as teamId")
         .selectRaw("(SELECT b.key FROM boards b WHERE b.id = tasks.board_id) as boardKey")
+        .selectRaw("(SELECT b.name FROM boards b WHERE b.id = tasks.board_id) as boardName")
         .selectRaw("(SELECT count(*) FROM comments c WHERE c.task_id = tasks.id) as commentCount")
         .selectRaw("(SELECT count(*) FROM attachments f WHERE f.task_id = tasks.id) as attachmentCount")
         .relations(relations)
@@ -100,4 +103,15 @@ fn firstOfEachColumn(boardId: long, perColumn: int): builder.Query<Task> throws 
 
 fn inColumn(columnId: long): builder.Query<Task> throws Exception {
     return listed().where("column_id", "=", "${columnId}").orderBy("position")
+}
+
+fn teamOf(id: long): long throws Exception {
+    return Board.teamOf(query().select(["id", "board_id"]).findOrFail(id).boardId)
+}
+
+fn inTeam(teamId: long): builder.Query<Task> throws Exception {
+    return listed().whereRaw(
+        "tasks.board_id IN (SELECT id FROM boards WHERE team_id = ? AND archived_at IS NULL)",
+        ["${teamId}"]
+    )
 }

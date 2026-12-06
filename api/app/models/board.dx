@@ -13,18 +13,32 @@ struct Board {
     description: string
     color: string
     pointScale: string
-    allowCustomPoints: bool
-    weeklyCapacity: int
-    taskCounter: int
+    status: string
     archivedAt: string
     createdAt: string
     columns: Column[] `db:"-"`
     tasks: Task[] `db:"-"`
     goals: Goal[] `db:"-"`
+    weeklyCapacity: int
+    taskCounter: int
+    openTasks: int
+    doneTasks: int
+    openPoints: int
+    allowCustomPoints: bool
 }
 
-fn query(): builder.Query<Board> {
-    return DB.model(Board {}).relations(relations)
+fn query(): builder.Query<Board> throws Exception {
+    return DB.model(Board {})
+        .selectRaw(
+            "(SELECT count(*) FROM tasks t WHERE t.board_id = boards.id AND t.completed_at IS NULL) as openTasks"
+        )
+        .selectRaw(
+            "(SELECT count(*) FROM tasks t WHERE t.board_id = boards.id AND t.completed_at IS NOT NULL) as doneTasks"
+        )
+        .selectRaw(
+            "(SELECT COALESCE(sum(t.points), 0) FROM tasks t WHERE t.board_id = boards.id AND t.completed_at IS NULL) as openPoints"
+        )
+        .relations(relations)
 }
 
 forward query()
@@ -39,10 +53,18 @@ fn active(teamId: long): builder.Query<Board> throws Exception {
     return query().where("team_id", "=", "${teamId}").whereNull("archived_at").orderBy("name")
 }
 
+fn archived(teamId: long): builder.Query<Board> throws Exception {
+    return query().where("team_id", "=", "${teamId}").whereNotNull("archived_at").latest("archived_at")
+}
+
 // Takes the next task number for the board in one statement, so two tasks created at once never share a key.
 fn nextNumber(boardId: long): long throws Exception {
     return DB.scalar(
         "UPDATE boards SET task_counter = task_counter + 1 WHERE id = ? RETURNING task_counter",
         ["${boardId}"]
     )
+}
+
+fn teamOf(id: long): long throws Exception {
+    return query().select(["id", "team_id"]).findOrFail(id).teamId
 }

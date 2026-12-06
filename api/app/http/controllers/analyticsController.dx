@@ -1,0 +1,80 @@
+import "http"
+import "num"
+import "time"
+import "savy/http/request"
+import "savy/http/response"
+import "savy/support/concurrency"
+import "@/app/helpers/dates"
+import "@/app/models/analytics" as "Analytics"
+import "@/app/models/user" as "User"
+
+// The team's numbers for ?from=&to= (YYYY-MM-DD), the last eight weeks unless the request names a range. The queries are
+// independent, so each runs on its own connection at the same time and the page waits for the slowest, not the sum.
+fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let range: Analytics.Range = rangeOf(req)
+
+    let totals = concurrency.start(fn(): Analytics.Totals {
+        return Analytics.totals(range)
+    })
+    let velocity = concurrency.start(fn(): Analytics.Week[] {
+        return Analytics.velocity(range)
+    })
+    let intake = concurrency.start(fn(): Analytics.Week[] {
+        return Analytics.intake(range)
+    })
+    let byPriority = concurrency.start(fn(): Analytics.Bucket[] {
+        return Analytics.openByPriority(range)
+    })
+    let workload = concurrency.start(fn(): Analytics.Load[] {
+        return Analytics.workload(range)
+    })
+    let byBoard = concurrency.start(fn(): Analytics.Duration[] {
+        return Analytics.byBoard(range)
+    })
+    let bySprint = concurrency.start(fn(): Analytics.Duration[] {
+        return Analytics.bySprint(range)
+    })
+    let timeInColumn = concurrency.start(fn(): Analytics.Duration[] {
+        return Analytics.timeInColumn(range)
+    })
+    let slowest = concurrency.start(fn(): Analytics.SlowTask[] {
+        return Analytics.slowest(range)
+    })
+
+    return response.ok({
+        from: range.from,
+        to: range.to,
+        totals: totals.wait(),
+        velocity: velocity.wait(),
+        intake: intake.wait(),
+        byPriority: byPriority.wait(),
+        workload: workload.wait(),
+        byBoard: byBoard.wait(),
+        bySprint: bySprint.wait(),
+        timeInColumn: timeInColumn.wait(),
+        slowest: slowest.wait()
+    })
+}
+
+private fn rangeOf(req: http.HttpRequest): Analytics.Range throws Exception {
+    let eightWeeks: long = num.toLong(56 * 86400)
+    let from: string = request.query(req, "from", dates.day(time.unixNow() - eightWeeks))
+    let to: string = request.query(req, "to", dates.today())
+    response.abortUnless(validDate(from) && validDate(to), 422, "from and to are dates written YYYY-MM-DD.")
+    response.abortIf(dates.before(to, from), 422, "The range ends before it starts.")
+    return Analytics.Range { teamId: request.id(req, "team"), from: from, to: to }
+}
+
+private fn validDate(text: string): bool {
+    if (text.len() != 10 || text.charAt(4) != '-' || text.charAt(7) != '-') {
+        return false
+    }
+
+    for (let i: int = 0; i < 10; i++) {
+        if (i != 4 && i != 7 && (text.charAt(i) < '0' || text.charAt(i) > '9')) {
+            return false
+        }
+    }
+
+    return true
+}

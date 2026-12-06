@@ -2,6 +2,7 @@ import "savy/database/db" as "DB"
 import "savy/database/query" as "builder"
 import "savy/database/relation"
 import "@/app/models/user" as "User"
+import "@/app/models/task" as "Task"
 
 struct Comment {
     id: long
@@ -20,4 +21,8 @@ forward query()
 
 fn relations(r: builder.Relations<Comment>): void throws Exception {
     relation.belongsTo(r, "author", User.query(), "user_id")
+}
+
+fn teamOf(id: long): long throws Exception {
+    return Task.teamOf(query().findOrFail(id).taskId)
 }

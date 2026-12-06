@@ -52,3 +52,7 @@ fn progress(goalId: long): Progress throws Exception {
 
     return found
 }
+
+fn teamOf(id: long): long throws Exception {
+    return query().select(["id", "team_id"]).findOrFail(id).teamId
+}

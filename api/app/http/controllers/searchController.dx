@@ -1,0 +1,70 @@
+import "http"
+import "str"
+import "savy/http/request"
+import "savy/http/response"
+import "savy/http/resource"
+import "savy/support/concurrency"
+import "@/app/http/resources/boardResource" as "BoardResource"
+import "@/app/http/resources/goalResource" as "GoalResource"
+import "@/app/http/resources/memberResource" as "MemberResource"
+import "@/app/http/resources/sprintResource" as "SprintResource"
+import "@/app/http/resources/taskResource" as "TaskResource"
+import "@/app/models/board" as "Board"
+import "@/app/models/goal" as "Goal"
+import "@/app/models/member" as "Member"
+import "@/app/models/sprint" as "Sprint"
+import "@/app/models/task" as "Task"
+import "@/app/models/user" as "User"
+
+// Everything in the team whose name matches ?q=: boards, tasks by title or by key such as WEB-12, people, goals and
+// sprints, a few of each, searched at the same time.
+fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let teamId: long = request.id(req, "team")
+    let q: string = request.query(req, "q").trim()
+    if (q.len() < 2) {
+        return response.ok({ boards: [], tasks: [], members: [], goals: [], sprints: [] })
+    }
+
+    let like: string = "%" + q + "%"
+    let boards = concurrency.start(fn(): Board[] {
+        return Board.active(teamId).whereAny(["name", "key"], "ilike", like).limit(5).get()
+    })
+    let tasks = concurrency.start(fn(): Task[] {
+        return matchingTasks(teamId, q, like)
+    })
+    let members = concurrency.start(fn(): Member[] {
+        return Member.inTeam(teamId).whereAny(["u.name", "u.email"], "ilike", like).limit(5).get()
+    })
+    let goals = concurrency.start(fn(): Goal[] {
+        return Goal.inTeam(teamId).where("title", "ilike", like).limit(5).get()
+    })
+    let sprints = concurrency.start(fn(): Sprint[] {
+        return Sprint.inTeam(teamId).where("name", "ilike", like).limit(5).get()
+    })
+
+    return response.ok({
+        boards: resource.collection(boards.wait(), BoardResource.make),
+        tasks: resource.collection(tasks.wait(), TaskResource.make),
+        members: resource.collection(members.wait(), MemberResource.make),
+        goals: resource.collection(goals.wait(), GoalResource.make),
+        sprints: resource.collection(sprints.wait(), SprintResource.make)
+    })
+}
+
+// A key such as WEB-12 finds that task first; otherwise tasks whose title holds the words.
+private fn matchingTasks(teamId: long, q: string, like: string): Task[] throws Exception {
+    let dash: int = q.indexOf("-")
+    if (dash > 0 && q.substring(dash + 1, q.len()).isNumeric()) {
+        let key: string = q.substring(0, dash).toUpper()
+        let number: string = q.substring(dash + 1, q.len())
+        let exact: Task[] = Task.inTeam(teamId)
+            .whereRaw("tasks.board_id IN (SELECT id FROM boards WHERE key = ?)", [key])
+            .where("number", "=", number)
+            .get()
+        if (exact.len() > 0) {
+            return exact
+        }
+    }
+
+    return Task.inTeam(teamId).where("title", "ilike", like).orderBy("updated_at", "desc").limit(8).get()
+}

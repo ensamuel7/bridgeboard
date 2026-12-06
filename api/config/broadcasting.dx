@@ -9,4 +9,6 @@ fn load(): void {
     config.set("broadcasting.port", env.get("BROADCAST_PORT", "8080"))
     config.set("broadcasting.key", env.get("BROADCAST_KEY", "savy-key"))
     config.set("broadcasting.secret", env.get("BROADCAST_SECRET"))
+    // Where browsers reach LiveThing, such as wss://example.com/live behind a proxy; empty means this host on BROADCAST_PORT.
+    config.set("broadcasting.public_url", env.get("LIVE_URL"))
 }

@@ -12,9 +12,11 @@ fn up(): void throws Exception {
         table.boolean("allow_custom_points").default("0")
         table.integer("weekly_capacity").default("0")
         table.integer("task_counter").default("0")
+        table.string("status", 16).default("active")
         table.timestamp("archived_at").nullable()
         table.timestamps()
         table.unique(["team_id", "key"])
+        table.index(["team_id", "status"])
     })
 }
 

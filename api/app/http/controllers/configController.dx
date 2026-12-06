@@ -1,0 +1,19 @@
+import "http"
+import "savy/config/config"
+import "savy/http/response"
+
+// What the app needs to know before anyone signs in: where live updates are.
+fn show(req: http.HttpRequest): http.HttpResponse {
+    let live: string = config.get("broadcasting.public_url")
+    if (live.isEmpty()) {
+        let host: string = req.headers.get("host")
+        let colon: int = host.indexOf(":")
+        if (colon >= 0) {
+            host = host.substring(0, colon)
+        }
+
+        live = "ws://" + host + ":" + config.get("broadcasting.port", "8080")
+    }
+
+    return response.ok({ name: config.get("app.name"), liveUrl: live })
+}

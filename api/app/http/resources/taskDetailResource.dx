@@ -64,11 +64,11 @@ struct TaskDetailResource {
     attachments: AttachmentResource[]
 }
 
-fn make(t: Task, boardName: string): TaskDetailResource {
+fn make(t: Task): TaskDetailResource {
     return TaskDetailResource {
         id: t.id,
         boardId: t.boardId,
-        boardName: boardName,
+        boardName: t.boardName,
         columnId: t.columnId,
         number: t.number,
         key: t.boardKey + "-" + t.number,
