@@ -3,22 +3,34 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, KeyRound, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { formatAgo } from "@/lib/dates";
-import { toastError } from "@/lib/errors";
+import { addDays, formatAgo, formatLong, formatShort, toIsoDate } from "@/lib/dates";
+import { fieldError, toastError } from "@/lib/errors";
 import { keys } from "@/lib/keys";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyState } from "@/components/EmptyState";
 import { FormSheet } from "@/components/FormSheet";
 import { Section } from "@/components/Section";
+
+function Expiry({ at }: { at: number }) {
+  if (!at) return <span>never expires</span>;
+
+  const when = new Date(at * 1000);
+
+  if (when.getTime() < Date.now()) return <span className="text-rose">expired {formatShort(toIsoDate(when))}</span>;
+
+  return <span>expires {formatShort(toIsoDate(when))}</span>;
+}
 
 function TokenSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const queries = useQueryClient();
   const [name, setName] = useState("");
   const [write, setWrite] = useState(false);
+  const [expiry, setExpiry] = useState("90");
   const [plain, setPlain] = useState<string | null>(null);
   const create = useMutation({
     mutationFn: api.me.createToken,
@@ -26,7 +38,9 @@ function TokenSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open
       void queries.invalidateQueries({ queryKey: keys.tokens });
       setPlain(r.plainText);
     },
-    onError: toastError,
+    onError: (error) => {
+      if (!fieldError(error, "name")) toastError(error);
+    },
   });
 
   const close = (next: boolean) => {
@@ -41,7 +55,7 @@ function TokenSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    create.mutate({ name, abilities: write ? ["read", "write"] : ["read"] });
+    create.mutate({ name, abilities: write ? ["read", "write"] : ["read"], expiresInDays: expiry === "never" ? undefined : Number(expiry) });
   };
 
   return (
@@ -59,8 +73,22 @@ function TokenSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open
         </div>
       ) : (
         <form onSubmit={submit} className="grid gap-4">
-          <Field label="Token name" hint="Where it will be used, such as a CI job or a script">
+          <Field label="Token name" hint="Where it will be used, such as a CI job or a script" error={fieldError(create.error, "name")}>
             <Input autoFocus required value={name} onChange={(e) => setName(e.target.value)} placeholder="Release script" />
+          </Field>
+          <Field label="Expires" hint={expiry === "never" ? "Works until you revoke it" : `Stops working ${formatLong(toIsoDate(addDays(new Date(), Number(expiry))))}`}>
+            <Select value={expiry} onValueChange={setExpiry}>
+              <SelectTrigger aria-label="Expires">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="7">In 7 days</SelectItem>
+                <SelectItem value="30">In 30 days</SelectItem>
+                <SelectItem value="90">In 90 days</SelectItem>
+                <SelectItem value="365">In a year</SelectItem>
+                <SelectItem value="never">Never</SelectItem>
+              </SelectContent>
+            </Select>
           </Field>
           <div className="space-y-2 rounded-lg border p-3">
             <label className="flex items-center gap-2 text-[13px]">
@@ -110,7 +138,7 @@ export function TokensTab() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] font-medium">{t.name}</p>
                 <p className="text-xs text-muted-foreground">
-                  Created {formatAgo(t.createdAt)}, {t.lastUsedAt ? `last used ${formatAgo(t.lastUsedAt)}` : "never used"}
+                  Created {formatAgo(t.createdAt)}, {t.lastUsedAt ? `last used ${formatAgo(t.lastUsedAt)}` : "never used"}, <Expiry at={t.expiresAt} />
                 </p>
               </div>
               <Badge variant={t.abilities.includes("write") || t.abilities.includes("*") ? "saffron" : "muted"}>

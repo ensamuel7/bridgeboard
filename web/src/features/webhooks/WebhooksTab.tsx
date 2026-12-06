@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, Plus, Send, Trash2, Webhook as WebhookIcon } from "lucide-react";
+import { Copy, Plus, RefreshCcw, Send, Trash2, Webhook as WebhookIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { formatAgo } from "@/lib/dates";
@@ -112,6 +112,39 @@ function CreateWebhook({ team, open, onOpenChange }: { team: Team; open: boolean
   );
 }
 
+function RotateSheet({ team, hook, open, onOpenChange }: { team: Team; hook: Webhook; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const [secret, setSecret] = useState<string | null>(null);
+  const rotate = useTeamMutation(team.id, () => api.webhooks.rotateSecret(hook.id));
+
+  const close = (next: boolean) => {
+    if (!next) setSecret(null);
+    onOpenChange(next);
+  };
+
+  return (
+    <FormSheet open={open} onOpenChange={close} title={secret ? "New signing secret" : "Rotate the signing secret?"} description={hook.url}>
+      {secret !== null ? (
+        <SecretOnce secret={secret} onDone={() => close(false)} />
+      ) : (
+        <div className="space-y-4">
+          <p className="text-[13px]">
+            BridgeBoard signs every delivery with a new secret from now on, and the old one stops working at once. Update the receiving service with the new secret straight
+            after, or it will reject deliveries.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => close(false)}>
+              Cancel
+            </Button>
+            <Button disabled={rotate.isPending} onClick={() => rotate.mutate(undefined, { onSuccess: (h) => setSecret(h.secret ?? "") })}>
+              <RefreshCcw /> Rotate secret
+            </Button>
+          </div>
+        </div>
+      )}
+    </FormSheet>
+  );
+}
+
 function Deliveries({ hook }: { hook: Webhook }) {
   const { data: deliveries = [], isLoading } = useQuery({ queryKey: keys.deliveries(hook.id), queryFn: () => api.webhooks.deliveries(hook.id) });
 
@@ -140,6 +173,7 @@ function Deliveries({ hook }: { hook: Webhook }) {
 function WebhookRow({ team, hook }: { team: Team; hook: Webhook }) {
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [rotating, setRotating] = useState(false);
   const toggle = useTeamMutation(team.id, (isActive: boolean) => api.webhooks.update(hook.id, { isActive }));
   const remove = useTeamMutation(team.id, () => api.webhooks.remove(hook.id), "Webhook deleted");
   const ping = useTeamMutation(team.id, () => api.webhooks.ping(hook.id), "Ping sent");
@@ -155,11 +189,15 @@ function WebhookRow({ team, hook }: { team: Team; hook: Webhook }) {
         <Button variant="ghost" size="sm" onClick={() => ping.mutate(undefined)} disabled={ping.isPending}>
           <Send /> Ping
         </Button>
+        <Button variant="ghost" size="sm" onClick={() => setRotating(true)}>
+          <RefreshCcw /> Rotate secret
+        </Button>
         <Button variant="ghost" size="icon-sm" aria-label="Delete webhook" onClick={() => setDeleting(true)}>
           <Trash2 />
         </Button>
       </div>
       {open ? <Deliveries hook={hook} /> : null}
+      <RotateSheet team={team} hook={hook} open={rotating} onOpenChange={setRotating} />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title="Delete this webhook?" description={hook.url} confirmLabel="Delete" destructive onConfirm={() => remove.mutate(undefined)} />
     </li>
   );

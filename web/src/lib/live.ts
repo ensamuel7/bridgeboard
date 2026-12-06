@@ -1,4 +1,5 @@
 import { channels, client, connect, keepalive, reconnection } from "@livething/client";
+import { api } from "@/lib/api";
 import { session } from "@/lib/session";
 import type { Comment, Id, Task } from "@/lib/types";
 
@@ -12,6 +13,10 @@ export interface LiveNotification {
   body: string;
   taskId: number;
   boardId: number;
+}
+
+export interface Kicked {
+  reason: "removed" | "team-deleted";
 }
 
 export interface LiveEvent<T> {
@@ -39,6 +44,7 @@ interface BridgeBoardSocket {
         "goal.updated": LiveEvent<{ id: Id }>;
         "sprint.updated": LiveEvent<{ id: Id }>;
         "board.updated": LiveEvent<unknown>;
+        __kicked__: Kicked;
       };
       outgoing: Record<string, never>;
     };
@@ -81,12 +87,24 @@ export function liveSocket(): Promise<LiveSocket> {
     shared = liveUrl().then((url) => {
       const socket = newSocket(url);
       socket.onError(() => undefined);
+      socket.onClose(checkStillSignedIn);
       socket.connect();
       return socket;
     });
   }
 
   return shared;
+}
+
+let lastCheck = 0;
+
+// The server closes the sockets of a revoked token, or of other sessions after a password change. Asking /me settles which it was:
+// a 401 there signs this browser out through the usual clean-up, and anything else is an ordinary drop that reconnects.
+function checkStillSignedIn() {
+  if (!session.token() || Date.now() - lastCheck < 5000) return;
+
+  lastCheck = Date.now();
+  void api.me.get().catch(() => undefined);
 }
 
 // Runs setup once the socket exists and returns the cleanup, which also covers unmounting before it got that far.

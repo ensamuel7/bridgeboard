@@ -39,7 +39,7 @@ export function AssistantTab() {
   const url = `${window.location.origin}/api/mcp`;
   const shown = token ?? "<token>";
   const create = useMutation({
-    mutationFn: () => api.me.createToken({ name: "AI assistant", abilities: ["read", "write"] }),
+    mutationFn: () => api.me.createToken({ name: "AI assistant", abilities: ["read", "write"], expiresInDays: 365 }),
     onSuccess: (r) => {
       setToken(r.plainText);
       void queries.invalidateQueries({ queryKey: keys.tokens });
@@ -70,7 +70,7 @@ export function AssistantTab() {
             <KeyRound className="size-4 text-muted-foreground" />
             {token ? (
               <p className="min-w-0 flex-1 text-[13px]">
-                <span className="font-medium">Token created.</span> It's in the snippets below and won't be shown again; copy it now.
+                <span className="font-medium">Token created, valid for a year.</span> It's in the snippets below and won't be shown again; copy it now.
               </p>
             ) : (
               <p className="min-w-0 flex-1 text-[13px] text-muted-foreground">The assistant needs a personal token that can read and write.</p>

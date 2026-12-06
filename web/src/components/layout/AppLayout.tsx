@@ -5,6 +5,7 @@ import { PageLoading } from "@/components/Spinner";
 import { useCurrentTeam } from "@/features/teams/useCurrentTeam";
 import { CreateFirstTeam } from "@/features/teams/CreateFirstTeam";
 import { InvitationsBanner } from "@/features/teams/InvitationsBanner";
+import { VerifyBanner } from "@/components/layout/VerifyBanner";
 import { MobileBar, Sidebar } from "@/components/layout/Sidebar";
 import { useNotificationsLive } from "@/features/notifications/hooks";
 import { useTeamLive } from "@/features/teams/useTeamLive";
@@ -27,6 +28,7 @@ export function AppLayout() {
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <MobileBar />
         <CommandPalette />
+        <VerifyBanner />
         <InvitationsBanner />
         {isLoading ? (
           <PageLoading />

@@ -3,10 +3,12 @@ import { Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCreateTeam } from "@/features/teams/hooks";
+import { useMe } from "@/features/auth/useMe";
 
 export function CreateFirstTeam() {
   const [name, setName] = useState("");
   const create = useCreateTeam();
+  const { data: me } = useMe();
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -21,7 +23,12 @@ export function CreateFirstTeam() {
         </span>
         <div className="space-y-1">
           <h1 className="text-lg font-semibold">Start a team</h1>
-          <p className="text-[13px] text-muted-foreground">Boards, goals and weekly plans all live inside a team. Name yours, or accept an invitation above.</p>
+          <p className="text-[13px] text-muted-foreground">
+            Boards, goals and weekly plans all live inside a team.{" "}
+            {me && !me.emailVerified
+              ? "Name yours to start. Invitations to other teams appear once your email is verified."
+              : "Name yours, or accept an invitation above."}
+          </p>
         </div>
         <div className="flex gap-2">
           <Input autoFocus required value={name} onChange={(e) => setName(e.target.value)} placeholder="Team name" />

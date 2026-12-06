@@ -1,5 +1,5 @@
 import { CalendarDays } from "lucide-react";
-import { addDays, toIsoDate } from "@/lib/dates";
+import { addDays, parseDate, toIsoDate } from "@/lib/dates";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -19,6 +19,9 @@ const labels: Record<Preset, string> = {
   quarter: "This quarter",
   custom: "Custom range",
 };
+
+// The API answers ranges of two years at most.
+const MAX_DAYS = 730;
 
 export function rangeFor(preset: Preset, custom: Range): Range {
   const today = new Date();
@@ -69,11 +72,39 @@ export function DateRange({ preset, custom, onPreset, onCustom }: DateRangeProps
       </Select>
       {preset === "custom" ? (
         <div className="flex items-center gap-1.5">
-          <Input type="date" aria-label="From" value={custom.from} max={custom.to} onChange={(e) => e.target.value && onCustom({ ...custom, from: e.target.value })} className="w-38" />
+          <Input
+            type="date"
+            aria-label="From"
+            value={custom.from}
+            min={toIsoDate(addDays(parseDate(custom.to), -MAX_DAYS))}
+            max={custom.to}
+            onChange={(e) => e.target.value && onCustom(clamp({ ...custom, from: e.target.value }, "from"))}
+            className="w-38"
+          />
           <span className="text-xs text-muted-foreground">to</span>
-          <Input type="date" aria-label="To" value={custom.to} min={custom.from} onChange={(e) => e.target.value && onCustom({ ...custom, to: e.target.value })} className="w-38" />
+          <Input
+            type="date"
+            aria-label="To"
+            value={custom.to}
+            min={custom.from}
+            max={toIsoDate(new Date())}
+            onChange={(e) => e.target.value && onCustom(clamp({ ...custom, to: e.target.value }, "to"))}
+            className="w-38"
+          />
+          <span className="hidden text-[11.5px] text-muted-foreground xl:inline">up to 2 years</span>
         </div>
       ) : null}
     </div>
   );
+}
+
+// Keeps a custom range within two years by moving the other end, so the request is always one the API accepts.
+function clamp(range: Range, changed: "from" | "to"): Range {
+  const from = parseDate(range.from);
+  const to = parseDate(range.to);
+  const days = Math.round((to.getTime() - from.getTime()) / 86_400_000);
+
+  if (days <= MAX_DAYS) return range;
+
+  return changed === "from" ? { from: range.from, to: toIsoDate(addDays(from, MAX_DAYS)) } : { from: toIsoDate(addDays(to, -MAX_DAYS)), to: range.to };
 }

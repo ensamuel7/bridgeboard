@@ -130,11 +130,30 @@ async function request<T>(method: Method, path: string, options: RequestOptions 
   if (response.status === 204) return undefined as T;
 
   const text = await response.text();
-  const data = text ? (JSON.parse(text) as unknown) : {};
+  let data: unknown = {};
 
-  if (!response.ok) throw new ApiError(response.status, (data ?? {}) as Record<string, unknown>);
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    // A proxy's error page, a 413 among them, is not JSON; the status still says what happened.
+  }
+
+  if (!response.ok) throw new ApiError(response.status, friendly(response, (data ?? {}) as Record<string, unknown>));
 
   return data as T;
+}
+
+// Status codes whose server wording is terse get a sentence that says what to do.
+function friendly(response: Response, body: Record<string, unknown>): Record<string, unknown> {
+  if (response.status === 413) return { ...body, message: "That file is too big. Attachments can be up to 20 MB." };
+
+  if (response.status === 429) {
+    const wait = Number(response.headers.get("Retry-After"));
+    const when = wait > 0 ? (wait < 90 ? `in ${wait} seconds` : `in about ${Math.ceil(wait / 60)} minutes`) : "in a few minutes";
+    return { ...body, message: `Too many attempts. Try again ${when}.` };
+  }
+
+  return body;
 }
 
 const get = <T>(path: string) => request<T>("GET", path);
@@ -208,6 +227,7 @@ export const api = {
     register: (input: { name: string; email: string; password: string }) => post<AuthResult>("/auth/register", input),
     login: (input: { email: string; password: string }) => post<LoginResult>("/auth/login", input),
     challenge: (input: { challenge: string; code?: string; recoveryCode?: string }) => post<AuthResult>("/auth/two-factor-challenge", input),
+    verifyEmail: (input: { email: string; token: string }) => post<{ message: string }>("/auth/verify-email", input),
     forgotPassword: (email: string) => post<{ message: string }>("/auth/forgot-password", { email }),
     resetPassword: (input: { email: string; token: string; password: string }) => post<{ message: string }>("/auth/reset-password", input),
     logout: () => post<void>("/auth/logout"),
@@ -222,9 +242,10 @@ export const api = {
     password: (input: { currentPassword: string; password: string }) => put<void>("/me/password", input),
     enableTwoFactor: () => post<{ secret: string; otpauthUrl: string }>("/me/two-factor"),
     confirmTwoFactor: (code: string) => post<{ recoveryCodes: string[] }>("/me/two-factor/confirm", { code }),
-    disableTwoFactor: (password: string) => del("/me/two-factor", { password }),
+    disableTwoFactor: (input: { password: string; code: string }) => del("/me/two-factor", input),
+    resendVerification: () => post<{ message: string }>("/me/verify-email/resend"),
     tokens: () => get<ApiToken[]>("/me/tokens"),
-    createToken: (input: { name: string; abilities?: string[] }) => post<{ token: ApiToken; plainText: string }>("/me/tokens", input),
+    createToken: (input: { name: string; abilities?: string[]; expiresInDays?: number }) => post<{ token: ApiToken; plainText: string }>("/me/tokens", input),
     revokeToken: (id: Id) => del(`/me/tokens/${id}`),
     week: (week: "this" | "next") => get<Week>(`/me/week?week=${week}`),
     invitations: () => get<Invitation[]>("/me/invitations"),
@@ -327,6 +348,7 @@ export const api = {
     remove: (id: Id) => del(`/webhooks/${id}`),
     deliveries: (id: Id) => get<Delivery[]>(`/webhooks/${id}/deliveries`),
     ping: (id: Id) => post<Delivery>(`/webhooks/${id}/ping`),
+    rotateSecret: (id: Id) => post<Webhook>(`/webhooks/${id}/rotate-secret`),
   },
 };
 

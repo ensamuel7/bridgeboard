@@ -28,7 +28,13 @@ Dates are `YYYY-MM-DD`; timestamps are `YYYY-MM-DD HH:MM:SS` in UTC.
 
 ## Analytics
 
-`GET /teams/:team/analytics?from=&to=` (real dates, a range of two years at most, else 422; 20 requests a minute) answers `{ totals: { openTasks, openPoints, doneThisWeek, pointsThisWeek, overdue, cycleDays }, velocity: Week[], intake: Week[], byPriority: Bucket[], byBoard: Bucket[], workload: Load[] }`, where `Week { week, tasks, points }` covers the last eight weeks oldest first (velocity counts tasks completed, intake tasks created), `Bucket { label, tasks, points }` counts open work, and `Load { userId, name, avatarColor, openTasks, openPoints }` is each member's open work, most loaded first. `cycleDays` is the average from created to done over the last 30 days.
+`GET /teams/:team/analytics?from=&to=` (real dates, a range of two years at most, else 422; 20 requests a minute; the last eight weeks by default) answers `{ from, to, totals, velocity: Week[], intake: Week[], byPriority: Bucket[], byBoard: Duration[], bySprint: Duration[], timeInColumn: Duration[], slowest: SlowTask[], workload: Load[] }`:
+- `totals { openTasks, openPoints, doneTasks, donePoints, createdTasks, overdue, cycleDays }`: work done and created in the range; open counts and `overdue` are as of now; `cycleDays` is the average from created to done for work finished in the range.
+- `Week { week, tasks, points }`, oldest first: velocity counts tasks completed, intake tasks created.
+- `Bucket { label, tasks, points }` counts open work by priority.
+- `Duration { label, tasks, points, averageDays, longestDays }`: work finished in the range per board or per sprint overlapping it, and how long it took; for `timeInColumn`, the average days tasks spend in each column, from the history of moves.
+- `SlowTask { id, key, title, board, days }`: the ten tasks finished in the range that took longest.
+- `Load { userId, name, avatarColor, openTasks, openPoints }`: each member's open work, most loaded first.
 
 ## Auth
 

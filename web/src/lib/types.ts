@@ -7,6 +7,7 @@ export interface User {
   avatarColor: string;
   twoFactorEnabled: boolean;
   notifyByEmail: boolean;
+  emailVerified: boolean;
   createdAt: string;
 }
 
@@ -79,6 +80,7 @@ export interface ApiToken {
   name: string;
   abilities: string[];
   lastUsedAt: string | number | null;
+  expiresAt: number;
   createdAt: string | number;
 }
 

@@ -23,7 +23,7 @@ function PasswordForm() {
     onSuccess: () => {
       setCurrent("");
       setNext("");
-      toast.success("Password changed");
+      toast.success("Password changed", { description: "Every other device and API token was signed out." });
     },
   });
 
@@ -42,6 +42,10 @@ function PasswordForm() {
           <PasswordInput autoComplete="new-password" required minLength={8} value={next} onChange={(e) => setNext(e.target.value)} />
         </Field>
         <Button type="submit" disabled={change.isPending}>Change password</Button>
+        {change.error && !fieldError(change.error, "currentPassword") && !fieldError(change.error, "password") ? (
+          <p className="text-xs text-destructive sm:col-span-3">{errorMessage(change.error)}</p>
+        ) : null}
+        <p className="text-xs text-muted-foreground sm:col-span-3">Changing it signs out every other device and API token.</p>
       </form>
     </Section>
   );
@@ -135,22 +139,58 @@ function EnableTwoFactor({ onEnabled }: { onEnabled: () => void }) {
 }
 
 function DisableTwoFactor({ onDisabled }: { onDisabled: () => void }) {
+  const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
-  const disable = useMutation({ mutationFn: api.me.disableTwoFactor, onSuccess: () => { toast.success("Two-factor turned off"); onDisabled(); } });
+  const [code, setCode] = useState("");
+  const disable = useMutation({
+    mutationFn: api.me.disableTwoFactor,
+    onSuccess: () => {
+      toast.success("Two-factor turned off");
+      setOpen(false);
+      onDisabled();
+    },
+  });
+  const general = disable.error && !fieldError(disable.error, "password") && !fieldError(disable.error, "code") ? errorMessage(disable.error) : undefined;
+
+  const close = (next: boolean) => {
+    if (!next) {
+      setPassword("");
+      setCode("");
+      disable.reset();
+    }
+
+    setOpen(next);
+  };
 
   return (
-    <form
-      className="flex flex-wrap items-end gap-3 p-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        disable.mutate(password);
-      }}
-    >
-      <Field label="Confirm with your password" error={disable.error ? errorMessage(disable.error) : undefined}>
-        <PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} className="w-64" />
-      </Field>
-      <Button type="submit" variant="destructive" disabled={disable.isPending}><ShieldOff /> Turn off</Button>
-    </form>
+    <div className="flex items-center justify-between gap-4 p-4">
+      <p className="text-[13px] text-muted-foreground">Sign-ins ask for a code from your authenticator app.</p>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        <ShieldOff /> Turn off
+      </Button>
+      <FormSheet open={open} onOpenChange={close} title="Turn off two-factor" description="Confirm it's you with your password and a current code from your authenticator app.">
+        <form
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            disable.mutate({ password, code: code.replace(/\s/g, "") });
+          }}
+        >
+          <Field label="Password" htmlFor="off-password" error={fieldError(disable.error, "password")}>
+            <PasswordInput id="off-password" autoFocus autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          <Field label="Code from your app" htmlFor="off-code" error={fieldError(disable.error, "code")}>
+            <Input id="off-code" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} className="w-40 text-center tracking-[0.25em] tabular" />
+          </Field>
+          {general ? <p className="rounded-md bg-rose-soft px-3 py-2 text-[13px] text-rose">{general}</p> : null}
+          <div className="flex justify-end">
+            <Button type="submit" variant="destructive" disabled={disable.isPending}>
+              Turn off two-factor
+            </Button>
+          </div>
+        </form>
+      </FormSheet>
+    </div>
   );
 }
 

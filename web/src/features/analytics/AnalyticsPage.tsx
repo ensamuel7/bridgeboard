@@ -2,6 +2,9 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { BarChart3, Hourglass } from "lucide-react";
 import { formatShort, toIsoDate, addDays } from "@/lib/dates";
+import { ApiError } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
+import { EmptyState } from "@/components/EmptyState";
 import type { Duration, Priority, SlowTask } from "@/lib/types";
 import { cn, pluralize } from "@/lib/utils";
 import { clickable, OpenHint } from "@/components/OpenHint";
@@ -85,7 +88,7 @@ export function AnalyticsPage() {
   const [preset, setPreset] = useState<Preset>("8w");
   const [custom, setCustom] = useState<Range>({ from: toIsoDate(addDays(new Date(), -29)), to: toIsoDate(new Date()) });
   const range = useMemo(() => rangeFor(preset, custom), [preset, custom]);
-  const { data, isLoading, isFetching } = useAnalytics(team, range);
+  const { data, isLoading, isFetching, error } = useAnalytics(team, range);
   const { data: boards = [] } = useBoards(team);
 
   const openSlow = (t: SlowTask) => {
@@ -102,7 +105,13 @@ export function AnalyticsPage() {
         actions={<DateRange preset={preset} custom={custom} onPreset={setPreset} onCustom={setCustom} />}
       />
       <PageBody className={isFetching && data ? "space-y-5 opacity-70 transition-opacity" : "space-y-5 transition-opacity"}>
-        {isLoading || !data ? (
+        {error && !data ? (
+          <EmptyState
+            icon={BarChart3}
+            title="These numbers didn't load"
+            description={error instanceof ApiError && error.status === 422 ? "Pick a range of two years or less." : errorMessage(error)}
+          />
+        ) : isLoading || !data ? (
           <PageLoading />
         ) : (
           <>
