@@ -3,6 +3,7 @@ import { CheckCircle2, MoreHorizontal, Pencil, Plus, Timer, Trash2 } from "lucid
 import { formatShort, parseDate, toIsoDate } from "@/lib/dates";
 import type { Sprint, SprintStatus } from "@/lib/types";
 import { ListToolbar } from "@/components/ListToolbar";
+import { clickable, OpenHint } from "@/components/OpenHint";
 import { cn, pluralize } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -23,7 +24,7 @@ import { CompleteSprintSheet } from "@/features/sprints/CompleteSprintSheet";
 // One template for every row, so the bar, the numbers, the percentage and the actions sit in the same columns down the list.
 // Below lg the cells stack into named areas instead.
 const ROW =
-  "[grid-template-areas:'name_name''bar_percent''numbers_actions'] grid-cols-[minmax(0,1fr)_auto] lg:[grid-template-areas:none] lg:grid-cols-[minmax(0,1fr)_12rem_10.5rem_3rem_8.5rem]";
+  "[grid-template-areas:'name_name''bar_percent''numbers_actions'] grid-cols-[minmax(0,1fr)_auto] lg:[grid-template-areas:none] lg:grid-cols-[minmax(0,1fr)_12rem_10.5rem_3rem_10.5rem]";
 
 function SprintRow({ team, sprint, planned, onEdit }: { team: number; sprint: Sprint; planned: Sprint[]; onEdit: () => void }) {
   const can = useCan();
@@ -33,12 +34,22 @@ function SprintRow({ team, sprint, planned, onEdit }: { team: number; sprint: Sp
 
   const { totalTasks, doneTasks, totalPoints, donePoints } = sprint.progress;
   const percent = totalPoints > 0 ? (donePoints / totalPoints) * 100 : totalTasks > 0 ? (doneTasks / totalTasks) * 100 : 0;
+  const opens = can("sprints.manage") && sprint.status !== "completed";
 
   return (
-    <li className={cn("animate-enter grid items-center gap-x-4 gap-y-2 px-4 py-3.5 sm:px-5", ROW)}>
+    <li
+      onClick={opens ? onEdit : undefined}
+      className={cn("animate-enter grid items-center gap-x-4 gap-y-2 px-4 py-3.5 sm:px-5", ROW, opens && "group cursor-pointer transition-colors hover:bg-muted/50")}
+    >
       <div className="min-w-0 [grid-area:name] lg:[grid-area:auto]">
         <div className="flex items-center gap-2">
-          <h2 className="truncate text-[14px] font-semibold">{sprint.name}</h2>
+          {opens ? (
+            <button onClick={onEdit} className={cn("truncate rounded text-left text-[14px] font-semibold", clickable, "focus-visible:ring-offset-0")}>
+              {sprint.name}
+            </button>
+          ) : (
+            <h2 className="truncate text-[14px] font-semibold">{sprint.name}</h2>
+          )}
           <SprintStatusBadge status={sprint.status} />
         </div>
         <p className="truncate text-[12.5px] text-muted-foreground">
@@ -55,12 +66,13 @@ function SprintRow({ team, sprint, planned, onEdit }: { team: number; sprint: Sp
         <span className="block text-[11.5px] text-muted-foreground/80">{perWeek(sprint)} pts a week</span>
       </p>
       <p className="text-right text-[13px] font-semibold tabular [grid-area:percent] lg:[grid-area:auto]">{Math.round(percent)}%</p>
-      <div className="flex items-center justify-end gap-1 [grid-area:actions] lg:[grid-area:auto]">
+      <div onClick={(e) => e.stopPropagation()} className="flex items-center justify-end gap-1 [grid-area:actions] lg:[grid-area:auto]">
         {sprint.status === "active" && can("sprints.manage") ? (
           <Button size="sm" variant="outline" onClick={() => setCompleting(true)}>
             <CheckCircle2 /> Complete
           </Button>
         ) : null}
+        {opens ? <OpenHint label="Open sprint" /> : null}
         {can("sprints.manage") && sprint.status !== "completed" ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

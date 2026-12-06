@@ -4,6 +4,7 @@ import { CalendarClock, Goal as GoalIcon, Plus } from "lucide-react";
 import { formatShort, parseDate, toIsoDate } from "@/lib/dates";
 import type { Goal, GoalStatus } from "@/lib/types";
 import { ListToolbar } from "@/components/ListToolbar";
+import { clickable, OpenHint } from "@/components/OpenHint";
 import { statuses } from "@/features/goals/GoalBits";
 import { cn, pluralize, stagger } from "@/lib/utils";
 import { StatCard, StatRow } from "@/components/StatCard";
@@ -82,11 +83,12 @@ export function GoalsPage() {
           {shown.length === 0 ? <EmptyState icon={GoalIcon} title="No goals match" description="Try another search or status." /> : null}
           <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
             {shown.map((goal, i) => (
-              <Link key={goal.id} to={`/goals/${goal.id}`} style={stagger(i)} className="flex animate-enter flex-col gap-3 rounded-xl border bg-card p-4 transition-[border-color,box-shadow] hover:border-input hover:shadow-[0_2px_8px_-2px_rgba(19,26,58,0.08)]">
+              <Link key={goal.id} to={`/goals/${goal.id}`} style={stagger(i)} className={cn("flex animate-enter flex-col gap-3 rounded-xl border bg-card p-4 hover:-translate-y-px hover:border-input hover:shadow-[0_4px_14px_-4px_rgba(19,26,58,0.14)]", clickable)}>
                 <div className="flex items-start gap-2">
                   <span className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ backgroundColor: goal.color }} />
                   <h2 className="line-clamp-2 flex-1 font-semibold leading-snug">{goal.title}</h2>
                   <StatusBadge status={goal.status} />
+                  <OpenHint label="Open goal" className="-mt-1 -mr-1.5" />
                 </div>
                 <p className="line-clamp-2 min-h-[2.5rem] text-[13px] text-muted-foreground">{goal.description || "No description."}</p>
                 <ProgressBar progress={goal.progress} color={goal.color} />

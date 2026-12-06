@@ -6,6 +6,7 @@ import type { AppNotification, NotificationType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
+import { clickable, OpenHint } from "@/components/OpenHint";
 import { FormSheet } from "@/components/FormSheet";
 import { taskLink, useMarkRead, useNotifications } from "@/features/notifications/hooks";
 
@@ -20,14 +21,17 @@ function Item({ n, onOpen, onRead }: { n: AppNotification; onOpen: () => void; o
   const unread = !n.readAt;
 
   return (
-    <li className="group flex animate-enter gap-3 px-1 py-2.5">
+    <li className="group flex animate-enter gap-3 rounded-lg px-1 py-2.5 transition-colors hover:bg-muted/50">
       <span className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full", unread ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground")}>
         <Icon className="size-4" />
       </span>
-      <button onClick={onOpen} className="min-w-0 flex-1 text-left">
-        <p className={cn("text-[13px]", unread ? "font-semibold" : "font-medium text-muted-foreground")}>{n.data.title}</p>
-        {n.data.body ? <p className="line-clamp-2 text-[13px] text-muted-foreground">{n.data.body}</p> : null}
-        <p className="mt-0.5 text-[11px] text-muted-foreground">{formatAgo(n.createdAt)}</p>
+      <button onClick={onOpen} className={cn("flex min-w-0 flex-1 items-start gap-2 rounded-md text-left", clickable, "focus-visible:ring-offset-0")}>
+        <span className="min-w-0 flex-1">
+          <p className={cn("text-[13px]", unread ? "font-semibold" : "font-medium text-muted-foreground")}>{n.data.title}</p>
+          {n.data.body ? <p className="line-clamp-2 text-[13px] text-muted-foreground">{n.data.body}</p> : null}
+          <p className="mt-0.5 text-[11px] text-muted-foreground">{formatAgo(n.createdAt)}</p>
+        </span>
+        <OpenHint label="Open task" className="mt-0.5" />
       </button>
       {unread ? (
         <button onClick={onRead} className="mt-1 size-2.5 shrink-0 rounded-full bg-primary" aria-label="Mark as read" title="Mark as read" />

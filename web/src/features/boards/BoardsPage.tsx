@@ -20,6 +20,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PermissionGate, useCan } from "@/components/PermissionGate";
 import { PageLoading } from "@/components/Spinner";
 import { StatCard, StatRow } from "@/components/StatCard";
+import { clickable, OpenHint } from "@/components/OpenHint";
 import { useAnalytics } from "@/features/analytics/hooks";
 import { useGoals } from "@/features/goals/hooks";
 import { useTeamId } from "@/features/teams/useCurrentTeam";
@@ -138,6 +139,7 @@ function BoardCard({ board, goals, archived, index }: { board: Board; goals: Goa
           <p className="text-[12px] tabular text-muted-foreground">{board.key}</p>
         </div>
         {archived ? <span className="text-[11px] text-muted-foreground">Archived</span> : <BoardStatusBadge status={board.status} />}
+        {!archived ? <OpenHint label="Open board" className="-mt-1 -mr-1.5" /> : null}
       </div>
       <p className="line-clamp-2 min-h-[2.5rem] text-[13px] text-muted-foreground">{board.description || "No description yet."}</p>
       <div className="space-y-1.5">
@@ -156,7 +158,10 @@ function BoardCard({ board, goals, archived, index }: { board: Board; goals: Goa
     </>
   );
 
-  const className = "group flex animate-enter flex-col gap-3 rounded-xl border bg-card p-4 transition-[border-color,box-shadow] hover:border-input hover:shadow-[0_2px_8px_-2px_rgba(19,26,58,0.08)]";
+  const className = cn(
+    "flex animate-enter flex-col gap-3 rounded-xl border bg-card p-4",
+    !archived && cn(clickable, "hover:-translate-y-px hover:border-input hover:shadow-[0_4px_14px_-4px_rgba(19,26,58,0.14)]"),
+  );
 
   return archived ? (
     <div style={stagger(index)} className={className}>{body}</div>
@@ -187,17 +192,20 @@ function BoardRow({ board, goals, archived }: { board: Board; goals: Goal[]; arc
       <span className="hidden min-w-0 xl:block">
         <GoalChips board={board} goals={goals} />
       </span>
-      <span className="flex justify-end">{archived && can("boards.manage") ? <RestoreButton board={board} /> : <span className="text-[12px] text-muted-foreground">{formatAgo(board.createdAt)}</span>}</span>
+      <span className="flex items-center justify-end gap-2">
+        {archived && can("boards.manage") ? <RestoreButton board={board} /> : <span className="text-[12px] text-muted-foreground">{formatAgo(board.createdAt)}</span>}
+        {!archived ? <OpenHint label="Open board" /> : null}
+      </span>
     </>
   );
   const grid =
-    "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 px-4 py-2.5 text-[13px] sm:grid-cols-[minmax(0,1fr)_auto_4rem_auto] md:grid-cols-[minmax(0,1fr)_6.5rem_auto_4rem_6rem] lg:grid-cols-[minmax(0,1fr)_6.5rem_8rem_8.5rem_4rem_6rem] xl:grid-cols-[minmax(0,1fr)_6.5rem_8rem_8.5rem_4rem_12rem_6rem]";
+    "grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 px-4 py-2.5 text-[13px] sm:grid-cols-[minmax(0,1fr)_auto_4rem_auto] md:grid-cols-[minmax(0,1fr)_6.5rem_auto_4rem_8.5rem] lg:grid-cols-[minmax(0,1fr)_6.5rem_8rem_8.5rem_4rem_8.5rem] xl:grid-cols-[minmax(0,1fr)_6.5rem_8rem_8.5rem_4rem_12rem_8.5rem]";
 
   return archived ? (
     <li className={grid}>{cells}</li>
   ) : (
     <li>
-      <Link to={`/boards/${board.id}`} className={cn(grid, "transition-colors hover:bg-muted/50")}>
+      <Link to={`/boards/${board.id}`} className={cn(grid, clickable, "hover:bg-muted/60 focus-visible:ring-inset focus-visible:ring-offset-0")}>
         {cells}
       </Link>
     </li>

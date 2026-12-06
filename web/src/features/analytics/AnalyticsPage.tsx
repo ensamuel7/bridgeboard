@@ -3,7 +3,8 @@ import { useNavigate } from "react-router";
 import { BarChart3, Hourglass } from "lucide-react";
 import { formatShort, toIsoDate, addDays } from "@/lib/dates";
 import type { Duration, Priority, SlowTask } from "@/lib/types";
-import { pluralize } from "@/lib/utils";
+import { cn, pluralize } from "@/lib/utils";
+import { clickable, OpenHint } from "@/components/OpenHint";
 import { Avatar } from "@/components/ui/avatar";
 import { Tooltip } from "@/components/ui/tooltip";
 import { BarList } from "@/components/charts/BarList";
@@ -64,12 +65,13 @@ function SlowRows({ rows, onOpen }: { rows: SlowTask[]; onOpen: (t: SlowTask) =>
     <ul className="-mx-2 divide-y">
       {rows.map((t, i) => (
         <li key={t.id}>
-          <button onClick={() => onOpen(t)} className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-[13px] hover:bg-muted/60">
+          <button onClick={() => onOpen(t)} className={cn("flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-[13px] hover:bg-muted/60", clickable, "focus-visible:ring-offset-0")}>
             <span className="w-5 shrink-0 text-right text-[12px] tabular text-muted-foreground">{i + 1}</span>
             <span className="w-16 shrink-0 text-[12px] tabular text-muted-foreground">{t.key}</span>
             <span className="min-w-0 flex-1 truncate">{t.title}</span>
             <span className="hidden max-w-32 shrink-0 truncate text-[12px] text-muted-foreground sm:block">{t.board}</span>
             <span className="w-20 shrink-0 text-right font-medium tabular">{days(t.days)}</span>
+            <OpenHint label="Open task" />
           </button>
         </li>
       ))}
