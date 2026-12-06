@@ -9,6 +9,7 @@ struct User {
     avatarColor: string
     notifyByEmail: bool
     twoFactorConfirmedAt: string
+    emailVerifiedAt: string
     createdAt: string
 }
 

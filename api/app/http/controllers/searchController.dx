@@ -4,6 +4,7 @@ import "savy/http/request"
 import "savy/http/response"
 import "savy/http/resource"
 import "savy/support/concurrency"
+import "@/app/helpers/search"
 import "@/app/http/resources/boardResource" as "BoardResource"
 import "@/app/http/resources/goalResource" as "GoalResource"
 import "@/app/http/resources/memberResource" as "MemberResource"
@@ -25,7 +26,7 @@ fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
         return response.ok({ boards: [], tasks: [], members: [], goals: [], sprints: [] })
     }
 
-    let like: string = "%" + q + "%"
+    let like: string = search.containing(q)
     let boards = concurrency.start(fn(): Board[] {
         return Board.active(teamId).whereAny(["name", "key"], "ilike", like).limit(5).get()
     })

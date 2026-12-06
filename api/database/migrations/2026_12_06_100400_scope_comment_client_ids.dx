@@ -1,0 +1,25 @@
+import "savy/config/config"
+import "savy/database/schema"
+import "savy/database/db" as "DB"
+
+// A comment's clientId is its author's own, on one task.
+fn up(): void throws Exception {
+    dropGlobalUnique()
+    schema.table("comments", fn(table: &schema.Blueprint): void {
+        table.unique(["task_id", "user_id", "client_id"])
+    })
+}
+
+fn down(): void throws Exception {
+    DB.statement("DROP INDEX comments_task_id_user_id_client_id_unique")
+}
+
+// SQLite cannot drop a column's own UNIQUE, so there the old index stays beside the new one.
+private fn dropGlobalUnique(): void throws Exception {
+    let driver: string = config.get("database.default")
+    if (driver == "postgres") {
+        DB.statement("ALTER TABLE comments DROP CONSTRAINT IF EXISTS comments_client_id_key")
+    } else if (driver == "mysql") {
+        DB.statement("ALTER TABLE comments DROP INDEX client_id")
+    }
+}

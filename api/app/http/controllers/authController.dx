@@ -21,6 +21,10 @@ struct Credentials {
     twoFactorConfirmedAt: string
 }
 
+// Stands in for a password hash when no account has the address, so a wrong address takes as long as a wrong password.
+const DUMMY_HASH: string =
+    "pbkdf2-sha256$600000$d7763bf4b1ae610142f267908bd13e00$2985370b3500c54c92d4355b0819676e4805361f096464655b2da38d3dd3c9a9"
+
 fn register(req: http.HttpRequest): http.HttpResponse throws Exception {
     let input = validator.validate(req, auth.Register {})
 
@@ -36,10 +40,10 @@ fn login(req: http.HttpRequest): http.HttpResponse throws Exception {
     let found: Credentials? = attempt(input.email.trim().toLower(), input.password)
     if (found == null) {
         validator.reject("email", "These credentials do not match our records.")
-        return response.noContent()
     }
 
     if (found.twoFactorConfirmedAt.isEmpty()) {
+        rateLimiter.clear("login:" + input.email.trim().toLower())
         return response.ok(signIn(User.findOrFail(found.id)))
     }
 
@@ -48,15 +52,27 @@ fn login(req: http.HttpRequest): http.HttpResponse throws Exception {
     return response.ok({ twoFactor: true, challenge: challenge })
 }
 
+// Five wrong codes in fifteen minutes lock the account's codes, however many sign-ins they are spread over. Only a
+// right code clears that, and the sign-in attempts the password had counted.
 fn twoFactorChallenge(req: http.HttpRequest): http.HttpResponse throws Exception {
     let input = validator.validate(req, auth.TwoFactorChallenge {})
 
     let user: User = User.findOrFail(challenged(input.challenge))
+    let tries: string = "two-factor-user:" + user.id
+    response.abortIf(
+        rateLimiter.tooManyAttempts(tries, 5),
+        429,
+        "Too many wrong codes. Try again in " + rateLimiter.availableIn(tries) + " seconds."
+    )
+
     let passed: bool = TwoFactor.verify(user.id, input.code) || TwoFactor.useRecoveryCode(user.id, input.recoveryCode)
     if (!passed) {
+        rateLimiter.hit(tries, 900)
         validator.reject("code", "That code is not right.")
     }
 
+    rateLimiter.clear(tries)
+    rateLimiter.clear("login:" + user.email)
     cache.forget("two-factor:" + input.challenge)
     return response.ok(signIn(user))
 }
@@ -64,13 +80,25 @@ fn twoFactorChallenge(req: http.HttpRequest): http.HttpResponse throws Exception
 fn logout(req: http.HttpRequest): http.HttpResponse throws Exception {
     let t: warden.Token? = warden.getToken(req)
     if (t != null) {
-        warden.revoke(t.id)
+        UserService.signOut(t)
     }
 
     return response.noContent()
 }
 
-// Five wrong tries a minute for an address, then a wait.
+fn verifyEmail(req: http.HttpRequest): http.HttpResponse throws Exception {
+    let input = validator.validate(req, auth.VerifyEmail {})
+
+    let verified: bool = UserService.verifyEmail(input.email.trim().toLower(), verifyToken: input.token)
+    if (!verified) {
+        validator.reject("token", "This verification link is invalid or has expired. Ask for a new one.")
+    }
+
+    return response.ok({ message: "Your email address is verified." })
+}
+
+// Five wrong tries a minute for an address, then a wait. A right password does not reset the count while a second
+// factor is still to come; the code does.
 private fn attempt(email: string, password: string): Credentials? throws Exception {
     let key: string = "login:" + email
     if (!rateLimiter.attempt(key, 5, 60)) {
@@ -78,11 +106,15 @@ private fn attempt(email: string, password: string): Credentials? throws Excepti
     }
 
     let found: Credentials? = DB.model(Credentials {}, "users").where("email", "=", email).first()
-    if (found == null || !hash.check(password, found.password)) {
+    if (found == null) {
+        hash.check(password, DUMMY_HASH)
         return null
     }
 
-    rateLimiter.clear(key)
+    if (!hash.check(password, found.password)) {
+        return null
+    }
+
     return found
 }
 
@@ -98,8 +130,7 @@ private fn challenged(challenge: string): long throws Exception {
     return str.toLong(userId)
 }
 
-// The browser's token lasts thirty days.
 private fn signIn(user: User): json.Value throws Exception {
-    let issued: warden.NewToken = warden.createToken(user.id, "BridgeBoard web", ["read", "write"], 60 * 60 * 24 * 30)
+    let issued: warden.NewToken = UserService.startSession(user)
     return { token: issued.plainText, user: UserResource.make(user) }
 }

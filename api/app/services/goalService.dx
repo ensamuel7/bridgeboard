@@ -66,7 +66,12 @@ fn endingBetween(teamId: long, from: string, to: string): Goal[] throws Exceptio
 private fn linkBoards(goal: Goal, boardIds: long[]): void throws Exception {
     DB.table("board_goal").where("goal_id", "=", "${goal.id}").delete()
     foreach (boardIds as id) {
-        response.abortIf(Board.findOrFail(id).teamId != goal.teamId, 422, "That board belongs to another team.")
+        let board: Board? = Board.find(id)
+        response.abortIf(
+            board == null || board.teamId != goal.teamId,
+            422,
+            "There is no board " + id + " in this team."
+        )
         DB.table("board_goal").upsert({ boardId: id, goalId: goal.id }, ["board_id", "goal_id"])
     }
 }

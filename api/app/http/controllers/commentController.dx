@@ -13,14 +13,12 @@ import "@/app/services/commentService" as "CommentService"
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, tasks.SaveComment {})
 
-    if (!input.clientId.isEmpty()) {
-        let seen: Comment? = Comment.with(["author"]).where("client_id", "=", input.clientId).first()
-        if (seen != null) {
-            return response.ok(TaskDetailResource.comment(seen))
-        }
+    let task: Task = Task.findOrFail(request.id(req, "task"))
+    let seen: Comment? = Comment.replayed(task.id, input.clientId, me.id)
+    if (seen != null) {
+        return response.ok(TaskDetailResource.comment(seen))
     }
 
-    let task: Task = Task.findOrFail(request.id(req, "task"))
     let comment: Comment = CommentService.post(task, input.body, me, clientId: input.clientId)
     return response.created(TaskDetailResource.comment(comment))
 }

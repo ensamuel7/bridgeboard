@@ -8,17 +8,19 @@ Errors:
 |---|---|
 | 401 | `{ "error": "Unauthenticated" }` |
 | 403, 404, 409 | `{ "message": "..." }`; a 409 from a move also carries `"code"` |
+| 413 | a body over 1 MB (`APP_MAX_BODY`); attachments may be up to 20 MB |
 | 422 | `{ "message": "...", "errors": { "field": ["..."] } }` |
+| 429 | `{ "message": "..." }` with `Retry-After`; each signed-in user has their own budget, anyone else their address's |
 
 Dates are `YYYY-MM-DD`; timestamps are `YYYY-MM-DD HH:MM:SS` in UTC.
 
 ## Config
 
-`GET /api/config` (no token) answers `{ name, liveUrl }`: where the browser connects for live updates.
+`GET /api/config` (no token) answers `{ name, liveUrl }`: where the browser connects for live updates, `LIVE_URL` when set, otherwise this host on the broadcasting port over `wss` when the request came over https through a trusted proxy.
 
 ## Audit log
 
-`GET /teams/:team/audit?page=&action=&user=&from=&to=` (needs `audit.view`, which Owners and Admins hold) answers a page of `{ id, action, subjectType, subjectId, subjectName, details, createdAt, user: { id, name, avatarColor } }`, newest first, 30 a page. The subject's name is kept, so a deleted board or task still reads. Actions: `team.renamed`, `member.joined`, `member.role_changed`, `member.removed`, `invitation.sent`, `invitation.revoked`, `role.created`, `role.updated`, `role.deleted`, `board.created`, `board.status_changed`, `board.archived`, `board.restored`, `column.deleted`, `task.deleted`, `sprint.created`, `sprint.completed`, `sprint.deleted`, `goal.created`, `goal.deleted`, `tag.deleted`, `webhook.created`, `webhook.deleted`.
+`GET /teams/:team/audit?page=&action=&user=&from=&to=` (needs `audit.view`, which Owners and Admins hold) answers a page of `{ id, action, subjectType, subjectId, subjectName, details, createdAt, user: { id, name, avatarColor } }`, newest first, 30 a page. The subject's name is kept, so a deleted board or task still reads. Actions: `webhook.secret_rotated`, `team.renamed`, `member.joined`, `member.role_changed`, `member.removed`, `invitation.sent`, `invitation.revoked`, `role.created`, `role.updated`, `role.deleted`, `board.created`, `board.status_changed`, `board.archived`, `board.restored`, `column.deleted`, `task.deleted`, `sprint.created`, `sprint.completed`, `sprint.deleted`, `goal.created`, `goal.deleted`, `tag.deleted`, `webhook.created`, `webhook.deleted`.
 
 ## Search
 
@@ -26,18 +28,19 @@ Dates are `YYYY-MM-DD`; timestamps are `YYYY-MM-DD HH:MM:SS` in UTC.
 
 ## Analytics
 
-`GET /teams/:team/analytics` answers `{ totals: { openTasks, openPoints, doneThisWeek, pointsThisWeek, overdue, cycleDays }, velocity: Week[], intake: Week[], byPriority: Bucket[], byBoard: Bucket[], workload: Load[] }`, where `Week { week, tasks, points }` covers the last eight weeks oldest first (velocity counts tasks completed, intake tasks created), `Bucket { label, tasks, points }` counts open work, and `Load { userId, name, avatarColor, openTasks, openPoints }` is each member's open work, most loaded first. `cycleDays` is the average from created to done over the last 30 days.
+`GET /teams/:team/analytics?from=&to=` (real dates, a range of two years at most, else 422; 20 requests a minute) answers `{ totals: { openTasks, openPoints, doneThisWeek, pointsThisWeek, overdue, cycleDays }, velocity: Week[], intake: Week[], byPriority: Bucket[], byBoard: Bucket[], workload: Load[] }`, where `Week { week, tasks, points }` covers the last eight weeks oldest first (velocity counts tasks completed, intake tasks created), `Bucket { label, tasks, points }` counts open work, and `Load { userId, name, avatarColor, openTasks, openPoints }` is each member's open work, most loaded first. `cycleDays` is the average from created to done over the last 30 days.
 
 ## Auth
 
 | Method | Path | Body | Answer |
 |---|---|---|---|
-| POST | `/auth/register` | `name, email, password` | `{ token, user }` |
+| POST | `/auth/register` | `name, email, password` | `{ token, user }`; 422 `errors.email` when the address is taken in any case. Emails a link to `/verify-email?email=&token=` that works for a day |
 | POST | `/auth/login` | `email, password` | `{ token, user }`, or `{ twoFactor: true, challenge }` |
-| POST | `/auth/two-factor-challenge` | `challenge`, and `code` or `recoveryCode` | `{ token, user }` |
+| POST | `/auth/two-factor-challenge` | `challenge`, and `code` or `recoveryCode` | `{ token, user }`. A code works once; five wrong codes in 15 minutes answer 429 for that account, across sign-ins |
 | POST | `/auth/logout` | | 204 |
 | POST | `/auth/forgot-password` | `email` | `{ message }`, the same whether or not the address has an account; emails a link to `/reset-password?email=&token=` that works for an hour |
 | POST | `/auth/reset-password` | `email, token, password` | `{ message }`; signs the account out everywhere. 422 with `errors.token` when the link is invalid or expired |
+| POST | `/auth/verify-email` | `email, token` (from the link) | `{ message }`; the address is verified and the link used up. 422 with `errors.token` when the link is invalid, used or over a day old |
 
 ## Me
 
@@ -45,17 +48,18 @@ Dates are `YYYY-MM-DD`; timestamps are `YYYY-MM-DD HH:MM:SS` in UTC.
 |---|---|---|---|
 | GET | `/me` | | `User` |
 | PATCH | `/me` | `name?, avatarColor?, notifyByEmail?` | `User` |
-| PUT | `/me/password` | `currentPassword, password` | 204 |
+| PUT | `/me/password` | `currentPassword, password` | 204; every other session and token is signed out. Five wrong passwords in 5 minutes answer 429 (shared with turning two-factor off) |
 | POST | `/me/two-factor` | | `{ secret, otpauthUrl }`, not yet on |
 | POST | `/me/two-factor/confirm` | `code` | `{ recoveryCodes: string[] }` |
-| DELETE | `/me/two-factor` | `password` | 204 |
+| DELETE | `/me/two-factor` | `password, code` (a current code from the app) | 204 |
 | GET | `/me/tokens` | | `ApiToken[]` |
-| POST | `/me/tokens` | `name, abilities?: string[]` (`write` adds writing; every token reads) | `{ token: ApiToken, plainText }` |
-| DELETE | `/me/tokens/:id` | | 204 |
+| POST | `/me/tokens` | `name, abilities?: string[]` (`write` adds writing; every token reads), `expiresInDays?` (1 to 3650; otherwise until revoked) | `{ token: ApiToken, plainText }`; the name `BridgeBoard web` is kept for browser sign-ins (422) |
+| DELETE | `/me/tokens/:id` | | 204; its live connections close |
+| POST | `/me/verify-email/resend` | | `{ message }`, a new link emailed; 409 when already verified, 429 after three in 10 minutes |
 | GET | `/me/week?week=this\|next` | | `{ start, end, tasks: Task[], points: { planned, done } }` |
-| GET | `/me/invitations` | | `Invitation[]` |
-| POST | `/invitations/:token/accept` | | `Team` |
-| POST | `/invitations/:token/decline` | | 204 |
+| GET | `/me/invitations` | | `Invitation[]`; empty until the user's email is verified |
+| POST | `/invitations/:token/accept` | | `Team`; 403 until the user's email is verified |
+| POST | `/invitations/:token/decline` | | 204; 403 until the user's email is verified |
 | GET | `/me/notifications` | | `{ unread, items: Notification[] }`, newest 50 |
 | POST | `/me/notifications/:id/read` | | 204 |
 | POST | `/me/notifications/read-all` | | 204 |
@@ -81,6 +85,8 @@ Dates are `YYYY-MM-DD`; timestamps are `YYYY-MM-DD HH:MM:SS` in UTC.
 | PATCH | `/roles/:role` | `name?, description?, permissions?` | `Role` |
 | DELETE | `/roles/:role` | | 204 |
 
+Nobody hands out more than they hold: a role created or edited, an invitation and a role change may grant only what the caller's own permissions cover, and only the team's owner grants `*` or gives the Owner role (403). Only the owner changes a role they hold, or changes or removes a member who can do something they cannot. A removed member loses access at once and is taken off the team's live channels.
+
 Permissions: `team.manage`, `members.manage`, `roles.manage`, `boards.create`, `boards.manage`, `tasks.create`, `tasks.update`, `tasks.move`, `tasks.delete`, `comments.create`, `tags.manage`, `goals.manage`, `sprints.manage`, `webhooks.manage`, `audit.view`. A role may hold `*` or `tasks.*`. Every team starts with Owner (`*`), Admin, Member and Viewer; the system roles cannot be deleted.
 
 ## Boards and columns
@@ -105,15 +111,15 @@ New boards get four columns: To do, In progress, Review (needs confirmation) and
 
 | Method | Path | Body | Answer |
 |---|---|---|---|
-| POST | `/boards/:board/tasks` | `title, columnId?, clientId?, description?, priority?, points?, dueOn?, sprintId?, goalId?, assigneeIds?, primaryId?, tagIds?` | `Task`, 201; 200 with the same task when `clientId` was seen before |
+| POST | `/boards/:board/tasks` | `title, columnId?, clientId?, description?, priority?, points?, dueOn?, sprintId?, goalId?, assigneeIds?, primaryId?, tagIds?` | `Task`, 201; 200 with the same task when the same user sent that `clientId` on this board before |
 | GET | `/tasks/:task` | | `TaskDetail` |
-| PATCH | `/tasks/:task` | any of `title, description, priority, points, dueOn, sprintId, goalId` (null clears) | `Task` |
-| POST | `/tasks/:task/move` | `columnId, position, confirmed?, note?` | `Task`; 409 `{ code: "confirmation_required", column }` when the column asks for confirmation and `confirmed` is not true (the web app confirms every change of column) |
+| PATCH | `/tasks/:task` | any of `title, description, priority, points, dueOn, sprintId, goalId` (null clears) | `Task`; 422 for a sprint or goal that is not the team's |
+| POST | `/tasks/:task/move` | `columnId, position, confirmed?, note?` | `Task`; 422 `errors.columnId` when the column is not on the task's board; 409 `{ code: "confirmation_required", column }` when the column asks for confirmation and `confirmed` is not true (the web app confirms every change of column) |
 | PUT | `/tasks/:task/assignees` | `userIds, primaryId` | `Task` |
 | PUT | `/tasks/:task/tags` | `tagIds` | `Task` |
 | DELETE | `/tasks/:task` | | 204 |
 | GET | `/tasks/:task/activity?page=` | | a page of `Activity`, newest first, 20 a page: `{ data, currentPage, lastPage, total, perPage, nextPageUrl, ... }` |
-| POST | `/tasks/:task/comments` | `body, clientId?` | `Comment` |
+| POST | `/tasks/:task/comments` | `body, clientId?` | `Comment`; 200 with the same comment when the same user sent that `clientId` on this task before |
 | DELETE | `/comments/:comment` | | 204 |
 | POST | `/tasks/:task/attachments?name=<file name>` | the file itself as the body, its type as `Content-Type` | `Attachment`, 201; 413 over 20 MB |
 | GET | `/attachments/:id/download` | | the file |
@@ -160,8 +166,11 @@ A goal's `status` is `on_track`, `at_risk`, `off_track` or `done`. Its progress 
 | DELETE | `/webhooks/:id` | | 204 |
 | GET | `/webhooks/:id/deliveries` | | `Delivery[]`, newest 50 |
 | POST | `/webhooks/:id/ping` | | `Delivery` |
+| POST | `/webhooks/:id/rotate-secret` | | `Webhook` with the new `secret`, shown this once; the old one stops signing at once |
 
-Events: `task.created`, `task.updated`, `task.moved`, `task.deleted`, `comment.created`, `goal.updated`, or `*`. Each delivery is a POST of `{ id, event, teamId, data, sentAt }` with headers `X-BridgeBoard-Event`, `X-BridgeBoard-Delivery` and `X-BridgeBoard-Signature: sha256=<HMAC-SHA256 of the body under the secret>`. A delivery that fails is tried again three times.
+A webhook's `url` must reach a public internet address: loopback, private, link-local, carrier-grade NAT, unique-local and multicast addresses, `localhost` and names such as `*.internal`, `*.svc` or a name with no dot are refused with 422 `errors.url`, and checked again, and the request pinned to the checked address, when each delivery is sent (`WEBHOOKS_ALLOW_PRIVATE=true` lifts this for local development).
+
+Events: `task.created`, `task.updated`, `task.moved`, `task.deleted`, `comment.created`, `goal.updated`, or `*`. Each delivery is a POST of `{ id, event, teamId, data, sentAt }` with headers `X-BridgeBoard-Event`, `X-BridgeBoard-Delivery`, `X-BridgeBoard-Timestamp` (unix seconds) and `X-BridgeBoard-Signature: sha256=<hex HMAC-SHA256 of "<timestamp>.<body>" under the secret>`; a receiver should check the signature with a constant-time comparison and refuse a timestamp more than a few minutes old. A delivery that fails is tried again three times. A delivery's `error` is our own short reason (`Answered 404`, `Could not connect`, `Refused: not a public address`); the receiver's response body is never kept.
 
 ## MCP
 
@@ -173,7 +182,7 @@ claude mcp add --transport http bridgeboard https://<host>/api/mcp --header "Aut
 
 ## Live updates
 
-The server speaks [LiveThing](https://livething.dev)'s protocol at `/live` (or `VITE_LIVE_URL` in development), for `@livething/client`, authenticated with the same token. Subscribe to `private-boards.<id>` for `task.created`, `task.updated`, `task.moved`, `task.deleted` and `board.updated`, each `{ actorId, data }` so a client can skip its own changes. Subscribe to `private-teams.<id>` for `goal.updated`, `sprint.updated` and `board.updated` (the board list), and comments arrive on the board channel as `comment.created`. Subscribe to `private-users.<id>` for `Illuminate\Notifications\Events\BroadcastNotificationCreated`, `{ id, type, title, body, taskId, boardId }`.
+The server speaks [LiveThing](https://livething.dev)'s protocol at `/live` (or `VITE_LIVE_URL` in development), for `@livething/client`, authenticated with the same token. Subscribe to `private-boards.<id>` for `task.created`, `task.updated`, `task.moved`, `task.deleted` and `board.updated`, each `{ actorId, data }` so a client can skip its own changes. Subscribe to `private-teams.<id>` for `goal.updated`, `sprint.updated` and `board.updated` (the board list), and comments arrive on the board channel as `comment.created`. Subscribe to `private-users.<id>` for `Illuminate\Notifications\Events\BroadcastNotificationCreated`, `{ id, type, title, body, taskId, boardId }`. A member removed from a team, or a team deleted, gets `__kicked__` `{ reason: "removed" | "team-deleted" }` for each of its channels; a revoked token's, or a password change's other sessions', connections are closed.
 
 ## Notifications
 
@@ -182,12 +191,12 @@ A user hears when they are assigned a task, and when a task they own moves or ge
 ## Shapes
 
 ```ts
-User       { id, name, email, avatarColor, notifyByEmail, twoFactorEnabled, createdAt }
+User       { id, name, email, avatarColor, notifyByEmail, twoFactorEnabled, emailVerified, createdAt }
 Team       { id, name, slug, ownerId, role: { id, name }, permissions: string[], memberCount }
 Member     { userId, name, email, avatarColor, role: { id, name }, joinedAt }
 Role       { id, teamId, name, description, permissions: string[], isSystem }
 Invitation { id, teamId, teamName, email, role: { id, name }, token, invitedBy, createdAt }
-ApiToken   { id, name, abilities: string[], lastUsedAt, createdAt }
+ApiToken   { id, name, abilities: string[], lastUsedAt, expiresAt, createdAt }   (expiresAt: unix seconds, 0 for never)
 Board      { id, teamId, key, name, description, color, status: active|on_hold|completed, archivedAt, openTasks, doneTasks, openPoints,
              pointScale: number[], allowCustomPoints, weeklyCapacity,
              goalIds: number[], columns?: Column[], tasks?: Task[], taskCount, createdAt }

@@ -19,8 +19,8 @@ Monorepo: `api/` (Savy app in Dex) and `web/` (React 19 + Vite + Tailwind 4, sha
 
 ## Verifying
 - `cd api && dex build main.dx` must build with no lint findings.
-- Smoke: migrate:fresh, `db:seed`, `serve` and `queue:work`, then exercise login, board, create (replay the same `clientId`), move with and without `confirmed`, a Viewer creating (403), an upload and byte-identical download, webhooks against a local receiver checking `X-BridgeBoard-Signature`.
+- Smoke: migrate:fresh, `db:seed`, `serve` and `queue:work`, then exercise login, board, create (replay the same `clientId`), move with and without `confirmed`, a Viewer creating (403), an upload and byte-identical download, webhooks against a local receiver checking `X-BridgeBoard-Signature` (a local receiver needs `WEBHOOKS_ALLOW_PRIVATE=true` in `api/.env`; run the worker as `queue:work --queue=default,webhooks`).
 - `pnpm typecheck && pnpm build`. The deployed binary serves `web/dist` from `api/public` through `route.fallback`.
 
 ## Deploying to DexRail
-The Dockerfile fetches dex and Savy by the versions in `Dockerfile` and `api/dex.mod`, dropping the `replace` line. One repo-built service from the root `Dockerfile`: main port 8000, an extra address `host/live 8080` for LiveThing with `LIVE_URL=wss://<host>/live`, a volume at `/app/storage`, env from `api/.env.example` with `APP_KEY`, `BROADCAST_SECRET`, the Postgres credentials (`DB_SSLMODE=require` for a database on another machine) and `SEED_DEMO=true` for the public demo.
+The Dockerfile fetches dex and Savy by the versions in `Dockerfile` and `api/dex.mod`, dropping the `replace` line. One repo-built service from the root `Dockerfile`: main port 8000, an extra address `host/live 8080` for LiveThing with `LIVE_URL=wss://<host>/live`, a volume at `/app/storage`, env from `api/.env.example` with `APP_KEY`, `BROADCAST_SECRET`, `TRUSTED_PROXIES` (Traefik's pod network), the Postgres credentials (`DB_SSLMODE=require` for a database on another machine) and `SEED_DEMO=true` for the public demo.

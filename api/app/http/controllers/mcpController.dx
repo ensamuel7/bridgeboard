@@ -47,6 +47,9 @@ private fn called(message: json.Value, me: User): http.HttpResponse throws Excep
         return answer(message, { content: [{ type: "text", text: json.encode(result) }], isError: false })
     } catch (e: response.HttpException) {
         return answer(message, { content: [{ type: "text", text: e.message }], isError: true })
+    } catch (e: response.Invalid) {
+        let refused: json.Value = json.decode(e.message)
+        return answer(message, { content: [{ type: "text", text: refused["message"].asString() }], isError: true })
     }
 }
 

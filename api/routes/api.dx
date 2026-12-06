@@ -40,6 +40,7 @@ fn register(): void {
         route.post("/logout", AuthController.logout)
         route.post("/forgot-password", PasswordResetController.forgot)
         route.post("/reset-password", PasswordResetController.reset)
+        route.post("/verify-email", AuthController.verifyEmail)
     })
 
     // Every route below needs a signed-in user. .can() asks app/gates/membership.dx whether they may do that in the team the URL is about.
@@ -51,6 +52,7 @@ fn register(): void {
     me.put("/password", ProfileController.password)
     me.get("/week", ProfileController.week)
     me.get("/invitations", ProfileController.invitations)
+    me.post("/verify-email/resend", ProfileController.resendVerification)
     me.post("/two-factor", SecurityController.enableTwoFactor)
     me.post("/two-factor/confirm", SecurityController.confirmTwoFactor)
     me.delete("/two-factor", SecurityController.disableTwoFactor)
@@ -69,6 +71,8 @@ fn register(): void {
     api.post("/teams", TeamController.store)
 
     let team = api.prefix("/teams/:team")
+    // Each analytics request runs nine queries over up to two years, so it has a tighter budget of its own.
+    team.middleware([rateLimiter.throttle(20, 60)]).get("/analytics", AnalyticsController.show).can("view")
     team.get("/", TeamController.show).can("view")
     team.patch("/", TeamController.update).can("team.manage")
     team.delete("/", TeamController.destroy).can("team.manage")
@@ -87,7 +91,6 @@ fn register(): void {
     team.get("/goals", GoalController.index).can("view")
     team.post("/goals", GoalController.store).can("goals.manage")
     team.get("/calendar", CalendarController.show).can("view")
-    team.get("/analytics", AnalyticsController.show).can("view")
     team.get("/search", SearchController.index).can("view")
     team.get("/audit", AuditController.index).can("audit.view")
     team.get("/sprints", SprintController.index).can("view")
@@ -122,6 +125,7 @@ fn register(): void {
     task.put("/tags", TaskController.tag).can("tasks.update")
     task.post("/comments", CommentController.store).can("comments.create")
     task.post("/attachments", AttachmentController.store).can("tasks.update")
+    route.bodyLimit("POST", "/api/tasks/:task/attachments", config.integer("app.max_upload", 22000000))
     task.get("/activity", ActivityController.index).can("view")
 
     api.delete("/comments/:comment", CommentController.destroy).can("view")
@@ -143,6 +147,7 @@ fn register(): void {
     webhook.delete("/", WebhookController.destroy).can("webhooks.manage")
     webhook.get("/deliveries", WebhookController.deliveries).can("webhooks.manage")
     webhook.post("/ping", WebhookController.ping).can("webhooks.manage")
+    webhook.post("/rotate-secret", WebhookController.rotateSecret).can("webhooks.manage")
 
     route.fallback(SpaController.serve)
 }

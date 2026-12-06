@@ -1,12 +1,15 @@
 import "time"
 import "savy/auth/permission"
+import "savy/broadcasting/broadcast"
 import "savy/support/str" as "Str"
 import "savy/database/db" as "DB"
+import "@/app/models/member" as "Member"
 import "@/app/models/membership" as "Membership"
 import "@/app/models/team" as "Team"
 import "@/app/models/user" as "User"
 import "@/app/services/memberService" as "MemberService"
 import "@/app/helpers/audit"
+import "@/app/helpers/live"
 import "@/app/helpers/roles"
 
 // Makes a team with its four roles, its maker in it as Owner.
@@ -28,12 +31,18 @@ fn rename(team: Team, name: string, by: User): void throws Exception {
     audit.record(team.id, by.id, "team.renamed", "team", team.id, name.trim(), details: "from " + team.name)
 }
 
+// Everyone in it loses it at once: their permissions there are forgotten and they are taken off its live channels.
 fn delete(team: Team): void throws Exception {
+    let members: Member[] = Member.inTeam(team.id).get()
+    let channels: string[] = live.channelsOf(team.id)
     DB.transaction(fn(): int {
-        DB.table("role_user").where("team_id", "=", "${team.id}").delete()
-        permission.roles().where("team_id", "=", "${team.id}").delete()
+        permission.dropTeam(team.id)
         return Team.where("id", "=", "${team.id}").delete()
     })
+
+    foreach (members as m) {
+        broadcast.kick(m.userId, channels, reason: "team-deleted")
+    }
 }
 
 // The teams a user is in, each with their role there and what it lets them do.

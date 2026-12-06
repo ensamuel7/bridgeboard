@@ -62,12 +62,18 @@ fn listed(): builder.Query<Task> throws Exception {
     return query().with(["assignees", "tags"])
 }
 
-fn findByClientId(clientId: string): Task? throws Exception {
+// The task someone already made on a board with this clientId, as an offline client replaying its queue sends it again.
+// A clientId is its creator's own: someone else's never finds it.
+fn replayed(boardId: long, clientId: string, by: long): Task? throws Exception {
     if (clientId.isEmpty()) {
         return null
     }
 
-    return listed().where("client_id", "=", clientId).first()
+    return listed()
+        .where("board_id", "=", "${boardId}")
+        .where("created_by", "=", "${by}")
+        .where("client_id", "=", clientId)
+        .first()
 }
 
 // What a user has on in a week: tasks they own that are planned for it or due in it, open ones first, then by due date and priority.

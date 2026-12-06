@@ -1,19 +1,30 @@
 import "http"
 import "savy/config/config"
+import "savy/http/request"
 import "savy/http/response"
 
-// What the app needs to know before anyone signs in: where live updates are.
+// What the app needs to know before anyone signs in: where live updates are. Without LIVE_URL, this host on the
+// broadcasting port, over wss when the page itself came over https.
 fn show(req: http.HttpRequest): http.HttpResponse {
     let live: string = config.get("broadcasting.public_url")
     if (live.isEmpty()) {
-        let host: string = req.headers.get("host")
-        let colon: int = host.indexOf(":")
-        if (colon >= 0) {
-            host = host.substring(0, colon)
-        }
-
-        live = "ws://" + host + ":" + config.get("broadcasting.port", "8080")
+        live = sameHost(req)
     }
 
     return response.ok({ name: config.get("app.name"), liveUrl: live })
+}
+
+private fn sameHost(req: http.HttpRequest): string {
+    let host: string = req.headers.get("host")
+    let colon: int = host.indexOf(":")
+    if (colon >= 0) {
+        host = host.substring(0, colon)
+    }
+
+    let scheme: string = "ws"
+    if (request.scheme(req) == "https") {
+        scheme = "wss"
+    }
+
+    return scheme + "://" + host + ":" + config.get("broadcasting.port", "8080")
 }

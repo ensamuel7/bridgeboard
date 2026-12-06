@@ -1,3 +1,4 @@
+import "savy/auth/permission"
 import "savy/http/response"
 import "savy/support/str" as "Str"
 import "savy/database/db" as "DB"
@@ -12,6 +13,8 @@ import "@/app/helpers/roles"
 // Inviting the same address again changes the role. The person sees it once they sign in with that address, whether they have an account yet or not.
 fn send(teamId: long, email: string, roleId: long, by: User): Invitation throws Exception {
     let address: string = email.trim().toLower()
+    let role: permission.Role = roles.roleOf(teamId, roleId)
+    roles.ensureCanGive(by.id, teamId, role)
     let existing: User? = User.byEmail(address).first()
     response.abortIf(
         existing != null && Member.isMember(teamId, existing.id),
@@ -22,7 +25,7 @@ fn send(teamId: long, email: string, roleId: long, by: User): Invitation throws 
     DB.table("invitations").upsert(
         {
             teamId: teamId,
-            roleId: roles.roleOf(teamId, roleId).id,
+            roleId: role.id,
             invitedBy: by.id,
             email: address,
             token: Str.random(48),
@@ -43,8 +46,10 @@ fn revoke(invitation: Invitation, by: User): void throws Exception {
     audit.record(invitation.teamId, by.id, "invitation.revoked", "invitation", invitation.id, invitation.email)
 }
 
+// Only someone who has proved they own the address, by the link emailed when they signed up, can take its invitations.
 fn accept(invitation: Invitation, by: User): void throws Exception {
     response.abortIf(invitation.email != by.email, 403, "This invitation was sent to another address.")
+    response.abortIf(by.emailVerifiedAt.isEmpty(), 403, "Verify your email address before joining a team.")
 
     DB.transaction(fn(): int {
         MemberService.join(invitation.teamId, by.id, invitation.roleId)
@@ -54,7 +59,8 @@ fn accept(invitation: Invitation, by: User): void throws Exception {
     audit.record(invitation.teamId, by.id, "member.joined", "member", by.id, by.name, details: invitation.roleName)
 }
 
-// Only an invitation sent to the user's own address can be declined by them.
+// Only an invitation sent to the user's own, verified address can be declined by them.
 fn decline(token: string, by: User): void throws Exception {
+    response.abortIf(by.emailVerifiedAt.isEmpty(), 403, "Verify your email address before answering invitations.")
     DB.table("invitations").where("token", "=", token).where("email", "=", by.email).delete()
 }

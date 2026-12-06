@@ -1,0 +1,12 @@
+// Text for an ilike pattern that matches only itself: its %, _ and backslash lose their meaning as wildcards.
+fn escaped(text: string): string {
+    let out: string = text.replace("\\", "\\\\")
+    out = out.replace("%", "\\%")
+    return out.replace("_", "\\_")
+}
+
+// A pattern for ilike that finds the text anywhere.
+fn containing(text: string): string {
+    let literal: string = escaped(text)
+    return "%" + literal + "%"
+}

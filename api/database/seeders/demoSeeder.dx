@@ -245,7 +245,7 @@ fn run(): void throws Exception {
 }
 
 private fn person(name: string, email: string, color: string): User throws Exception {
-    return UserService.register(name, email, password: "bridgeboard", avatarColor: color)
+    return UserService.register(name, email, password: "bridgeboard", avatarColor: color, verified: true)
 }
 
 private fn roleNamed(roles: permission.Role[], name: string): long {

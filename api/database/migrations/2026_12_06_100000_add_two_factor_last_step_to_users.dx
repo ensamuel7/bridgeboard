@@ -1,0 +1,14 @@
+import "savy/database/schema"
+
+// The last 30-second step a code was accepted for, so the same code cannot be used twice.
+fn up(): void throws Exception {
+    schema.table("users", fn(table: &schema.Blueprint): void {
+        table.bigInteger("two_factor_last_step").nullable()
+    })
+}
+
+fn down(): void throws Exception {
+    schema.table("users", fn(table: &schema.Blueprint): void {
+        table.dropColumn("two_factor_last_step")
+    })
+}

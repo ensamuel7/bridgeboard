@@ -1,5 +1,6 @@
 import "savy/auth/permission"
 import "savy/http/response"
+import "@/app/models/team" as "Team"
 
 // Every permission BridgeBoard checks. A role holds some of these, or "*", or a family such as "tasks.*".
 fn catalog(): string[] {
@@ -70,5 +71,62 @@ fn roleOf(teamId: long, roleId: long): permission.Role throws Exception {
 fn ensureKnown(grants: string[]): void throws Exception {
     foreach (grants as name) {
         response.abortUnless(catalog().contains(name), 422, "There is no permission named " + name + ".")
+    }
+}
+
+// Nobody hands out more than they hold: every grant must be one the giver's own permissions allow, and "*" only the
+// team's owner can give. Refused with 403.
+fn ensureGrantable(by: long, teamId: long, grants: string[]): void throws Exception {
+    let team: Team = Team.findOrFail(teamId)
+    if (by == team.ownerId) {
+        return
+    }
+
+    response.abortIf(grants.contains("*"), 403, "Only the team's owner can grant every permission (*).")
+    let held: string[] = permission.permissionsOf(by, teamId)
+    foreach (grants as name) {
+        response.abortUnless(
+            permission.allows(held, name),
+            403,
+            "You cannot grant " + name + ": you do not hold it yourself."
+        )
+    }
+}
+
+// Giving someone a role, by invitation or by changing theirs: the Owner role is the team owner's to give, and the
+// role may hold nothing the giver lacks.
+fn ensureCanGive(by: long, teamId: long, role: permission.Role): void throws Exception {
+    let team: Team = Team.findOrFail(teamId)
+    response.abortIf(role.name == "Owner" && by != team.ownerId, 403, "Only the team's owner can give the Owner role.")
+    ensureGrantable(by, teamId, role.permissions)
+}
+
+// Whether someone may act on another member: the owner may on anyone, anyone else only on a member whose permissions
+// their own cover, so an Admin cannot demote or remove someone who can do more than they can.
+fn ensureOutranks(by: long, teamId: long, userId: long): void throws Exception {
+    let team: Team = Team.findOrFail(teamId)
+    if (by == team.ownerId) {
+        return
+    }
+
+    let held: string[] = permission.permissionsOf(by, teamId)
+    foreach (permission.permissionsOf(userId, teamId) as name) {
+        response.abortUnless(
+            permission.allows(held, name),
+            403,
+            "That member can do things you cannot (" + name + "), so you cannot change their place in the team."
+        )
+    }
+}
+
+// A role someone holds is theirs to keep as it is: only the owner can change the permissions of a role they hold.
+fn ensureNotOwnRole(by: long, role: permission.Role): void throws Exception {
+    let team: Team = Team.findOrFail(role.teamId)
+    if (by == team.ownerId) {
+        return
+    }
+
+    foreach (permission.rolesOf(by, role.teamId) as held) {
+        response.abortIf(held.id == role.id, 403, "You hold the " + role.name + " role, so you cannot change it.")
     }
 }

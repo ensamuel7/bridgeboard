@@ -26,3 +26,17 @@ fn relations(r: builder.Relations<Comment>): void throws Exception {
 fn teamOf(id: long): long throws Exception {
     return Task.teamOf(query().findOrFail(id).taskId)
 }
+
+// The comment the user already posted on the task with this clientId, as an offline client replaying its queue sends it.
+fn replayed(taskId: long, clientId: string, by: long): Comment? throws Exception {
+    if (clientId.isEmpty()) {
+        return null
+    }
+
+    return query()
+        .with(["author"])
+        .where("task_id", "=", "${taskId}")
+        .where("user_id", "=", "${by}")
+        .where("client_id", "=", clientId)
+        .first()
+}

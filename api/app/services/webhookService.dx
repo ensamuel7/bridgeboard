@@ -4,10 +4,12 @@ import "savy/encryption/crypt"
 import "savy/http/response"
 import "savy/support/arr"
 import "savy/support/str" as "Str"
+import "savy/validation/validator"
 import "@/app/jobs/deliverWebhook"
 import "@/app/models/webhook" as "Webhook"
 import "@/app/models/user" as "User"
 import "@/app/helpers/audit"
+import "@/app/helpers/outbound"
 
 // A new webhook with its secret in the clear, which is shown this once.
 struct NewWebhook {
@@ -18,6 +20,7 @@ struct NewWebhook {
 // The secret is kept encrypted, so it can still sign deliveries.
 fn create(teamId: long, url: string, events: string[], by: User): NewWebhook throws Exception {
     ensureEvents(events)
+    ensureReachable(url)
     let secret: string = "whsec_" + crypto.randomHex(24)
     let hook: Webhook = Webhook.create({
         teamId: teamId,
@@ -35,6 +38,10 @@ fn create(teamId: long, url: string, events: string[], by: User): NewWebhook thr
 // The events given replace the webhook's own only when replaceEvents is set.
 fn update(hook: Webhook, changes: json.Value, events: string[], replaceEvents: bool): Webhook throws Exception {
     let values: json.Value = changes
+    if (changes.has("url")) {
+        ensureReachable(changes["url"].asString())
+    }
+
     if (replaceEvents) {
         ensureEvents(events)
         values = arr.merge(values, { events: json.encode(events) })
@@ -42,6 +49,16 @@ fn update(hook: Webhook, changes: json.Value, events: string[], replaceEvents: b
 
     Webhook.where("id", "=", "${hook.id}").update(values)
     return Webhook.findOrFail(hook.id)
+}
+
+// A new secret replaces the old one at once, for a secret that leaked; shown this once, as when the webhook was made.
+fn rotateSecret(hook: Webhook, by: User): NewWebhook throws Exception {
+    let secret: string = "whsec_" + crypto.randomHex(24)
+    Webhook.where("id", "=", "${hook.id}").update({ secret: crypt.encrypt(secret) })
+    audit.record(hook.teamId, by.id, "webhook.secret_rotated", "webhook", hook.id, hook.url)
+
+    let saved: Webhook = Webhook.findOrFail(hook.id)
+    return NewWebhook { hook: saved, secret: secret }
 }
 
 fn delete(hook: Webhook, by: User): void throws Exception {
@@ -62,6 +79,13 @@ fn ping(hook: Webhook): Webhook.Delivery throws Exception {
 
     deliverWebhook.send(hook, delivery)
     return Webhook.deliveries().findOrFail(delivery.id)
+}
+
+// A webhook calls only addresses on the internet, never this server's own network.
+private fn ensureReachable(url: string): void throws Exception {
+    if (!outbound.allows(url)) {
+        validator.reject("url", "Webhooks can only call public internet addresses.")
+    }
 }
 
 private fn ensureEvents(events: string[]): void throws Exception {

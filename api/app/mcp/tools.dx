@@ -3,8 +3,10 @@ import "num"
 import "savy/http/response"
 import "savy/http/resource"
 import "savy/support/arr"
+import "savy/validation/validator"
 import "@/app/gates/membership"
 import "@/app/helpers/dates"
+import "@/app/helpers/search"
 import "@/app/http/requests/tasks"
 import "@/app/http/resources/boardResource" as "BoardResource"
 import "@/app/http/resources/taskDetailResource" as "TaskDetailResource"
@@ -115,10 +117,8 @@ fn call(me: User, name: string, args: json.Value): json.Value throws Exception {
         }
         case "search_tasks": {
             let teamId: long = membership.authorize(me, "team", idOf(args, "teamId"), "view")
-            let found: Task[] = Task.inTeam(teamId)
-                .where("title", "ilike", "%" + args["text"].asString() + "%")
-                .limit(25)
-                .get()
+            let pattern: string = search.containing(args["text"].asString())
+            let found: Task[] = Task.inTeam(teamId).where("title", "ilike", pattern).limit(25).get()
             return shown(resource.collection(found, TaskResource.make))
         }
         case "get_task": {
@@ -133,6 +133,7 @@ fn call(me: User, name: string, args: json.Value): json.Value throws Exception {
         }
         case "update_task": {
             membership.authorize(me, "task", idOf(args, "taskId"), "tasks.update")
+            ensureValid(args, tasks.EditTask {})
             let task: Task = TaskService.find(idOf(args, "taskId"))
             let updated: Task = TaskService.update(task, arr.only(args, TaskService.editable()), me)
             return shown(TaskResource.make(updated))
@@ -142,6 +143,7 @@ fn call(me: User, name: string, args: json.Value): json.Value throws Exception {
         }
         case "add_comment": {
             membership.authorize(me, "task", idOf(args, "taskId"), "comments.create")
+            ensureValid(args, tasks.SaveComment {})
             let task: Task = Task.findOrFail(idOf(args, "taskId"))
             let comment = CommentService.post(task, args["body"].asString(), me)
             return shown(TaskDetailResource.comment(comment))
@@ -162,6 +164,7 @@ fn call(me: User, name: string, args: json.Value): json.Value throws Exception {
 
 private fn createTask(me: User, args: json.Value): json.Value throws Exception {
     membership.authorize(me, "board", idOf(args, "boardId"), "tasks.create")
+    ensureValid(args, tasks.SaveTask {})
     let board: Board = Board.findOrFail(idOf(args, "boardId"))
     let input: tasks.SaveTask = json.decode(json.encode(arr.only(args, ["title", "points"])))
     let task: Task =
@@ -171,8 +174,10 @@ private fn createTask(me: User, args: json.Value): json.Value throws Exception {
 
 private fn moveTask(me: User, args: json.Value): json.Value throws Exception {
     membership.authorize(me, "task", idOf(args, "taskId"), "tasks.move")
+    ensureValid(args, tasks.MoveByName {})
     let task: Task = TaskService.find(idOf(args, "taskId"))
-    let column: Column = Column.onBoard(task.boardId).where("name", "ilike", args["column"].asString()).firstOrFail()
+    let named: string = search.escaped(args["column"].asString())
+    let column: Column = Column.onBoard(task.boardId).where("name", "ilike", named).firstOrFail()
     let position: double = num.toDouble(column.taskCount + 1) * 1024.0
     let note: string = "Moved by an assistant"
     if (args.has("note")) {
@@ -181,6 +186,14 @@ private fn moveTask(me: User, args: json.Value): json.Value throws Exception {
 
     let moved: Task = TaskService.move(task, column, position, note, me)
     return shown(TaskResource.make(moved))
+}
+
+// A tool's arguments meet the same rules as the API's request for that change, refused with the first rule broken.
+private fn ensureValid<T>(args: json.Value, sample: T): void throws Exception {
+    let errors: validator.Errors = validator.check(args, sample)
+    if (errors.failed()) {
+        response.abort(422, errors.messages[0])
+    }
 }
 
 private fn idOf(args: json.Value, key: string): long throws Exception {

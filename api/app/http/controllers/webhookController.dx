@@ -50,3 +50,9 @@ fn ping(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let sent: Webhook.Delivery = WebhookService.ping(hook)
     return response.ok(WebhookResource.delivery(sent))
 }
+
+fn rotateSecret(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let hook: Webhook = Webhook.findOrFail(request.id(req, "webhook"))
+    let rotated: WebhookService.NewWebhook = WebhookService.rotateSecret(hook, me)
+    return response.ok(WebhookResource.created(rotated.hook, rotated.secret))
+}

@@ -14,7 +14,6 @@ fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let upload: request.UploadedFile? = request.file(req)
     if (upload == null) {
         validator.reject("file", "Choose a file to upload.")
-        return response.noContent()
     }
 
     response.abortIf(upload.size() > 20 * 1024 * 1024, 413, "Files can be up to 20 MB.")

@@ -1,0 +1,13 @@
+import "savy/database/schema"
+
+fn up(): void throws Exception {
+    schema.create("email_verification_tokens", fn(table: &schema.Blueprint): void {
+        table.string("email").unique()
+        table.string("token", 64)
+        table.timestamp("created_at")
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("email_verification_tokens")
+}

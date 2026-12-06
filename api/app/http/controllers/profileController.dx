@@ -1,4 +1,6 @@
 import "http"
+import "savy/auth/warden"
+import "savy/cache/rateLimiter"
 import "savy/http/request"
 import "savy/http/response"
 import "savy/http/resource"
@@ -24,15 +26,33 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     return response.ok(UserResource.make(user))
 }
 
+// Every other session and token is signed out; this one stays.
 fn password(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, auth.ChangePassword {})
 
-    if (!User.passwordMatches(me.id, input.currentPassword)) {
+    if (!UserService.passwordConfirmed(me, input.currentPassword)) {
         validator.reject("currentPassword", "Your current password is not right.")
     }
 
-    UserService.changePassword(me, input.password)
+    let current: warden.Token? = warden.getToken(req)
+    if (current == null) {
+        return response.unauthorized()
+    }
+
+    UserService.changePassword(me, input.password, keepTokenId: current.id)
     return response.noContent()
+}
+
+fn resendVerification(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    response.abortIf(!me.emailVerifiedAt.isEmpty(), 409, "Your email address is already verified.")
+    response.abortUnless(
+        rateLimiter.attempt("verify-email:" + me.id, 3, 600),
+        429,
+        "Too many verification emails. Try again in a few minutes."
+    )
+
+    UserService.sendVerification(me)
+    return response.ok({ message: "A new verification link is on its way to " + me.email + "." })
 }
 
 // What to do this week, or next: the tasks planned for it or due in it, and the points they add up to.
@@ -53,7 +73,13 @@ fn week(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     })
 }
 
+// Invitations go to an address, so they show only once the user has proved the address is theirs.
 fn invitations(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    if (me.emailVerifiedAt.isEmpty()) {
+        let none: Invitation[] = []
+        return response.ok(none)
+    }
+
     let invitations: Invitation[] = Invitation.forEmail(me.email).get()
     return response.ok(resource.collection(invitations, MemberResource.invitation))
 }

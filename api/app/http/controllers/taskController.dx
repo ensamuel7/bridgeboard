@@ -15,12 +15,12 @@ import "@/app/services/taskService" as "TaskService"
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, tasks.SaveTask {})
 
-    let seen: Task? = Task.findByClientId(input.clientId)
+    let board: Board = Board.findOrFail(request.id(req, "board"))
+    let seen: Task? = Task.replayed(board.id, input.clientId, me.id)
     if (seen != null) {
         return response.ok(TaskResource.make(seen))
     }
 
-    let board: Board = Board.findOrFail(request.id(req, "board"))
     let task: Task = TaskService.create(board, input, request.only(req, TaskService.optional()), me)
     return response.created(TaskResource.make(task))
 }
@@ -44,7 +44,11 @@ fn move(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, tasks.Move {})
 
     let task: Task = TaskService.find(request.id(req, "task"))
-    let column: Column = Column.findOrFail(input.columnId)
+    let column: Column? = Column.find(input.columnId)
+    if (column == null || column.boardId != task.boardId) {
+        validator.reject("columnId", "That column is not on this task's board.")
+    }
+
     if (TaskService.needsConfirmation(task, column, input.confirmed)) {
         return response.send(
             409,

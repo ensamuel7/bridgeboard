@@ -1,0 +1,14 @@
+import "savy/database/schema"
+
+// Unset until the user follows the link emailed to them, which proves the address is theirs.
+fn up(): void throws Exception {
+    schema.table("users", fn(table: &schema.Blueprint): void {
+        table.timestamp("email_verified_at").nullable()
+    })
+}
+
+fn down(): void throws Exception {
+    schema.table("users", fn(table: &schema.Blueprint): void {
+        table.dropColumn("email_verified_at")
+    })
+}

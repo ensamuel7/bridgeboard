@@ -25,6 +25,6 @@ fn handle(e: json.Value): void throws Exception {
             attempt: 0
         })
 
-        queue.dispatch("deliver-webhook", { deliveryId: delivery.id })
+        queue.dispatch("deliver-webhook", { deliveryId: delivery.id }, onQueue: "webhooks")
     }
 }

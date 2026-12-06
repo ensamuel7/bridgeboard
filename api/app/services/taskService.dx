@@ -5,6 +5,7 @@ import "savy/http/response"
 import "savy/support/arr"
 import "savy/support/str" as "Str"
 import "savy/database/db" as "DB"
+import "savy/validation/validator"
 import "@/app/http/requests/tasks"
 import "@/app/models/board" as "Board"
 import "@/app/models/column" as "Column"
@@ -241,7 +242,8 @@ private fn syncAssignees(task: Task, teamId: long, userIds: long[], primaryId: l
 private fn syncTags(task: Task, teamId: long, tagIds: long[]): void throws Exception {
     DB.table("tag_task").where("task_id", "=", "${task.id}").delete()
     foreach (tagIds as tagId) {
-        response.abortIf(Tag.findOrFail(tagId).teamId != teamId, 422, "That tag belongs to another team.")
+        let tag: Tag? = Tag.find(tagId)
+        response.abortIf(tag == null || tag.teamId != teamId, 422, "There is no tag " + tagId + " in this team.")
         DB.table("tag_task").upsert({ tagId: tagId, taskId: task.id }, ["task_id", "tag_id"])
     }
 }
@@ -251,8 +253,11 @@ private fn columnFor(board: Board, columnId: long): Column throws Exception {
         return Column.onBoard(board.id).firstOrFail()
     }
 
-    let column: Column = Column.findOrFail(columnId)
-    response.abortIf(column.boardId != board.id, 422, "That column is on another board.")
+    let column: Column? = Column.find(columnId)
+    if (column == null || column.boardId != board.id) {
+        validator.reject("columnId", "That column is not on this board.")
+    }
+
     return column
 }
 
@@ -282,13 +287,19 @@ private fn ensurePoints(board: Board, points: int): void throws Exception {
 
 private fn ensureSprint(teamId: long, sprintId: long): void throws Exception {
     if (sprintId != 0) {
-        response.abortIf(Sprint.findOrFail(sprintId).teamId != teamId, 422, "That sprint belongs to another team.")
+        let sprint: Sprint? = Sprint.find(sprintId)
+        if (sprint == null || sprint.teamId != teamId) {
+            validator.reject("sprintId", "There is no such sprint in this team.")
+        }
     }
 }
 
 private fn ensureGoal(teamId: long, goalId: long): void throws Exception {
     if (goalId != 0) {
-        response.abortIf(Goal.findOrFail(goalId).teamId != teamId, 422, "That goal belongs to another team.")
+        let goal: Goal? = Goal.find(goalId)
+        if (goal == null || goal.teamId != teamId) {
+            validator.reject("goalId", "There is no such goal in this team.")
+        }
     }
 }
 

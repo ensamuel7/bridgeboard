@@ -105,7 +105,8 @@ fn load(boardId: long): Board throws Exception {
 private fn linkGoals(board: Board, goalIds: long[]): void throws Exception {
     DB.table("board_goal").where("board_id", "=", "${board.id}").delete()
     foreach (goalIds as id) {
-        response.abortIf(Goal.findOrFail(id).teamId != board.teamId, 422, "That goal belongs to another team.")
+        let goal: Goal? = Goal.find(id)
+        response.abortIf(goal == null || goal.teamId != board.teamId, 422, "There is no goal " + id + " in this team.")
         DB.table("board_goal").upsert({ boardId: board.id, goalId: id }, ["board_id", "goal_id"])
     }
 }

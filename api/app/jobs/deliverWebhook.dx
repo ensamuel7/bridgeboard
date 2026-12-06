@@ -3,6 +3,7 @@ import "json"
 import "time"
 import "savy/encryption/crypt"
 import "savy/http/client" as "Http"
+import "@/app/helpers/outbound"
 import "@/app/models/webhook" as "Webhook"
 
 // Posts one delivery, signed with the webhook's secret. Throwing lets the queue try again, up to QUEUE_TRIES times.
@@ -15,24 +16,20 @@ fn handle(data: json.Value): void throws Exception {
     }
 }
 
-// Sends the delivery and records how it went; returns the status, 0 when the server could not be reached.
+// Sends the delivery and records how it went: the status, and a short reason of our own when it failed, never what the
+// other server said. Returns the status, 0 when the server could not be reached or the address was refused.
 fn send(hook: Webhook, delivery: Webhook.Delivery): int throws Exception {
-    let signature: string = crypto.hmacSha256Hex(crypt.decrypt(hook.secret), delivery.payload)
+    let timestamp: string = "${time.unixNow()}"
+    let signature: string = crypto.hmacSha256Hex(crypt.decrypt(hook.secret), timestamp + "." + delivery.payload)
     let started: long = time.nowNs()
-    let res: Http.Response = Http.request()
+    let res: Http.Response = outbound.request()
         .timeout(10)
         .withHeader("User-Agent", "BridgeBoard-Webhooks/1.0")
         .withHeader("X-BridgeBoard-Event", delivery.event)
         .withHeader("X-BridgeBoard-Delivery", delivery.uuid)
+        .withHeader("X-BridgeBoard-Timestamp", timestamp)
         .withHeader("X-BridgeBoard-Signature", "sha256=" + signature)
         .send("POST", hook.url, delivery.payload)
-
-    let error: string = ""
-    if (res.status == 0) {
-        error = "Could not connect"
-    } else if (res.failed()) {
-        error = res.body.substring(0, 500)
-    }
 
     Webhook.deliveries()
         .where("id", "=", "${delivery.id}")
@@ -40,8 +37,24 @@ fn send(hook: Webhook, delivery: Webhook.Delivery): int throws Exception {
             statusCode: res.status,
             durationMs: (time.nowNs() - started) / 1000000,
             attempt: delivery.attempt + 1,
-            error: error
+            error: failure(res)
         })
 
     return res.status
+}
+
+private fn failure(res: Http.Response): string {
+    if (res.status == 0 && res.body.startsWith("Refused")) {
+        return "Refused: not a public address"
+    }
+
+    if (res.status == 0) {
+        return "Could not connect"
+    }
+
+    if (res.status < 200 || res.status >= 300) {
+        return "Answered " + res.status
+    }
+
+    return ""
 }

@@ -30,6 +30,12 @@ struct Move {
     note: string `validate:"nullable|string|max:1000"`
 }
 
+// move_task over MCP names the column rather than giving its id.
+struct MoveByName {
+    column: string `validate:"required|string|max:50"`
+    note: string `validate:"nullable|string|max:1000"`
+}
+
 struct Assign {
     userIds: long[] `validate:"required|array"`
     primaryId: long `validate:"nullable|integer"`

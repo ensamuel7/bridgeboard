@@ -13,6 +13,7 @@ struct TokenResource {
     name: string
     abilities: string[]
     lastUsedAt: long
+    expiresAt: long
     createdAt: long
 }
 
@@ -34,22 +35,27 @@ fn confirmTwoFactor(req: http.HttpRequest, me: User): http.HttpResponse throws E
     return response.ok({ recoveryCodes: codes })
 }
 
+// Turning two-factor off takes the password and a current code, so a session left open is not enough.
 fn disableTwoFactor(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let input = validator.validate(req, auth.ConfirmPassword {})
+    let input = validator.validate(req, auth.DisableTwoFactor {})
 
-    if (!User.passwordMatches(me.id, input.password)) {
+    if (!UserService.passwordConfirmed(me, input.password)) {
         validator.reject("password", "That password is not right.")
+    }
+
+    if (!TwoFactor.verify(me.id, input.code)) {
+        validator.reject("code", "That code is not right.")
     }
 
     TwoFactor.disable(me.id)
     return response.noContent()
 }
 
-// Personal tokens for scripts and integrations; the browser's own sign-ins are not listed.
+// Personal tokens for scripts and integrations; the browser's own sign-ins, which carry the session ability, are not listed.
 fn tokens(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let shown: TokenResource[] = []
     foreach (warden.getTokens(me.id) as t) {
-        if (t.name != "BridgeBoard web") {
+        if (!t.abilities.contains("session")) {
             shown.push(token(t))
         }
     }
@@ -60,7 +66,16 @@ fn tokens(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 fn createToken(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, auth.NewToken {})
 
-    let issued: warden.NewToken = UserService.createToken(me, input.name, canWrite: input.abilities.contains("write"))
+    if (input.name.trim() == "BridgeBoard web") {
+        validator.reject("name", "That name is kept for browser sign-ins. Choose another.")
+    }
+
+    let issued: warden.NewToken = UserService.createToken(
+        me,
+        input.name,
+        canWrite: input.abilities.contains("write"),
+        expiresInDays: input.expiresInDays
+    )
     return response.created({ token: token(issued.token), plainText: issued.plainText })
 }
 
@@ -79,6 +94,7 @@ private fn token(t: warden.Token): TokenResource {
         name: t.name,
         abilities: t.abilities,
         lastUsedAt: t.lastUsedAt,
+        expiresAt: t.expiresAt,
         createdAt: t.createdAt
     }
 }

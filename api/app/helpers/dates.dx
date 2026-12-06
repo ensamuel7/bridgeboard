@@ -42,3 +42,52 @@ fn monthEnd(): string {
 fn before(a: string, b: string): bool {
     return str.toLong(a.replace("-", "")) < str.toLong(b.replace("-", ""))
 }
+
+// A real calendar date written YYYY-MM-DD: 2026-02-30 is not one.
+fn isDay(text: string): bool {
+    if (text.len() != 10 || text.charAt(4) != '-' || text.charAt(7) != '-') {
+        return false
+    }
+
+    for (let i: int = 0; i < 10; i++) {
+        if (i != 4 && i != 7 && (text.charAt(i) < '0' || text.charAt(i) > '9')) {
+            return false
+        }
+    }
+
+    let year: int = str.toInt(text.substring(0, 4))
+    let month: int = str.toInt(text.substring(5, 7))
+    let date: int = str.toInt(text.substring(8, 10))
+    let lengths: int[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    if (month < 1 || month > 12 || date < 1) {
+        return false
+    }
+
+    let most: int = lengths[month - 1]
+    if (month == 2 && year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) {
+        most = 29
+    }
+
+    return date <= most
+}
+
+// Whole days from one YYYY-MM-DD date to another, negative when to comes first.
+fn daysBetween(from: string, to: string): long {
+    return dayNumber(to) - dayNumber(from)
+}
+
+// Days since 0000-03-01 in the proleptic Gregorian calendar, so dates subtract.
+private fn dayNumber(text: string): long {
+    let year: long = str.toLong(text.substring(0, 4))
+    let month: long = str.toLong(text.substring(5, 7))
+    let date: long = str.toLong(text.substring(8, 10))
+    if (month <= 2) {
+        year = year - 1
+    }
+
+    let era: long = year / 400
+    let yearOfEra: long = year - era * 400
+    let shifted: long = (month + 9) % 12
+    let dayOfYear: long = (153 * shifted + 2) / 5 + date - 1
+    return era * 146097 + yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear
+}

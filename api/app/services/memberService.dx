@@ -1,4 +1,5 @@
 import "savy/auth/permission"
+import "savy/broadcasting/broadcast"
 import "savy/http/response"
 import "savy/database/db" as "DB"
 import "@/app/models/member" as "Member"
@@ -6,6 +7,7 @@ import "@/app/models/team" as "Team"
 import "@/app/models/user" as "User"
 import "@/app/helpers/audit"
 import "@/app/helpers/dates"
+import "@/app/helpers/live"
 import "@/app/helpers/roles"
 
 // Puts a user in a team with a role, or changes the role of one already in it.
@@ -19,6 +21,8 @@ fn changeRole(team: Team, userId: long, roleId: long, by: User): Member throws E
     let role: permission.Role = roles.roleOf(team.id, roleId)
     response.abortIf(userId == team.ownerId && role.name != "Owner", 409, "The team's owner keeps the Owner role.")
     response.abortUnless(Member.isMember(team.id, userId), 404)
+    roles.ensureOutranks(by.id, team.id, userId)
+    roles.ensureCanGive(by.id, team.id, role)
 
     let before: Member = find(team.id, userId)
     permission.syncRole(userId, role.id, team.id)
@@ -37,13 +41,16 @@ fn changeRole(team: Team, userId: long, roleId: long, by: User): Member throws E
 
 fn remove(team: Team, userId: long, by: User): void throws Exception {
     response.abortIf(userId == team.ownerId, 409, "The team's owner cannot leave it. Delete the team instead.")
+    roles.ensureOutranks(by.id, team.id, userId)
 
     let leaving: Member = find(team.id, userId)
     DB.transaction(fn(): int {
-        DB.table("role_user").where("team_id", "=", "${team.id}").where("user_id", "=", "${userId}").delete()
+        permission.detach(userId, team.id)
         return DB.table("team_members").where("team_id", "=", "${team.id}").where("user_id", "=", "${userId}").delete()
     })
 
+    let channels: string[] = live.channelsOf(team.id)
+    broadcast.kick(userId, channels, reason: "removed")
     audit.record(team.id, by.id, "member.removed", "member", userId, leaving.name, details: leaving.email)
 }
 

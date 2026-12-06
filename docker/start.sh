@@ -5,5 +5,5 @@ bridgeboard migrate
 if [ "${SEED_DEMO:-false}" = "true" ] && [ ! -f storage/.seeded ]; then
     bridgeboard db:seed && touch storage/.seeded
 fi
-bridgeboard queue:work &
+bridgeboard queue:work --queue=default,webhooks &
 exec bridgeboard serve

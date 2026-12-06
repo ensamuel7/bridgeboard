@@ -13,12 +13,17 @@ struct Secrets {
     email: string
     twoFactorSecret: string
     twoFactorRecoveryCodes: string
+    twoFactorLastStep: long
 }
 
 // Starts two-factor for a user: a new secret, kept encrypted, which signs nothing in until a code from it is confirmed.
 fn begin(userId: long): string throws Exception {
     let secret: string = crypto.randomBase32(20)
-    users(userId).update({ twoFactorSecret: crypt.encrypt(secret), twoFactorConfirmedAt: null })
+    users(userId).update({
+        twoFactorSecret: crypt.encrypt(secret),
+        twoFactorConfirmedAt: null,
+        twoFactorLastStep: null
+    })
     token.forget(userId)
     return secret
 }
@@ -52,11 +57,18 @@ fn confirm(userId: long, code: string): string[] throws Exception {
 }
 
 fn disable(userId: long): void throws Exception {
-    users(userId).update({ twoFactorSecret: null, twoFactorRecoveryCodes: null, twoFactorConfirmedAt: null })
+    users(userId).update({
+        twoFactorSecret: null,
+        twoFactorRecoveryCodes: null,
+        twoFactorConfirmedAt: null,
+        twoFactorLastStep: null
+    })
     token.forget(userId)
 }
 
-// A code from the step before or after counts too, so a phone clock a little out stops nobody.
+// A code from the step before or after counts too, so a phone clock a little out stops nobody. Each step's code works
+// once: a step no later than the last one accepted is refused, and taking a step is one conditional write, so two
+// requests racing with the same code cannot both pass.
 fn verify(userId: long, code: string): bool throws Exception {
     let given: string = code.trim().replace(" ", "")
     if (given.len() != 6) {
@@ -70,8 +82,47 @@ fn verify(userId: long, code: string): bool throws Exception {
 
     let secret: string = crypt.decrypt(stored.twoFactorSecret)
     let now: long = time.unixNow()
-    for (let step: long = -1; step <= 1; step++) {
-        if (crypto.secureEquals(crypto.totp(secret, now + step * 30), given)) {
+    for (let offset: long = -1; offset <= 1; offset++) {
+        let at: long = now + offset * 30
+        if (crypto.secureEquals(crypto.totp(secret, at), given)) {
+            return takeStep(userId, at / 30)
+        }
+    }
+
+    return false
+}
+
+// Each recovery code works once. The codes are replaced only if nobody changed them since they were read, so the same
+// code sent twice at once is spent once; a lost race reads them again.
+fn useRecoveryCode(userId: long, code: string): bool throws Exception {
+    let given: string = code.trim().toLower()
+    if (given.isEmpty()) {
+        return false
+    }
+
+    for (let attempt: int = 0; attempt < 3; attempt++) {
+        let stored: Secrets = secrets(userId)
+        if (stored.twoFactorRecoveryCodes.isEmpty()) {
+            return false
+        }
+
+        let codes: string[] = codesOf(crypt.decrypt(stored.twoFactorRecoveryCodes))
+        if (!codes.contains(given)) {
+            return false
+        }
+
+        let left: string[] = []
+        foreach (codes as c) {
+            if (c != given) {
+                left.push(c)
+            }
+        }
+
+        let spent: int = users(userId)
+            .where("two_factor_recovery_codes", "=", stored.twoFactorRecoveryCodes)
+            .update({ twoFactorRecoveryCodes: crypt.encrypt(json.encode(left)) })
+        if (spent == 1) {
+            token.forget(userId)
             return true
         }
     }
@@ -79,29 +130,21 @@ fn verify(userId: long, code: string): bool throws Exception {
     return false
 }
 
-// Each recovery code works once.
-fn useRecoveryCode(userId: long, code: string): bool throws Exception {
-    let given: string = code.trim().toLower()
-    let stored: Secrets = secrets(userId)
-    if (given.isEmpty() || stored.twoFactorRecoveryCodes.isEmpty()) {
-        return false
+private fn takeStep(userId: long, step: long): bool throws Exception {
+    let taken: int = users(userId)
+        .whereRaw("(two_factor_last_step IS NULL OR two_factor_last_step < ?)", ["${step}"])
+        .update({ twoFactorLastStep: step })
+    return taken == 1
+}
+
+private fn codesOf(codesJson: string): string[] {
+    let parsed: json.Value = json.decode(codesJson)
+    let codes: string[] = []
+    for (let i: int = 0; i < parsed.len(); i++) {
+        codes.push(parsed[i].asString())
     }
 
-    let codes: json.Value = json.decode(crypt.decrypt(stored.twoFactorRecoveryCodes))
-    let left: string[] = []
-    for (let i: int = 0; i < codes.len(); i++) {
-        if (codes[i].asString() != given) {
-            left.push(codes[i].asString())
-        }
-    }
-
-    if (left.len() == codes.len()) {
-        return false
-    }
-
-    users(userId).update({ twoFactorRecoveryCodes: crypt.encrypt(json.encode(left)) })
-    token.forget(userId)
-    return true
+    return codes
 }
 
 private fn secrets(userId: long): Secrets throws Exception {

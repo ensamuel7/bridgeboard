@@ -32,7 +32,8 @@ fn complete(sprint: Sprint, moveTo: long, by: User): Sprint throws Exception {
     if (moveTo == 0) {
         unfinished.update({ sprintId: null })
     } else {
-        response.abortIf(Sprint.findOrFail(moveTo).teamId != sprint.teamId, 422, "That sprint belongs to another team.")
+        let target: Sprint? = Sprint.find(moveTo)
+        response.abortIf(target == null || target.teamId != sprint.teamId, 422, "There is no such sprint in this team.")
         unfinished.update({ sprintId: moveTo })
     }
 
