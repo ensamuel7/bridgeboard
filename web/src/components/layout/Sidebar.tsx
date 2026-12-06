@@ -1,10 +1,8 @@
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { BarChart3, ScrollText, CalendarDays, CalendarRange, Goal, KanbanSquare, LogOut, Menu, Moon, Settings, Sun, Timer, Users } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { api } from "@/lib/api";
-import { closeLive } from "@/lib/live";
 import { session } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
@@ -76,15 +74,12 @@ function UserMenu() {
   const { data: me } = useMe();
   const { theme, toggle } = useTheme();
   const navigate = useNavigate();
-  const queries = useQueryClient();
   const [leaving, setLeaving] = useState(false);
 
   const signOut = async () => {
     setLeaving(true);
     await api.auth.logout().catch(() => undefined);
-    closeLive();
     session.signOut();
-    queries.clear();
     navigate("/login");
   };
 

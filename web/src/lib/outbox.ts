@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { api, ApiError, OfflineError, probe, watchReachability, type MoveInput, type TaskChanges, type TaskInput } from "@/lib/api";
+import { session } from "@/lib/session";
 import type { Id } from "@/lib/types";
 
 export type Operation =
@@ -12,6 +13,7 @@ interface Queued {
   id: string;
   op: Operation;
   queuedAt: number;
+  userId: number | null;
 }
 
 interface Status {
@@ -76,8 +78,19 @@ async function send(op: Operation) {
 }
 
 function enqueue(op: Operation) {
-  queue = [...queue, { id: crypto.randomUUID?.() ?? String(Date.now()), op, queuedAt: Date.now() }];
+  queue = [...queue, { id: crypto.randomUUID?.() ?? String(Date.now()), op, queuedAt: Date.now(), userId: session.userId() }];
   save();
+}
+
+// Only the signed-in user's own changes are ever sent; anything queued by someone else on this browser is dropped.
+function dropOthers() {
+  const me = session.userId();
+  const mine = queue.filter((q) => q.userId === me);
+
+  if (mine.length !== queue.length) {
+    queue = mine;
+    save();
+  }
 }
 
 export const outbox = {
@@ -101,6 +114,8 @@ export const outbox = {
   },
 
   async flush() {
+    dropOthers();
+
     if (status.syncing || queue.length === 0) return;
 
     setStatus({ syncing: true });
@@ -129,6 +144,12 @@ export const outbox = {
 
     setStatus({ syncing: false });
     afterSync();
+  },
+
+  clear() {
+    queue = [];
+    save();
+    setStatus({ syncing: false });
   },
 
   onSynced(callback: () => void) {

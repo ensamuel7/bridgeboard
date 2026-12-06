@@ -331,14 +331,19 @@ export const api = {
 };
 
 // Attachments are downloaded with the token, which a plain link cannot carry.
-export async function downloadAttachment(attachment: Attachment) {
+// Files need the token, which a plain <img> or link cannot send, so they are fetched as blobs.
+export async function attachmentBlob(attachment: Pick<Attachment, "id">): Promise<Blob> {
   const response = await fetch(`/api/attachments/${attachment.id}/download`, {
     headers: { Authorization: `Bearer ${session.token() ?? ""}` },
   });
 
   if (!response.ok) throw new ApiError(response.status, { message: "The file could not be downloaded." });
 
-  const url = URL.createObjectURL(await response.blob());
+  return response.blob();
+}
+
+export async function downloadAttachment(attachment: Attachment, blob?: Blob) {
+  const url = URL.createObjectURL(blob ?? (await attachmentBlob(attachment)));
   const link = document.createElement("a");
 
   link.href = url;

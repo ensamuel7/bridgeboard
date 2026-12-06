@@ -19,6 +19,7 @@ export const keys = {
   week: (week: "this" | "next") => ["me", "week", week] as const,
   board: (board: Id) => ["board", board] as const,
   task: (task: Id) => ["task", task] as const,
+  attachmentBlob: (id: Id) => ["attachment", id, "blob"] as const,
   activity: (task: Id) => ["task", task, "activity"] as const,
   sprints: (team: Id) => ["team", team, "sprints"] as const,
   analytics: (team: Id, from = "", to = "") => ["team", team, "analytics", from, to] as const,

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 
 const TOKEN_KEY = "bridgeboard.token";
 const TEAM_KEY = "bridgeboard.team";
+const USER_KEY = "bridgeboard.user";
 
 type Listener = () => void;
 
@@ -26,6 +27,8 @@ function write(key: string, value: string | null) {
 
 let token = read(TOKEN_KEY);
 let teamId = Number(read(TEAM_KEY)) || null;
+let userId = Number(read(USER_KEY)) || null;
+const signOutSteps = new Set<() => void>();
 
 function emit() {
   listeners.forEach((listener) => listener());
@@ -34,6 +37,22 @@ function emit() {
 export const session = {
   token: () => token,
   teamId: () => teamId,
+  userId: () => userId,
+
+  // The signed-in user, once /me answers: what outbox entries and the saved cache are keyed by.
+  setUser(id: number) {
+    if (id === userId) return;
+
+    userId = id;
+    write(USER_KEY, String(id));
+    emit();
+  },
+
+  // Everything that holds one person's data registers here, so signing out or an expired token leaves nothing behind.
+  onSignOut(step: () => void) {
+    signOutSteps.add(step);
+    return () => signOutSteps.delete(step);
+  },
 
   signIn(next: string) {
     token = next;
@@ -43,7 +62,12 @@ export const session = {
 
   signOut() {
     token = null;
+    teamId = null;
+    userId = null;
     write(TOKEN_KEY, null);
+    write(TEAM_KEY, null);
+    write(USER_KEY, null);
+    signOutSteps.forEach((step) => step());
     emit();
   },
 
@@ -65,6 +89,10 @@ export const session = {
 
 export function useToken() {
   return useSyncExternalStore(session.subscribe, session.token);
+}
+
+export function useUserId() {
+  return useSyncExternalStore(session.subscribe, session.userId);
 }
 
 export function useSelectedTeamId() {

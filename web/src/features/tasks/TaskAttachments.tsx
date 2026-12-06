@@ -8,6 +8,7 @@ import { cn, formatBytes } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/Spinner";
 import { useTaskDetailMutation } from "@/features/tasks/hooks";
+import { AttachmentImages, isImage } from "@/features/tasks/AttachmentImages";
 
 const LIMIT = 20 * 1024 * 1024;
 
@@ -56,6 +57,7 @@ export function TaskAttachments({ task, editable }: { task: TaskDetail; editable
 
   return (
     <div className="space-y-2">
+      <AttachmentImages images={task.attachments.filter(isImage)} />
       {task.attachments.length > 0 ? (
         <ul className="space-y-1.5">
           {task.attachments.map((a) => (
