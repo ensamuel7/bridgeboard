@@ -1,0 +1,95 @@
+import "savy/database/schema"
+
+fn up(): void throws Exception {
+    schema.create("tasks", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.foreignId("board_id").constrained().cascadeOnDelete()
+        table.foreignId("column_id").constrained("board_columns")
+        table.foreignId("goal_id").constrained().nullOnDelete().nullable()
+        table.foreignId("sprint_id").constrained().nullOnDelete().nullable()
+        table.foreignId("created_by").constrained("users")
+        table.integer("number")
+        table.string("title")
+        table.text("description").default("")
+        table.string("priority", 16).default("medium")
+        table.integer("points").nullable()
+        table.double("position").default("0")
+        table.date("due_on").nullable()
+        table.string("client_id", 36).nullable().unique()
+        table.timestamp("completed_at").nullable()
+        table.timestamps()
+        table.unique(["board_id", "number"])
+        table.index(["column_id", "position"])
+        table.index(["goal_id"])
+        table.index(["due_on"])
+        table.index(["sprint_id"])
+    })
+
+    schema.create("task_user", fn(table: &schema.Blueprint): void {
+        table.foreignId("task_id").constrained().cascadeOnDelete()
+        table.foreignId("user_id").constrained().cascadeOnDelete()
+        table.boolean("is_primary").default("0")
+        table.unique(["task_id", "user_id"])
+        table.index(["user_id"])
+    })
+
+    schema.create("tags", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.foreignId("team_id").constrained().cascadeOnDelete()
+        table.string("name", 50)
+        table.string("color", 16).default("#8b5cf6")
+        table.unique(["team_id", "name"])
+    })
+
+    schema.create("tag_task", fn(table: &schema.Blueprint): void {
+        table.foreignId("tag_id").constrained().cascadeOnDelete()
+        table.foreignId("task_id").constrained().cascadeOnDelete()
+        table.unique(["task_id", "tag_id"])
+        table.index(["tag_id"])
+    })
+
+    schema.create("comments", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.foreignId("task_id").constrained().cascadeOnDelete()
+        table.foreignId("user_id").constrained().cascadeOnDelete()
+        table.text("body")
+        table.string("client_id", 36).nullable().unique()
+        table.timestamps()
+        table.index(["task_id", "created_at"])
+    })
+
+    schema.create("attachments", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.foreignId("task_id").constrained().cascadeOnDelete()
+        table.foreignId("user_id").constrained().cascadeOnDelete()
+        table.string("name")
+        table.string("path")
+        table.string("mime", 120)
+        table.bigInteger("size")
+        table.timestamps()
+        table.index(["task_id"])
+    })
+
+    schema.create("activities", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.foreignId("task_id").constrained().cascadeOnDelete()
+        table.foreignId("user_id").constrained().cascadeOnDelete()
+        table.string("kind", 16)
+        table.string("field", 32).default("")
+        table.text("before").default("")
+        table.text("after").default("")
+        table.text("note").default("")
+        table.timestamp("created_at")
+        table.index(["task_id", "created_at"])
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("activities")
+    schema.dropIfExists("attachments")
+    schema.dropIfExists("comments")
+    schema.dropIfExists("tag_task")
+    schema.dropIfExists("tags")
+    schema.dropIfExists("task_user")
+    schema.dropIfExists("tasks")
+}

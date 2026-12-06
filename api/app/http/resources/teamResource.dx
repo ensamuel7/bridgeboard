@@ -1,0 +1,28 @@
+import "@/app/models/membership" as "Membership"
+
+struct RoleRef {
+    id: long
+    name: string
+}
+
+struct TeamResource {
+    id: long
+    name: string
+    slug: string
+    ownerId: long
+    role: RoleRef
+    permissions: string[]
+    memberCount: long
+}
+
+fn make(m: Membership): TeamResource {
+    return TeamResource {
+        id: m.id,
+        name: m.name,
+        slug: m.slug,
+        ownerId: m.ownerId,
+        role: RoleRef { id: m.roleId, name: m.roleName },
+        permissions: m.permissions,
+        memberCount: m.memberCount
+    }
+}

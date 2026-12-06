@@ -1,0 +1,54 @@
+import "http"
+import "json"
+import "savy/http/request"
+import "savy/http/response"
+import "savy/http/resource"
+import "savy/support/arr"
+import "savy/validation/validator"
+import "@/app/http/requests/teams"
+import "@/app/http/resources/goalResource" as "GoalResource"
+import "@/app/models/goal" as "Goal"
+import "@/app/models/user" as "User"
+import "@/app/services/goalService" as "GoalService"
+
+let editable: string[] = ["title", "description", "status", "targetOn", "color"]
+
+fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let goals: Goal[] = GoalService.inTeam(request.id(req, "team"))
+    return response.ok(resource.collection(goals, GoalResource.make))
+}
+
+fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let input = validator.validate(req, teams.SaveGoal {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    let teamId: long = request.id(req, "team")
+    let values: json.Value =
+        arr.merge(request.only(req, editable), { teamId: teamId, ownerId: me.id, title: input.data.title.trim() })
+    let goal: Goal = GoalService.create(values, input.data.boardIds)
+    return response.created(GoalResource.make(goal))
+}
+
+fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let goal: Goal = GoalService.find(request.id(req, "goal"))
+    return response.ok(GoalResource.make(goal))
+}
+
+fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let input = validator.validate(req, teams.EditGoal {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    let goal: Goal = Goal.findOrFail(request.id(req, "goal"))
+    let saved: Goal =
+        GoalService.update(goal, request.only(req, editable), input.data.boardIds, request.has(req, "boardIds"), me)
+    return response.ok(GoalResource.make(saved))
+}
+
+fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    Goal.where("id", "=", req.params.get("goal")).delete()
+    return response.noContent()
+}

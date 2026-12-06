@@ -1,0 +1,19 @@
+import "savy/database/db" as "DB"
+import "savy/database/query" as "builder"
+
+struct Tag {
+    id: long
+    teamId: long
+    name: string
+    color: string
+}
+
+fn query(): builder.Query<Tag> {
+    return DB.model(Tag {}).orderBy("name")
+}
+
+forward query()
+
+fn inTeam(teamId: long): builder.Query<Tag> throws Exception {
+    return query().where("team_id", "=", "${teamId}")
+}

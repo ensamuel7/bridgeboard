@@ -1,0 +1,20 @@
+import "savy/database/db" as "DB"
+import "savy/database/query" as "builder"
+
+struct Assignee {
+    taskId: long
+    userId: long
+    isPrimary: bool
+    name: string
+    avatarColor: string
+}
+
+fn query(): builder.Query<Assignee> throws Exception {
+    return DB.model(Assignee {}, "task_user a")
+        .join("users u", "u.id", "=", "a.user_id")
+        .selectRaw("u.name as name")
+        .selectRaw("u.avatar_color as avatarColor")
+        .orderByRaw("a.is_primary DESC, u.name")
+}
+
+forward query()

@@ -1,0 +1,79 @@
+import "http"
+import "savy/auth/permission"
+import "savy/http/request"
+import "savy/http/response"
+import "savy/http/resource"
+import "savy/validation/validator"
+import "savy/database/db" as "DB"
+import "@/app/http/requests/teams"
+import "@/app/http/resources/roleResource" as "RoleResource"
+import "@/app/models/user" as "User"
+import "@/app/helpers/roles"
+
+fn permissions(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    return response.ok(permission.permissions().orderBy("name").get())
+}
+
+fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let roles = permission.rolesFor(request.id(req, "team"))
+    return response.ok(resource.collection(roles, RoleResource.make))
+}
+
+fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let input = validator.validate(req, teams.SaveRole {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    response.abortIf(roles.isSystem(input.data.name), 422, input.data.name + " is one of the built-in roles.")
+    roles.ensureKnown(input.data.permissions)
+
+    let role = permission.createRole(
+        input.data.name.trim(),
+        input.data.permissions,
+        request.id(req, "team"),
+        input.data.description
+    )
+    return response.created(RoleResource.make(role))
+}
+
+// Owner never changes, so a team can never lock itself out. The other built-in roles can take different permissions but keep their names.
+fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let input = validator.validate(req, teams.EditRole {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    let role = permission.findRole(request.id(req, "role"))
+    response.abortIf(role.name == "Owner", 409, "The Owner role cannot be changed.")
+    if (request.has(req, "name") && input.data.name != role.name) {
+        response.abortIf(roles.isSystem(role.name), 409, "Built-in roles keep their names.")
+        response.abortIf(roles.isSystem(input.data.name), 422, input.data.name + " is one of the built-in roles.")
+    }
+
+    if (request.has(req, "permissions")) {
+        roles.ensureKnown(input.data.permissions)
+        permission.syncPermissions(role.id, input.data.permissions)
+    }
+
+    let changes = request.only(req, ["name", "description"])
+    if (changes.keys().len() > 0) {
+        permission.roles().where("id", "=", "${role.id}").update(changes)
+    }
+
+    let saved = permission.findRole(role.id)
+    return response.ok(RoleResource.make(saved))
+}
+
+fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let role = permission.findRole(request.id(req, "role"))
+    response.abortIf(roles.isSystem(role.name), 409, "Built-in roles cannot be deleted.")
+    response.abortIf(
+        DB.table("role_user").where("role_id", "=", "${role.id}").exists(),
+        409,
+        "Give the people with this role another one first."
+    )
+
+    permission.deleteRole(role.id)
+    return response.noContent()
+}

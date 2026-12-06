@@ -1,0 +1,67 @@
+import "json"
+import "@/app/models/webhook" as "Webhook"
+
+struct WebhookResource {
+    id: long
+    teamId: long
+    url: string
+    events: json.Value
+    isActive: bool
+    createdAt: string
+}
+
+struct CreatedWebhook {
+    id: long
+    teamId: long
+    url: string
+    events: json.Value
+    isActive: bool
+    createdAt: string
+    secret: string
+}
+
+struct DeliveryResource {
+    id: long
+    event: string
+    statusCode: int
+    durationMs: int
+    attempt: int
+    error: string
+    createdAt: string
+}
+
+fn make(w: Webhook): WebhookResource {
+    return WebhookResource {
+        id: w.id,
+        teamId: w.teamId,
+        url: w.url,
+        events: json.decode(w.events),
+        isActive: w.isActive,
+        createdAt: w.createdAt
+    }
+}
+
+// The secret is shown once, when the webhook is made; it is kept encrypted after that.
+fn created(w: Webhook, secret: string): CreatedWebhook {
+    return CreatedWebhook {
+        id: w.id,
+        teamId: w.teamId,
+        url: w.url,
+        events: json.decode(w.events),
+        isActive: w.isActive,
+        createdAt: w.createdAt,
+        secret: secret
+    }
+}
+
+fn delivery(d: Webhook.Delivery): DeliveryResource {
+    return DeliveryResource {
+        id: d.id,
+        event: d.event,
+        statusCode: d.statusCode,
+        durationMs: d.durationMs,
+        attempt: d.attempt,
+        error: d.error,
+        createdAt: d.createdAt
+    }
+}

@@ -1,0 +1,8 @@
+node_modules
+dist
+api/build
+api/.env
+api/storage
+*.sqlite
+.DS_Store
+api/public

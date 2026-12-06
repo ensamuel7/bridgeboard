@@ -1,0 +1,48 @@
+import "savy/database/db" as "DB"
+import "savy/database/query" as "builder"
+import "savy/database/relation"
+import "@/app/models/column" as "Column"
+import "@/app/models/task" as "Task"
+import "@/app/models/goal" as "Goal"
+
+struct Board {
+    id: long
+    teamId: long
+    key: string
+    name: string
+    description: string
+    color: string
+    pointScale: string
+    allowCustomPoints: bool
+    weeklyCapacity: int
+    taskCounter: int
+    archivedAt: string
+    createdAt: string
+    columns: Column[] `db:"-"`
+    tasks: Task[] `db:"-"`
+    goals: Goal[] `db:"-"`
+}
+
+fn query(): builder.Query<Board> {
+    return DB.model(Board {}).relations(relations)
+}
+
+forward query()
+
+fn relations(r: builder.Relations<Board>): void throws Exception {
+    relation.hasMany(r, "columns", Column.query())
+    relation.hasMany(r, "tasks", Task.orderBy("position"))
+    relation.belongsToMany(r, "goals", Goal.query())
+}
+
+fn active(teamId: long): builder.Query<Board> throws Exception {
+    return query().where("team_id", "=", "${teamId}").whereNull("archived_at").orderBy("name")
+}
+
+// Takes the next task number for the board in one statement, so two tasks created at once never share a key.
+fn nextNumber(boardId: long): long throws Exception {
+    return DB.scalar(
+        "UPDATE boards SET task_counter = task_counter + 1 WHERE id = ? RETURNING task_counter",
+        ["${boardId}"]
+    )
+}

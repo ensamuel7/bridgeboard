@@ -1,0 +1,30 @@
+import "json"
+import "time"
+import "savy/queue/queue"
+import "savy/support/str" as "Str"
+import "@/app/models/webhook" as "Webhook"
+
+// Each of the team's webhooks subscribed to the event gets a delivery: recorded here, then posted, signed, by a queue worker, which tries again if it fails. The request never waits on someone else's server.
+fn handle(e: json.Value): void throws Exception {
+    let name: string = e["event"].asString()
+    foreach (Webhook.listening(e["teamId"].asLong(), name) as hook) {
+        let uuid: string = Str.uuid()
+        let body: string = json.encode({
+            id: uuid,
+            event: name,
+            teamId: hook.teamId,
+            data: e["data"],
+            sentAt: time.isoNow()
+        })
+
+        let delivery: Webhook.Delivery = Webhook.deliveries().create({
+            webhookId: hook.id,
+            uuid: uuid,
+            event: name,
+            payload: body,
+            attempt: 0
+        })
+
+        queue.dispatch("deliver-webhook", { deliveryId: delivery.id })
+    }
+}

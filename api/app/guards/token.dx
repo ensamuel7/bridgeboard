@@ -1,0 +1,17 @@
+import "http"
+import "savy/auth/warden"
+import "@/app/models/user" as "User"
+
+// The user whose token the request carries. A token without the write ability, a read-only API token, may only read.
+fn user(req: http.HttpRequest): User? throws Exception {
+    let t: warden.Token? = warden.getToken(req)
+    if (t == null) {
+        return null
+    }
+
+    if (req.method != "GET" && t.cant("write")) {
+        return null
+    }
+
+    return User.find(t.userId)
+}

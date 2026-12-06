@@ -1,0 +1,26 @@
+import "savy/config/config"
+import "savy/support/env"
+
+fn load(): void {
+    config.set("database.default", env.get("DB_CONNECTION", "sqlite"))
+
+    config.set("database.connections.sqlite.driver", "sqlite")
+    config.set("database.connections.sqlite.pool", env.get("DB_POOL", "10"))
+    config.set("database.connections.sqlite.database", env.get("DB_DATABASE", "database/database.sqlite"))
+
+    config.set("database.connections.postgres.driver", "postgres")
+    config.set("database.connections.postgres.pool", env.get("DB_POOL", "10"))
+    config.set("database.connections.postgres.host", env.get("DB_HOST", "127.0.0.1"))
+    config.set("database.connections.postgres.port", env.get("DB_PORT", "5432"))
+    config.set("database.connections.postgres.database", env.get("DB_DATABASE", "savy"))
+    config.set("database.connections.postgres.username", env.get("DB_USERNAME", "savy"))
+    config.set("database.connections.postgres.password", env.get("DB_PASSWORD"))
+
+    config.set("database.connections.mysql.driver", "mysql")
+    config.set("database.connections.mysql.pool", env.get("DB_POOL", "10"))
+    config.set("database.connections.mysql.host", env.get("DB_HOST", "127.0.0.1"))
+    config.set("database.connections.mysql.port", env.get("DB_PORT", "3306"))
+    config.set("database.connections.mysql.database", env.get("DB_DATABASE", "savy"))
+    config.set("database.connections.mysql.username", env.get("DB_USERNAME", "root"))
+    config.set("database.connections.mysql.password", env.get("DB_PASSWORD"))
+}

@@ -1,0 +1,21 @@
+import "http"
+import "num"
+import "time"
+import "savy/routing/route"
+
+// How long the app took to answer, as a Server-Timing header the browser's network panel shows.
+//
+// Register a middleware for every request in bootstrap/app.dx:
+//     .withMiddleware([serverTiming.handle])
+// or for some routes only, on a group or a guard:
+//     route.group("/api/reports", [serverTiming.handle], fn(): void { ... })
+//     api.middleware([serverTiming.handle])
+fn handle(req: http.HttpRequest, next: route.Handler): http.HttpResponse {
+    let started: long = time.nowNs()
+    let res: http.HttpResponse = next(req)
+    let micros: long = (time.nowNs() - started) / 1000
+    let millis: double = num.toDouble(micros) / 1000.0
+
+    res.headers = http.header(res.headers, "Server-Timing", "app;dur=" + millis)
+    return res
+}

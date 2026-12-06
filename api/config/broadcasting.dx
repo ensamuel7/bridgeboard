@@ -1,0 +1,12 @@
+import "savy/config/config"
+import "savy/support/env"
+
+fn load(): void {
+    // savy runs Savy's own server beside the app, speaking the Pusher
+    // protocol for Laravel Echo; livething runs a LiveThing server for
+    // @livething/client; log prints each event; null sends nothing.
+    config.set("broadcasting.default", env.get("BROADCAST_CONNECTION", "null"))
+    config.set("broadcasting.port", env.get("BROADCAST_PORT", "8080"))
+    config.set("broadcasting.key", env.get("BROADCAST_KEY", "savy-key"))
+    config.set("broadcasting.secret", env.get("BROADCAST_SECRET"))
+}

@@ -1,0 +1,49 @@
+import "http"
+import "json"
+import "savy/http/request"
+import "savy/http/response"
+import "savy/support/arr"
+import "savy/validation/validator"
+import "@/app/http/requests/tasks"
+import "@/app/http/resources/taskDetailResource" as "TaskDetailResource"
+import "@/app/models/comment" as "Comment"
+import "@/app/models/task" as "Task"
+import "@/app/models/user" as "User"
+import "@/app/helpers/history"
+import "@/app/events/commentCreated" as "CommentCreated"
+import "@/app/events/taskUpdated" as "TaskUpdated"
+
+// Posting the same clientId twice, as an offline client replaying its queue may, keeps one comment.
+fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let input = validator.validate(req, tasks.SaveComment {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    if (!input.data.clientId.isEmpty()) {
+        let seen: Comment? = Comment.with(["author"]).where("client_id", "=", input.data.clientId).first()
+        if (seen != null) {
+            return response.ok(TaskDetailResource.comment(seen))
+        }
+    }
+
+    let task: Task = Task.findOrFail(request.id(req, "task"))
+    let comment: Comment = Comment.create(
+        arr.merge(request.only(req, ["clientId"]), { taskId: task.id, userId: me.id, body: input.data.body.trim() })
+    )
+    comment.author = me
+    history.record(task.id, by: me.id, kind: "commented")
+
+    CommentCreated.dispatch(task, comment, me)
+    TaskUpdated.dispatch(Task.listed().findOrFail(task.id), me)
+    return response.created(TaskDetailResource.comment(comment))
+}
+
+// Only whoever wrote a comment can take it back.
+fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let comment: Comment = Comment.findOrFail(request.id(req, "comment"))
+    response.abortIf(comment.userId != me.id, 403, "Only its author can delete a comment.")
+
+    Comment.where("id", "=", "${comment.id}").delete()
+    return response.noContent()
+}

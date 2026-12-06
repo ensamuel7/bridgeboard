@@ -1,0 +1,43 @@
+import "@/app/models/sprint" as "Sprint"
+import "@/app/helpers/optional"
+import "@/app/helpers/dates"
+
+struct SprintResource {
+    id: long
+    teamId: long
+    name: string
+    goal: string
+    startsOn: string
+    endsOn: string
+    status: string
+    completedAt: string?
+    progress: Sprint.Progress
+}
+
+fn make(s: Sprint): SprintResource {
+    return SprintResource {
+        id: s.id,
+        teamId: s.teamId,
+        name: s.name,
+        goal: s.goal,
+        startsOn: s.startsOn,
+        endsOn: s.endsOn,
+        status: status(s),
+        completedAt: optional.text(s.completedAt),
+        progress: s.progress
+    }
+}
+
+// Planned until it starts, active until it ends or is completed.
+fn status(s: Sprint): string {
+    let today: string = dates.today()
+    if (!s.completedAt.isEmpty()) {
+        return "completed"
+    }
+
+    if (dates.before(today, s.startsOn)) {
+        return "planned"
+    }
+
+    return "active"
+}

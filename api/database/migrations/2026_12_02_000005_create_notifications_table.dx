@@ -1,0 +1,17 @@
+import "savy/database/schema"
+
+// What the database notification channel keeps: read_at is 0 until read.
+fn up(): void throws Exception {
+    schema.create("notifications", fn(table: &schema.Blueprint): void {
+        table.string("id", 36).unique()
+        table.string("type")
+        table.bigInteger("notifiable_id").index()
+        table.text("data")
+        table.bigInteger("read_at")
+        table.bigInteger("created_at")
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("notifications")
+}

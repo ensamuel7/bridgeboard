@@ -1,0 +1,5 @@
+import "@/database/seeders/demoSeeder"
+
+fn run(): void throws Exception {
+    demoSeeder.run()
+}

@@ -1,0 +1,63 @@
+import "num"
+import "savy/http/resource"
+import "@/app/models/board" as "Board"
+import "@/app/models/goal" as "Goal"
+import "@/app/helpers/optional"
+
+struct ProgressResource {
+    totalTasks: long
+    doneTasks: long
+    totalPoints: long
+    donePoints: long
+    percent: int
+}
+
+struct GoalResource {
+    id: long
+    teamId: long
+    ownerId: long
+    title: string
+    description: string
+    status: string
+    color: string
+    targetOn: string?
+    boardIds: long[]
+    progress: ProgressResource
+}
+
+fn make(g: Goal): GoalResource {
+    return GoalResource {
+        id: g.id,
+        teamId: g.teamId,
+        ownerId: g.ownerId,
+        title: g.title,
+        description: g.description,
+        status: g.status,
+        color: g.color,
+        targetOn: optional.text(g.targetOn),
+        boardIds: resource.collection(g.boards, boardId),
+        progress: progress(g.progress)
+    }
+}
+
+// Points measure the goal when its tasks are estimated, task counts when they are not.
+fn progress(p: Goal.Progress): ProgressResource {
+    let percent: long = 0
+    if (p.totalPoints > 0) {
+        percent = p.donePoints * 100 / p.totalPoints
+    } else if (p.totalTasks > 0) {
+        percent = p.doneTasks * 100 / p.totalTasks
+    }
+
+    return ProgressResource {
+        totalTasks: p.totalTasks,
+        doneTasks: p.doneTasks,
+        totalPoints: p.totalPoints,
+        donePoints: p.donePoints,
+        percent: num.toInt(percent)
+    }
+}
+
+fn boardId(b: Board): long {
+    return b.id
+}

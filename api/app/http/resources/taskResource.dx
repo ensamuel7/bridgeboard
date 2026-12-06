@@ -1,0 +1,64 @@
+import "savy/http/resource"
+import "@/app/models/task" as "Task"
+import "@/app/models/tag" as "Tag"
+import "@/app/models/assignee" as "Assignee"
+import "@/app/helpers/optional"
+
+struct AssigneeResource {
+    userId: long
+    name: string
+    avatarColor: string
+    isPrimary: bool
+}
+
+struct TaskResource {
+    id: long
+    boardId: long
+    columnId: long
+    number: int
+    key: string
+    title: string
+    priority: string
+    points: int?
+    position: double
+    dueOn: string?
+    goalId: long?
+    sprintId: long?
+    completedAt: string?
+    createdBy: long
+    createdAt: string
+    updatedAt: string
+    commentCount: int
+    attachmentCount: int
+    assignees: AssigneeResource[]
+    tags: Tag[]
+}
+
+fn make(t: Task): TaskResource {
+    return TaskResource {
+        id: t.id,
+        boardId: t.boardId,
+        columnId: t.columnId,
+        number: t.number,
+        key: t.boardKey + "-" + t.number,
+        title: t.title,
+        priority: t.priority,
+        points: optional.number(t.points),
+        position: t.position,
+        dueOn: optional.text(t.dueOn),
+        goalId: optional.key(t.goalId),
+        sprintId: optional.key(t.sprintId),
+        completedAt: optional.text(t.completedAt),
+        createdBy: t.createdBy,
+        createdAt: t.createdAt,
+        updatedAt: t.updatedAt,
+        commentCount: t.commentCount,
+        attachmentCount: t.attachmentCount,
+        assignees: resource.collection(t.assignees, assignee),
+        tags: t.tags
+    }
+}
+
+fn assignee(a: Assignee): AssigneeResource {
+    return AssigneeResource { userId: a.userId, name: a.name, avatarColor: a.avatarColor, isPrimary: a.isPrimary }
+}

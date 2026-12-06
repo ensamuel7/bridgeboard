@@ -1,0 +1,47 @@
+import "crypto"
+import "json"
+import "time"
+import "savy/encryption/crypt"
+import "savy/http/client" as "Http"
+import "@/app/models/webhook" as "Webhook"
+
+// Posts one delivery, signed with the webhook's secret. Throwing lets the queue try again, up to QUEUE_TRIES times.
+fn handle(data: json.Value): void throws Exception {
+    let delivery: Webhook.Delivery = Webhook.deliveries().findOrFail(data["deliveryId"].asLong())
+    let hook: Webhook = Webhook.findOrFail(delivery.webhookId)
+    let status: int = send(hook, delivery)
+    if (status < 200 || status >= 300) {
+        throw Exception("Webhook " + hook.id + " answered " + status)
+    }
+}
+
+// Sends the delivery and records how it went; returns the status, 0 when the server could not be reached.
+fn send(hook: Webhook, delivery: Webhook.Delivery): int throws Exception {
+    let signature: string = crypto.hmacSha256Hex(crypt.decrypt(hook.secret), delivery.payload)
+    let started: long = time.nowNs()
+    let res: Http.Response = Http.request()
+        .timeout(10)
+        .withHeader("User-Agent", "BridgeBoard-Webhooks/1.0")
+        .withHeader("X-BridgeBoard-Event", delivery.event)
+        .withHeader("X-BridgeBoard-Delivery", delivery.uuid)
+        .withHeader("X-BridgeBoard-Signature", "sha256=" + signature)
+        .send("POST", hook.url, delivery.payload)
+
+    let error: string = ""
+    if (res.status == 0) {
+        error = "Could not connect"
+    } else if (res.failed()) {
+        error = res.body.substring(0, 500)
+    }
+
+    Webhook.deliveries()
+        .where("id", "=", "${delivery.id}")
+        .update({
+            statusCode: res.status,
+            durationMs: (time.nowNs() - started) / 1000000,
+            attempt: delivery.attempt + 1,
+            error: error
+        })
+
+    return res.status
+}

@@ -1,0 +1,15 @@
+import "savy/database/schema"
+
+// The cache table, for CACHE_STORE=database: a value by key, and when it
+// expires as a unix time, 0 for never.
+fn up(): void throws Exception {
+    schema.create("cache", fn(table: &schema.Blueprint): void {
+        table.string("key").unique()
+        table.text("value")
+        table.bigInteger("expiration")
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("cache")
+}

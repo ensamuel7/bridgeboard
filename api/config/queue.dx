@@ -1,0 +1,18 @@
+import "savy/config/config"
+import "savy/support/env"
+
+fn load(): void {
+    // sync runs a job at once, in the request; database and redis store it
+    // for queue:work.
+    config.set("queue.default", env.get("QUEUE_CONNECTION", "sync"))
+    config.set("queue.workers", env.get("QUEUE_WORKERS", "4"))
+    config.set("queue.tries", env.get("QUEUE_TRIES", "3"))
+    config.set("queue.backoff", env.get("QUEUE_BACKOFF", "10"))
+    config.set("queue.retry_after", "90")
+    config.set("queue.batch", "10")
+    config.set("queue.sleep", "1000")
+
+    config.set("queue.redis.host", env.get("REDIS_HOST", "127.0.0.1"))
+    config.set("queue.redis.port", env.get("REDIS_PORT", "6379"))
+    config.set("queue.redis.password", env.get("REDIS_PASSWORD"))
+}

@@ -1,0 +1,11 @@
+{
+  "name": "bridgeboard",
+  "private": true,
+  "packageManager": "pnpm@9.15.1",
+  "scripts": {
+    "dev": "pnpm --filter @bridgeboard/web dev",
+    "build": "pnpm --filter @bridgeboard/web build",
+    "typecheck": "pnpm --filter @bridgeboard/web typecheck",
+    "lint": "pnpm --filter @bridgeboard/web lint"
+  }
+}

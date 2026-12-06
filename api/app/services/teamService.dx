@@ -1,0 +1,57 @@
+import "time"
+import "savy/auth/permission"
+import "savy/support/str" as "Str"
+import "savy/database/db" as "DB"
+import "@/app/models/membership" as "Membership"
+import "@/app/models/team" as "Team"
+import "@/app/models/user" as "User"
+import "@/app/helpers/roles"
+import "@/app/helpers/dates"
+
+// Makes a team with its four roles, its maker in it as Owner.
+fn create(name: string, owner: User): Team throws Exception {
+    return DB.transaction(fn(): Team {
+        let team: Team = Team.create({
+            name: name.trim(),
+            slug: Str.slug(name) + "-" + Str.random(6).toLower(),
+            ownerId: owner.id
+        })
+
+        join(team.id, owner.id, roles.createDefaults(team.id).id)
+        return team
+    })
+}
+
+fn join(teamId: long, userId: long, roleId: long): void throws Exception {
+    DB.table("team_members").upsert({ teamId: teamId, userId: userId, createdAt: dates.now() }, ["team_id", "user_id"])
+    permission.syncRole(userId, roleId, teamId)
+}
+
+fn leave(teamId: long, userId: long): void throws Exception {
+    DB.table("role_user").where("team_id", "=", "${teamId}").where("user_id", "=", "${userId}").delete()
+    DB.table("team_members").where("team_id", "=", "${teamId}").where("user_id", "=", "${userId}").delete()
+}
+
+fn destroy(teamId: long): int throws Exception {
+    return DB.transaction(fn(): int {
+        DB.table("role_user").where("team_id", "=", "${teamId}").delete()
+        permission.roles().where("team_id", "=", "${teamId}").delete()
+        return Team.where("id", "=", "${teamId}").delete()
+    })
+}
+
+// The teams a user is in, each with their role there and what it lets them do.
+fn of(user: User): Membership[] throws Exception {
+    let teams: Membership[] = Membership.of(user.id).get()
+    for (let i: int = 0; i < teams.len(); i++) {
+        teams[i].permissions = permission.permissionsOf(user.id, teams[i].id)
+    }
+
+    return teams
+}
+
+fn membership(user: User, teamId: long): Membership throws Exception {
+    let team: Membership = Membership.of(user.id).where("t.id", "=", "${teamId}").firstOrFail()
+    team.permissions = permission.permissionsOf(user.id, teamId)
+    return team
+}

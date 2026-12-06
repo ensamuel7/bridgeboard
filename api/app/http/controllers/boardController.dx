@@ -1,0 +1,85 @@
+import "http"
+import "json"
+import "time"
+import "savy/http/request"
+import "savy/http/response"
+import "savy/http/resource"
+import "savy/support/arr"
+import "savy/validation/validator"
+import "@/app/http/requests/boards"
+import "@/app/http/resources/boardResource" as "BoardResource"
+import "@/app/models/board" as "Board"
+import "@/app/models/user" as "User"
+import "@/app/services/boardService" as "BoardService"
+import "@/app/helpers/dates"
+
+fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let boards: Board[] = Board.active(request.id(req, "team")).with(["columns", "goals"]).get()
+    return response.ok(resource.collection(boards, BoardResource.make))
+}
+
+fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let input = validator.validate(req, boards.SaveBoard {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    let teamId: long = request.id(req, "team")
+    let key: string = input.data.key.toUpper()
+    if (BoardService.keyTaken(teamId, key)) {
+        return input.errors.add("key", "Another board in this team uses " + key + ".").response()
+    }
+
+    let values: json.Value = arr.merge(
+        request.only(req, ["description", "color", "weeklyCapacity", "allowCustomPoints"]),
+        { teamId: teamId, key: key, name: input.data.name.trim(), pointScale: scaleOf(req, input.data.pointScale) }
+    )
+
+    let board: Board = BoardService.create(values)
+    return response.created(BoardResource.make(board))
+}
+
+fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let board: Board = BoardService.load(request.id(req, "board"))
+    return response.ok(BoardResource.make(board))
+}
+
+fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let input = validator.validate(req, boards.EditBoard {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    let board: Board = Board.findOrFail(request.id(req, "board"))
+    let changes: json.Value = request.only(req, ["name", "description", "color", "weeklyCapacity", "allowCustomPoints"])
+    if (request.has(req, "key")) {
+        let key: string = input.data.key.toUpper()
+        if (BoardService.keyTaken(board.teamId, key, board.id)) {
+            return input.errors.add("key", "Another board in this team uses " + key + ".").response()
+        }
+
+        changes = arr.merge(changes, { key: key })
+    }
+
+    if (request.has(req, "pointScale")) {
+        changes = arr.merge(changes, { pointScale: scaleOf(req, input.data.pointScale) })
+    }
+
+    let saved: Board = BoardService.update(board, changes, input.data.goalIds, request.has(req, "goalIds"))
+    return response.ok(BoardResource.make(saved))
+}
+
+fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let archivedAt: string = dates.now()
+    Board.where("id", "=", req.params.get("board")).update({ archivedAt: archivedAt })
+    return response.noContent()
+}
+
+// Fibonacci up to 13 unless the board says otherwise.
+private fn scaleOf(req: http.HttpRequest, scale: int[]): string {
+    if (!request.has(req, "pointScale") || scale.len() == 0) {
+        return "[1,2,3,5,8,13]"
+    }
+
+    return json.encode(scale)
+}

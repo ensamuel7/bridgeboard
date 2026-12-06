@@ -1,0 +1,44 @@
+import "num"
+import "str"
+import "time"
+
+struct Week {
+    start: string
+    end: string
+}
+
+// A timestamp column's value for this moment, as the database stores it.
+fn now(): string {
+    return time.format(time.unixNow(), "%Y-%m-%d %H:%M:%S")
+}
+
+fn today(): string {
+    return day(time.unixNow())
+}
+
+fn day(at: long): string {
+    return time.format(at, "%Y-%m-%d")
+}
+
+// The Monday-to-Sunday week: this one for 0, next for 1.
+fn week(offset: int): Week {
+    let dayLength: long = num.toLong(86400)
+    let now: long = time.unixNow()
+    let weekday: long = str.toLong(time.format(now, "%u"))
+    let monday: long = now - (weekday - 1) * dayLength + num.toLong(offset) * 7 * dayLength
+    return Week { start: day(monday), end: day(monday + 6 * dayLength) }
+}
+
+fn monthStart(): string {
+    return time.format(time.unixNow(), "%Y-%m-01")
+}
+
+fn monthEnd(): string {
+    let month: long = num.toLong(31 * 86400)
+    return time.format(time.unixNow() + month, "%Y-%m-01")
+}
+
+// Whether one YYYY-MM-DD date comes before another; written that way, the dates order as numbers.
+fn before(a: string, b: string): bool {
+    return str.toLong(a.replace("-", "")) < str.toLong(b.replace("-", ""))
+}

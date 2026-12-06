@@ -1,0 +1,15 @@
+import "savy/events/event"
+import "@/app/events/payload"
+import "@/app/models/goal" as "Goal"
+import "@/app/models/user" as "User"
+
+fn name(): string {
+    return "goal.updated"
+}
+
+fn dispatch(goal: Goal, by: User): void throws Exception {
+    event.dispatch(
+        name(),
+        payload.of(name(), goal.teamId, 0, by.id, { id: goal.id, title: goal.title, status: goal.status })
+    )
+}

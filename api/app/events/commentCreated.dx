@@ -1,0 +1,16 @@
+import "json"
+import "savy/events/event"
+import "@/app/events/payload"
+import "@/app/models/comment" as "Comment"
+import "@/app/models/task" as "Task"
+import "@/app/models/user" as "User"
+import "@/app/http/resources/taskDetailResource" as "TaskDetailResource"
+
+fn name(): string {
+    return "comment.created"
+}
+
+fn dispatch(task: Task, comment: Comment, by: User): void throws Exception {
+    let shown: json.Value = json.decode(json.encode(TaskDetailResource.comment(comment)))
+    event.dispatch(name(), payload.of(name(), task.teamId, task.boardId, by.id, shown))
+}

@@ -1,0 +1,129 @@
+import "savy/http/resource"
+import "@/app/models/task" as "Task"
+import "@/app/models/comment" as "Comment"
+import "@/app/models/attachment" as "Attachment"
+import "@/app/models/activity" as "Activity"
+import "@/app/models/tag" as "Tag"
+import "@/app/http/resources/taskResource" as "TaskResource"
+import "@/app/http/resources/userResource" as "UserResource"
+import "@/app/helpers/optional"
+
+struct CommentResource {
+    id: long
+    taskId: long
+    body: string
+    createdAt: string
+    author: UserResource.Person
+}
+
+struct AttachmentResource {
+    id: long
+    taskId: long
+    name: string
+    mime: string
+    size: long
+    createdAt: string
+    uploader: UserResource.Person
+}
+
+struct ActivityResource {
+    id: long
+    kind: string
+    field: string
+    before: string
+    after: string
+    note: string
+    createdAt: string
+    user: UserResource.Person
+}
+
+struct TaskDetailResource {
+    id: long
+    boardId: long
+    boardName: string
+    columnId: long
+    number: int
+    key: string
+    title: string
+    description: string
+    priority: string
+    points: int?
+    position: double
+    dueOn: string?
+    goalId: long?
+    sprintId: long?
+    completedAt: string?
+    createdBy: long
+    createdAt: string
+    updatedAt: string
+    commentCount: int
+    attachmentCount: int
+    assignees: TaskResource.AssigneeResource[]
+    tags: Tag[]
+    comments: CommentResource[]
+    attachments: AttachmentResource[]
+}
+
+fn make(t: Task, boardName: string): TaskDetailResource {
+    return TaskDetailResource {
+        id: t.id,
+        boardId: t.boardId,
+        boardName: boardName,
+        columnId: t.columnId,
+        number: t.number,
+        key: t.boardKey + "-" + t.number,
+        title: t.title,
+        description: t.description,
+        priority: t.priority,
+        points: optional.number(t.points),
+        position: t.position,
+        dueOn: optional.text(t.dueOn),
+        goalId: optional.key(t.goalId),
+        sprintId: optional.key(t.sprintId),
+        completedAt: optional.text(t.completedAt),
+        createdBy: t.createdBy,
+        createdAt: t.createdAt,
+        updatedAt: t.updatedAt,
+        commentCount: t.commentCount,
+        attachmentCount: t.attachmentCount,
+        assignees: resource.collection(t.assignees, TaskResource.assignee),
+        tags: t.tags,
+        comments: resource.collection(t.comments, comment),
+        attachments: resource.collection(t.attachments, attachment)
+    }
+}
+
+fn comment(c: Comment): CommentResource {
+    return CommentResource {
+        id: c.id,
+        taskId: c.taskId,
+        body: c.body,
+        createdAt: c.createdAt,
+        author: UserResource.person(c.author)
+    }
+}
+
+fn attachment(a: Attachment): AttachmentResource {
+    return AttachmentResource {
+        id: a.id,
+        taskId: a.taskId,
+        name: a.name,
+        mime: a.mime,
+        size: a.size,
+        createdAt: a.createdAt,
+        uploader: UserResource.person(a.uploader)
+    }
+}
+
+fn activity(a: Activity): ActivityResource {
+    return ActivityResource {
+        id: a.id,
+        kind: a.kind,
+        field: a.field,
+        before: a.before,
+        after: a.after,
+        note: a.note,
+        createdAt: a.createdAt,
+        user: UserResource.person(a.user)
+    }
+}

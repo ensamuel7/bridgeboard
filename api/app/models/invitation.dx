@@ -1,0 +1,32 @@
+import "savy/database/db" as "DB"
+import "savy/database/query" as "builder"
+
+struct Invitation {
+    id: long
+    teamId: long
+    roleId: long
+    invitedBy: long
+    email: string
+    token: string
+    createdAt: string
+    teamName: string
+    roleName: string
+    inviterName: string
+}
+
+fn query(): builder.Query<Invitation> throws Exception {
+    return DB.model(Invitation {}, "invitations i")
+        .join("teams t", "t.id", "=", "i.team_id")
+        .join("roles r", "r.id", "=", "i.role_id")
+        .join("users u", "u.id", "=", "i.invited_by")
+        .selectRaw("t.name as teamName")
+        .selectRaw("r.name as roleName")
+        .selectRaw("u.name as inviterName")
+        .latest("i.created_at")
+}
+
+forward query()
+
+fn forEmail(email: string): builder.Query<Invitation> throws Exception {
+    return query().where("i.email", "=", email.toLower())
+}

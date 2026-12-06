@@ -1,0 +1,51 @@
+import "savy/database/db" as "DB"
+import "savy/database/query" as "builder"
+
+struct Webhook {
+    id: long
+    teamId: long
+    createdBy: long
+    url: string
+    secret: string
+    events: string
+    isActive: bool
+    createdAt: string
+
+    fn listensTo(event: string): bool {
+        return events.contains("\"*\"") || events.contains("\"" + event + "\"")
+    }
+}
+
+struct Delivery {
+    id: long
+    webhookId: long
+    uuid: string
+    event: string
+    payload: string
+    statusCode: int
+    durationMs: int
+    attempt: int
+    error: string
+    createdAt: string
+}
+
+fn query(): builder.Query<Webhook> {
+    return DB.model(Webhook {}).orderBy("id")
+}
+
+forward query()
+
+fn deliveries(): builder.Query<Delivery> {
+    return DB.model(Delivery {}, "webhook_deliveries")
+}
+
+fn listening(teamId: long, event: string): Webhook[] throws Exception {
+    let listeners: Webhook[] = []
+    foreach (query().where("team_id", "=", "${teamId}").where("is_active", "=", "1").get() as h) {
+        if (h.listensTo(event)) {
+            listeners.push(h)
+        }
+    }
+
+    return listeners
+}

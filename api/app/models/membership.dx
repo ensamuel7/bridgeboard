@@ -1,0 +1,33 @@
+import "savy/database/db" as "DB"
+import "savy/database/query" as "builder"
+
+// A team as one of its members sees it: the role they hold there, and what that role lets them do.
+struct Membership {
+    id: long
+    name: string
+    slug: string
+    ownerId: long
+    userId: long
+    roleId: long
+    roleName: string
+    memberCount: long
+    permissions: string[] `db:"-"`
+}
+
+fn query(): builder.Query<Membership> throws Exception {
+    return DB.model(Membership {}, "teams t")
+        .join("team_members m", "m.team_id", "=", "t.id")
+        .leftJoin("role_user ru", "ru.user_id = m.user_id AND ru.team_id = t.id")
+        .leftJoin("roles r", "r.id", "=", "ru.role_id")
+        .selectRaw("m.user_id as userId")
+        .selectRaw("COALESCE(r.id, 0) as roleId")
+        .selectRaw("COALESCE(r.name, '') as roleName")
+        .selectRaw("(SELECT count(*) FROM team_members c WHERE c.team_id = t.id) as memberCount")
+        .orderBy("t.id")
+}
+
+forward query()
+
+fn of(userId: long): builder.Query<Membership> throws Exception {
+    return query().where("m.user_id", "=", "${userId}")
+}

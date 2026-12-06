@@ -1,0 +1,27 @@
+import "savy/database/db" as "DB"
+import "savy/database/query" as "builder"
+import "savy/database/relation"
+import "@/app/models/user" as "User"
+
+struct Activity {
+    id: long
+    taskId: long
+    userId: long
+    kind: string
+    field: string
+    before: string
+    after: string
+    note: string
+    createdAt: string
+    user: User? `db:"-"`
+}
+
+fn query(): builder.Query<Activity> {
+    return DB.model(Activity {}, "activities").relations(relations)
+}
+
+forward query()
+
+fn relations(r: builder.Relations<Activity>): void throws Exception {
+    relation.belongsTo(r, "user", User.query(), "user_id")
+}

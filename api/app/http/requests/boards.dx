@@ -1,0 +1,58 @@
+struct SaveBoard {
+    name: string `validate:"required|string|max:100"`
+    key: string `validate:"required|alpha_num|min:2|max:10"`
+    description: string `validate:"nullable|string|max:2000"`
+    color: string `validate:"nullable|string|max:16"`
+    pointScale: int[] `validate:"nullable|array"`
+    weeklyCapacity: int `validate:"nullable|integer|min:0|max:10000"`
+    allowCustomPoints: bool `validate:"nullable|boolean"`
+}
+
+struct EditBoard {
+    name: string `validate:"nullable|string|max:100"`
+    key: string `validate:"nullable|alpha_num|min:2|max:10"`
+    description: string `validate:"nullable|string|max:2000"`
+    color: string `validate:"nullable|string|max:16"`
+    pointScale: int[] `validate:"nullable|array"`
+    weeklyCapacity: int `validate:"nullable|integer|min:0|max:10000"`
+    allowCustomPoints: bool `validate:"nullable|boolean"`
+    goalIds: long[] `validate:"nullable|array"`
+}
+
+struct SaveColumn {
+    name: string `validate:"required|string|max:50"`
+    color: string `validate:"nullable|string|max:16"`
+    isDone: bool `validate:"nullable|boolean"`
+    requiresConfirmation: bool `validate:"nullable|boolean"`
+    wipLimit: int `validate:"nullable|integer|min:0|max:999"`
+}
+
+struct EditColumn {
+    name: string `validate:"nullable|string|max:50"`
+    color: string `validate:"nullable|string|max:16"`
+    isDone: bool `validate:"nullable|boolean"`
+    requiresConfirmation: bool `validate:"nullable|boolean"`
+    wipLimit: int `validate:"nullable|integer|min:0|max:999"`
+}
+
+struct Order {
+    ids: long[] `validate:"required|array"`
+}
+
+struct SaveSprint {
+    name: string `validate:"required|string|max:100"`
+    goal: string `validate:"nullable|string|max:2000"`
+    startsOn: string `validate:"required|date"`
+    endsOn: string `validate:"required|date"`
+}
+
+struct EditSprint {
+    name: string `validate:"nullable|string|max:100"`
+    goal: string `validate:"nullable|string|max:2000"`
+    startsOn: string `validate:"nullable|date"`
+    endsOn: string `validate:"nullable|date"`
+}
+
+struct CompleteSprint {
+    moveTo: long `validate:"nullable|integer"`
+}

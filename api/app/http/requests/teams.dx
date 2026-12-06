@@ -1,0 +1,63 @@
+struct SaveTeam {
+    name: string `validate:"required|string|max:100"`
+}
+
+struct ChangeRole {
+    roleId: long `validate:"required|integer"`
+}
+
+struct Invite {
+    email: string `validate:"required|email|max:255"`
+    roleId: long `validate:"required|integer"`
+}
+
+struct SaveRole {
+    name: string `validate:"required|string|max:50"`
+    description: string `validate:"nullable|string|max:255"`
+    permissions: string[] `validate:"required|array"`
+}
+
+struct EditRole {
+    name: string `validate:"nullable|string|max:50"`
+    description: string `validate:"nullable|string|max:255"`
+    permissions: string[] `validate:"nullable|array"`
+}
+
+struct SaveTag {
+    name: string `validate:"required|string|max:50"`
+    color: string `validate:"nullable|string|max:16"`
+}
+
+struct EditTag {
+    name: string `validate:"nullable|string|max:50"`
+    color: string `validate:"nullable|string|max:16"`
+}
+
+struct SaveGoal {
+    title: string `validate:"required|string|max:200"`
+    description: string `validate:"nullable|string|max:5000"`
+    status: string `validate:"nullable|in:on_track,at_risk,off_track,done"`
+    targetOn: string `validate:"nullable|date"`
+    color: string `validate:"nullable|string|max:16"`
+    boardIds: long[] `validate:"nullable|array"`
+}
+
+struct EditGoal {
+    title: string `validate:"nullable|string|max:200"`
+    description: string `validate:"nullable|string|max:5000"`
+    status: string `validate:"nullable|in:on_track,at_risk,off_track,done"`
+    targetOn: string `validate:"nullable|date"`
+    color: string `validate:"nullable|string|max:16"`
+    boardIds: long[] `validate:"nullable|array"`
+}
+
+struct SaveWebhook {
+    url: string `validate:"required|url|max:2048"`
+    events: string[] `validate:"required|array"`
+}
+
+struct EditWebhook {
+    url: string `validate:"nullable|url|max:2048"`
+    events: string[] `validate:"nullable|array"`
+    isActive: bool `validate:"nullable|boolean"`
+}

@@ -1,0 +1,119 @@
+import "http"
+import "json"
+import "str"
+import "savy/auth/warden"
+import "savy/cache/cache"
+import "savy/cache/rateLimiter"
+import "savy/hashing/hash"
+import "savy/http/response"
+import "savy/support/str" as "Str"
+import "savy/validation/validator"
+import "savy/database/db" as "DB"
+import "@/app/http/requests/auth"
+import "@/app/http/resources/userResource" as "UserResource"
+import "@/app/models/user" as "User"
+import "@/app/services/twoFactorService" as "TwoFactor"
+
+struct Credentials {
+    id: long
+    password: string
+    twoFactorConfirmedAt: string
+}
+
+fn register(req: http.HttpRequest): http.HttpResponse throws Exception {
+    let input = validator.validate(req, auth.Register {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    let palette: string[] = ["#6366f1", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#ec4899", "#8b5cf6", "#14b8a6"]
+    let user: User = User.create({
+        name: input.data.name.trim(),
+        email: input.data.email.trim().toLower(),
+        password: hash.make(input.data.password),
+        avatarColor: palette[input.data.email.len() % palette.len()]
+    })
+
+    return response.created(signIn(user))
+}
+
+// A user with two-factor on gets a five-minute challenge to answer with their code, rather than a token.
+fn login(req: http.HttpRequest): http.HttpResponse throws Exception {
+    let input = validator.validate(req, auth.Login {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    let found: Credentials? = attempt(input.data.email.trim().toLower(), input.data.password)
+    if (found == null) {
+        return input.errors.add("email", "These credentials do not match our records.").response()
+    }
+
+    if (found.twoFactorConfirmedAt.isEmpty()) {
+        return response.ok(signIn(User.findOrFail(found.id)))
+    }
+
+    let challenge: string = Str.random(40)
+    cache.put("two-factor:" + challenge, "${found.id}", 300)
+    return response.ok({ twoFactor: true, challenge: challenge })
+}
+
+fn twoFactorChallenge(req: http.HttpRequest): http.HttpResponse throws Exception {
+    let input = validator.validate(req, auth.TwoFactorChallenge {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    let user: User = User.findOrFail(challenged(input.data.challenge))
+    let passed: bool =
+        TwoFactor.verify(user.id, input.data.code) || TwoFactor.useRecoveryCode(user.id, input.data.recoveryCode)
+    if (!passed) {
+        return input.errors.add("code", "That code is not right.").response()
+    }
+
+    cache.forget("two-factor:" + input.data.challenge)
+    return response.ok(signIn(user))
+}
+
+fn logout(req: http.HttpRequest): http.HttpResponse throws Exception {
+    let t: warden.Token? = warden.getToken(req)
+    if (t != null) {
+        warden.revoke(t.id)
+    }
+
+    return response.noContent()
+}
+
+// Five wrong tries a minute for an address, then a wait.
+private fn attempt(email: string, password: string): Credentials? throws Exception {
+    let key: string = "login:" + email
+    if (!rateLimiter.attempt(key, 5, 60)) {
+        response.abort(429, "Too many sign-in attempts. Try again in " + rateLimiter.availableIn(key) + " seconds.")
+    }
+
+    let found: Credentials? = DB.model(Credentials {}, "users").where("email", "=", email).first()
+    if (found == null || !hash.check(password, found.password)) {
+        return null
+    }
+
+    rateLimiter.clear(key)
+    return found
+}
+
+private fn challenged(challenge: string): long throws Exception {
+    let key: string = "two-factor:" + challenge
+    if (!rateLimiter.attempt(key + ":tries", 5, 300)) {
+        cache.forget(key)
+        response.abort(429, "Too many codes. Sign in again.")
+    }
+
+    let userId: string = cache.get(key, "")
+    response.abortIf(userId.isEmpty(), 422, "That sign-in has expired. Sign in again.")
+    return str.toLong(userId)
+}
+
+// The browser's token lasts thirty days.
+private fn signIn(user: User): json.Value throws Exception {
+    let issued: warden.NewToken = warden.createToken(user.id, "BridgeBoard web", ["read", "write"], 60 * 60 * 24 * 30)
+    return { token: issued.plainText, user: UserResource.make(user) }
+}

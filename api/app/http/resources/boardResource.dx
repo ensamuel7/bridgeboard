@@ -1,0 +1,46 @@
+import "json"
+import "savy/http/resource"
+import "@/app/models/board" as "Board"
+import "@/app/models/column" as "Column"
+import "@/app/models/goal" as "Goal"
+import "@/app/http/resources/taskResource" as "TaskResource"
+
+struct BoardResource {
+    id: long
+    teamId: long
+    key: string
+    name: string
+    description: string
+    color: string
+    pointScale: json.Value
+    allowCustomPoints: bool
+    goalIds: long[]
+    columns: Column[]
+    tasks: TaskResource[]
+    createdAt: string
+    weeklyCapacity: int
+    taskCount: int
+}
+
+fn make(b: Board): BoardResource {
+    return BoardResource {
+        id: b.id,
+        teamId: b.teamId,
+        key: b.key,
+        name: b.name,
+        description: b.description,
+        color: b.color,
+        pointScale: json.decode(b.pointScale),
+        allowCustomPoints: b.allowCustomPoints,
+        weeklyCapacity: b.weeklyCapacity,
+        goalIds: resource.collection(b.goals, goalId),
+        columns: b.columns,
+        tasks: resource.collection(b.tasks, TaskResource.make),
+        taskCount: b.taskCounter,
+        createdAt: b.createdAt
+    }
+}
+
+fn goalId(g: Goal): long {
+    return g.id
+}

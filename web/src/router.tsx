@@ -1,0 +1,42 @@
+import { createBrowserRouter, Navigate } from "react-router";
+import { AppLayout } from "@/components/layout/AppLayout";
+import { AuthLayout } from "@/features/auth/AuthLayout";
+import { LoginPage } from "@/features/auth/LoginPage";
+import { RegisterPage } from "@/features/auth/RegisterPage";
+import { BoardsPage } from "@/features/boards/BoardsPage";
+import { BoardPage } from "@/features/boards/BoardPage";
+import { CalendarPage } from "@/features/calendar/CalendarPage";
+import { GoalsPage } from "@/features/goals/GoalsPage";
+import { GoalPage } from "@/features/goals/GoalPage";
+import { SprintsPage } from "@/features/sprints/SprintsPage";
+import { WeekPage } from "@/features/week/WeekPage";
+import { TeamPage } from "@/features/teams/TeamPage";
+import { SettingsPage } from "@/features/settings/SettingsPage";
+
+export const router = createBrowserRouter([
+  {
+    element: <AuthLayout />,
+    children: [
+      { path: "/login", element: <LoginPage /> },
+      { path: "/register", element: <RegisterPage /> },
+    ],
+  },
+  {
+    element: <AppLayout />,
+    children: [
+      { path: "/", element: <Navigate to="/week" replace /> },
+      { path: "/week", element: <WeekPage /> },
+      { path: "/boards", element: <BoardsPage /> },
+      { path: "/boards/:boardId", element: <BoardPage /> },
+      { path: "/calendar", element: <CalendarPage /> },
+      { path: "/sprints", element: <SprintsPage /> },
+      { path: "/goals", element: <GoalsPage /> },
+      { path: "/goals/:goalId", element: <GoalPage /> },
+      { path: "/team", element: <Navigate to="/team/members" replace /> },
+      { path: "/team/:tab", element: <TeamPage /> },
+      { path: "/settings", element: <Navigate to="/settings/profile" replace /> },
+      { path: "/settings/:tab", element: <SettingsPage /> },
+    ],
+  },
+  { path: "*", element: <Navigate to="/" replace /> },
+]);

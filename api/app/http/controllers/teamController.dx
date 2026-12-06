@@ -1,0 +1,48 @@
+import "http"
+import "savy/http/request"
+import "savy/http/response"
+import "savy/http/resource"
+import "savy/validation/validator"
+import "@/app/http/requests/teams"
+import "@/app/http/resources/teamResource" as "TeamResource"
+import "@/app/models/team" as "Team"
+import "@/app/models/user" as "User"
+import "@/app/services/teamService" as "TeamService"
+
+fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let teams = TeamService.of(me)
+    return response.ok(resource.collection(teams, TeamResource.make))
+}
+
+fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let input = validator.validate(req, teams.SaveTeam {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    let team: Team = TeamService.create(input.data.name, me)
+    let made = TeamService.membership(me, team.id)
+    return response.created(TeamResource.make(made))
+}
+
+fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let team = TeamService.membership(me, request.id(req, "team"))
+    return response.ok(TeamResource.make(team))
+}
+
+fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let input = validator.validate(req, teams.SaveTeam {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    let teamId: long = request.id(req, "team")
+    Team.where("id", "=", "${teamId}").update({ name: input.data.name.trim() })
+    let team = TeamService.membership(me, teamId)
+    return response.ok(TeamResource.make(team))
+}
+
+fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    TeamService.destroy(request.id(req, "team"))
+    return response.noContent()
+}

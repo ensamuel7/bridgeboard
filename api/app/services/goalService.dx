@@ -1,0 +1,63 @@
+import "json"
+import "savy/http/response"
+import "savy/database/db" as "DB"
+import "@/app/models/board" as "Board"
+import "@/app/models/goal" as "Goal"
+import "@/app/models/user" as "User"
+import "@/app/events/goalUpdated" as "GoalUpdated"
+
+fn create(values: json.Value, boardIds: long[]): Goal throws Exception {
+    let goal: Goal = DB.transaction(fn(): Goal {
+        let made: Goal = Goal.create(values)
+        linkBoards(made, boardIds)
+        return made
+    })
+
+    return find(goal.id)
+}
+
+fn update(goal: Goal, changes: json.Value, boardIds: long[], relink: bool, by: User): Goal throws Exception {
+    DB.transaction(fn(): int {
+        if (relink) {
+            linkBoards(goal, boardIds)
+        }
+
+        return Goal.where("id", "=", "${goal.id}").update(changes)
+    })
+
+    let saved: Goal = find(goal.id)
+    GoalUpdated.dispatch(saved, by)
+    return saved
+}
+
+fn find(goalId: long): Goal throws Exception {
+    let goal: Goal = Goal.with(["boards"]).findOrFail(goalId)
+    goal.progress = Goal.progress(goal.id)
+    return goal
+}
+
+fn inTeam(teamId: long): Goal[] throws Exception {
+    let goals: Goal[] = Goal.inTeam(teamId).with(["boards"]).get()
+    for (let i: int = 0; i < goals.len(); i++) {
+        goals[i].progress = Goal.progress(goals[i].id)
+    }
+
+    return goals
+}
+
+fn endingBetween(teamId: long, from: string, to: string): Goal[] throws Exception {
+    let goals: Goal[] = Goal.inTeam(teamId).whereRaw("target_on BETWEEN ? AND ?", [from, to]).with(["boards"]).get()
+    for (let i: int = 0; i < goals.len(); i++) {
+        goals[i].progress = Goal.progress(goals[i].id)
+    }
+
+    return goals
+}
+
+private fn linkBoards(goal: Goal, boardIds: long[]): void throws Exception {
+    DB.table("board_goal").where("goal_id", "=", "${goal.id}").delete()
+    foreach (boardIds as id) {
+        response.abortIf(Board.findOrFail(id).teamId != goal.teamId, 422, "That board belongs to another team.")
+        DB.table("board_goal").upsert({ boardId: id, goalId: goal.id }, ["board_id", "goal_id"])
+    }
+}

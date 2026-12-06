@@ -1,0 +1,40 @@
+struct Register {
+    name: string `validate:"required|string|max:100"`
+    email: string `validate:"required|email|max:255|unique:users,email"`
+    password: string `validate:"required|string|min:8|max:200"`
+}
+
+struct Login {
+    email: string `validate:"required|email"`
+    password: string `validate:"required"`
+}
+
+struct TwoFactorChallenge {
+    challenge: string `validate:"required|string"`
+    code: string `validate:"nullable|string|max:6"`
+    recoveryCode: string `validate:"nullable|string|max:32"`
+}
+
+struct UpdateProfile {
+    name: string `validate:"nullable|string|max:100"`
+    avatarColor: string `validate:"nullable|string|max:16"`
+    notifyByEmail: bool `validate:"nullable|boolean"`
+}
+
+struct ChangePassword {
+    currentPassword: string `validate:"required"`
+    password: string `validate:"required|string|min:8|max:200"`
+}
+
+struct Code {
+    code: string `validate:"required|string|max:6"`
+}
+
+struct ConfirmPassword {
+    password: string `validate:"required"`
+}
+
+struct NewToken {
+    name: string `validate:"required|string|max:100"`
+    abilities: string[] `validate:"nullable|array"`
+}

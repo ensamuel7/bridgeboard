@@ -1,0 +1,56 @@
+import "http"
+import "savy/filesystem/storage"
+import "savy/http/request"
+import "savy/http/response"
+import "savy/support/str" as "Str"
+import "@/app/http/resources/taskDetailResource" as "TaskDetailResource"
+import "@/app/models/attachment" as "Attachment"
+import "@/app/models/task" as "Task"
+import "@/app/models/user" as "User"
+import "@/app/helpers/history"
+import "@/app/events/taskUpdated" as "TaskUpdated"
+
+// The file is the request's body. It is kept under a random name, so a name the uploader chose never reaches the disk's paths.
+fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let file: request.UploadedFile? = request.file(req)
+    if (file == null) {
+        return response.send(422, { message: "Choose a file to upload." })
+    }
+
+    response.abortIf(file.size() > 20 * 1024 * 1024, 413, "Files can be up to 20 MB.")
+
+    let task: Task = Task.findOrFail(request.id(req, "task"))
+    let path: string = "attachments/${task.id}/" + Str.uuid()
+    response.abortUnless(storage.put(path, file.contents), 500, "The file could not be saved.")
+
+    let stored: Attachment = Attachment.create({
+        taskId: task.id,
+        userId: me.id,
+        name: file.name,
+        path: path,
+        mime: file.contentType,
+        size: file.size()
+    })
+
+    history.record(task.id, by: me.id, kind: "attached", field: "attachment", after: file.name)
+    changed(task.id, me)
+    stored.uploader = me
+    return response.created(TaskDetailResource.attachment(stored))
+}
+
+fn download(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let a: Attachment = Attachment.findOrFail(request.id(req, "attachment"))
+    return response.download(storage.get(a.path), a.name, a.mime)
+}
+
+fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let a: Attachment = Attachment.findOrFail(request.id(req, "attachment"))
+    storage.delete(a.path)
+    Attachment.where("id", "=", "${a.id}").delete()
+    changed(a.taskId, me)
+    return response.noContent()
+}
+
+private fn changed(taskId: long, me: User): void throws Exception {
+    TaskUpdated.dispatch(Task.listed().findOrFail(taskId), me)
+}

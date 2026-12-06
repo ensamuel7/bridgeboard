@@ -1,0 +1,182 @@
+# BridgeBoard API
+
+Every route is under `/api`. Bodies are JSON unless noted. Send the token from sign-in as `Authorization: Bearer <token>`; personal API tokens from Settings work the same way.
+
+Errors:
+
+| Status | Body |
+|---|---|
+| 401 | `{ "error": "Unauthenticated" }` |
+| 403, 404, 409 | `{ "message": "..." }`; a 409 from a move also carries `"code"` |
+| 422 | `{ "message": "...", "errors": { "field": ["..."] } }` |
+
+Dates are `YYYY-MM-DD`; timestamps are `YYYY-MM-DD HH:MM:SS` in UTC.
+
+## Auth
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| POST | `/auth/register` | `name, email, password` | `{ token, user }` |
+| POST | `/auth/login` | `email, password` | `{ token, user }`, or `{ twoFactor: true, challenge }` |
+| POST | `/auth/two-factor-challenge` | `challenge`, and `code` or `recoveryCode` | `{ token, user }` |
+| POST | `/auth/logout` | | 204 |
+
+## Me
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/me` | | `User` |
+| PATCH | `/me` | `name?, avatarColor?, notifyByEmail?` | `User` |
+| PUT | `/me/password` | `currentPassword, password` | 204 |
+| POST | `/me/two-factor` | | `{ secret, otpauthUrl }`, not yet on |
+| POST | `/me/two-factor/confirm` | `code` | `{ recoveryCodes: string[] }` |
+| DELETE | `/me/two-factor` | `password` | 204 |
+| GET | `/me/tokens` | | `ApiToken[]` |
+| POST | `/me/tokens` | `name, abilities?: string[]` (`write` adds writing; every token reads) | `{ token: ApiToken, plainText }` |
+| DELETE | `/me/tokens/:id` | | 204 |
+| GET | `/me/week?week=this\|next` | | `{ start, end, tasks: Task[], points: { planned, done } }` |
+| GET | `/me/invitations` | | `Invitation[]` |
+| POST | `/invitations/:token/accept` | | `Team` |
+| POST | `/invitations/:token/decline` | | 204 |
+| GET | `/me/notifications` | | `{ unread, items: Notification[] }`, newest 50 |
+| POST | `/me/notifications/:id/read` | | 204 |
+| POST | `/me/notifications/read-all` | | 204 |
+
+## Teams, members and roles
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/teams` | | `Team[]` |
+| POST | `/teams` | `name` | `Team` |
+| GET | `/teams/:team` | | `Team` |
+| PATCH | `/teams/:team` | `name` | `Team` |
+| DELETE | `/teams/:team` | | 204 |
+| GET | `/teams/:team/members` | | `Member[]` |
+| PATCH | `/teams/:team/members/:user` | `roleId` | `Member` |
+| DELETE | `/teams/:team/members/:user` | | 204 |
+| GET | `/teams/:team/invitations` | | `Invitation[]` |
+| POST | `/teams/:team/invitations` | `email, roleId` | `Invitation` |
+| DELETE | `/teams/:team/invitations/:invitation` | | 204 |
+| GET | `/permissions` | | `{ name, description }[]` |
+| GET | `/teams/:team/roles` | | `Role[]` |
+| POST | `/teams/:team/roles` | `name, description?, permissions` | `Role` |
+| PATCH | `/roles/:role` | `name?, description?, permissions?` | `Role` |
+| DELETE | `/roles/:role` | | 204 |
+
+Permissions: `team.manage`, `members.manage`, `roles.manage`, `boards.create`, `boards.manage`, `tasks.create`, `tasks.update`, `tasks.move`, `tasks.delete`, `comments.create`, `tags.manage`, `goals.manage`, `sprints.manage`, `webhooks.manage`. A role may hold `*` or `tasks.*`. Every team starts with Owner (`*`), Admin, Member and Viewer; the system roles cannot be deleted.
+
+## Boards and columns
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/teams/:team/boards` | | `Board[]` (no tasks) |
+| POST | `/teams/:team/boards` | `name, key, description?, color?, pointScale?, allowCustomPoints?, weeklyCapacity?` | `Board` |
+| GET | `/boards/:board` | | `Board` with `columns` and `tasks` |
+| PATCH | `/boards/:board` | any of the create fields, `goalIds?` | `Board` |
+| DELETE | `/boards/:board` | | 204 (archives) |
+| POST | `/boards/:board/columns` | `name, color?, isDone?, requiresConfirmation?, wipLimit?` | `Column` |
+| PATCH | `/columns/:column` | same fields | `Column` |
+| DELETE | `/columns/:column` | | 204; refused with 409 while it holds tasks |
+| PUT | `/boards/:board/columns/order` | `ids: number[]` | `Column[]` |
+
+New boards get four columns: To do, In progress, Review (needs confirmation) and Done.
+
+## Tasks
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| POST | `/boards/:board/tasks` | `title, columnId?, clientId?, description?, priority?, points?, dueOn?, sprintId?, goalId?, assigneeIds?, primaryId?, tagIds?` | `Task`, 201; 200 with the same task when `clientId` was seen before |
+| GET | `/tasks/:task` | | `TaskDetail` |
+| PATCH | `/tasks/:task` | any of `title, description, priority, points, dueOn, sprintId, goalId` (null clears) | `Task` |
+| POST | `/tasks/:task/move` | `columnId, position, confirmed?, note?` | `Task`; 409 `{ code: "confirmation_required", column }` when the column asks for confirmation and `confirmed` is not true (the web app confirms every change of column) |
+| PUT | `/tasks/:task/assignees` | `userIds, primaryId` | `Task` |
+| PUT | `/tasks/:task/tags` | `tagIds` | `Task` |
+| DELETE | `/tasks/:task` | | 204 |
+| GET | `/tasks/:task/activity?page=` | | a page of `Activity`, newest first, 20 a page: `{ data, currentPage, lastPage, total, perPage, nextPageUrl, ... }` |
+| POST | `/tasks/:task/comments` | `body, clientId?` | `Comment` |
+| DELETE | `/comments/:comment` | | 204 |
+| POST | `/tasks/:task/attachments?name=<file name>` | the file itself as the body, its type as `Content-Type` | `Attachment`, 201; 413 over 20 MB |
+| GET | `/attachments/:id/download` | | the file |
+| DELETE | `/attachments/:id` | | 204 |
+
+`position` is a number; a task sits between neighbours by taking the midpoint of theirs, so a move writes one row. `priority` is `low`, `medium`, `high` or `urgent`. `points` must be in the board's `pointScale` unless the board has `allowCustomPoints`, when any whole number from 1 to 1000 goes. A task is in at most one sprint; `dueOn` is its deadline.
+
+## Sprints
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/teams/:team/sprints` | | `Sprint[]`, by start date |
+| POST | `/teams/:team/sprints` | `name, goal?, startsOn, endsOn` | `Sprint` |
+| PATCH | `/sprints/:sprint` | same fields | `Sprint` |
+| POST | `/sprints/:sprint/complete` | `moveTo?` (a sprint id; otherwise unfinished tasks go back to the backlog) | `Sprint` |
+| DELETE | `/sprints/:sprint` | | 204; its tasks go back to the backlog |
+
+A sprint belongs to the team, across its boards. `status` is `planned` before it starts, `active` from its start until completed, and `completed`. My week lists the user's tasks due that week and those in a sprint running through it.
+
+## Tags, goals and calendar
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/teams/:team/tags` | | `Tag[]` |
+| POST | `/teams/:team/tags` | `name, color` | `Tag` |
+| PATCH | `/tags/:tag` | `name?, color?` | `Tag` |
+| DELETE | `/tags/:tag` | | 204 |
+| GET | `/teams/:team/goals` | | `Goal[]` |
+| POST | `/teams/:team/goals` | `title, description?, status?, targetOn?, color?, boardIds?` | `Goal` |
+| GET | `/goals/:goal` | | `Goal` with `boards` and `tasks` |
+| PATCH | `/goals/:goal` | same fields | `Goal` |
+| DELETE | `/goals/:goal` | | 204 |
+| GET | `/teams/:team/calendar?from=&to=` | | `{ tasks: Task[], goals: Goal[] }`: tasks due, and goals ending, in the range |
+
+A goal's `status` is `on_track`, `at_risk`, `off_track` or `done`. Its progress counts the tasks linked to it directly and every task on its boards.
+
+## Webhooks
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/teams/:team/webhooks` | | `Webhook[]` |
+| POST | `/teams/:team/webhooks` | `url, events` | `Webhook` with `secret`, shown this once |
+| PATCH | `/webhooks/:id` | `url?, events?, isActive?` | `Webhook` |
+| DELETE | `/webhooks/:id` | | 204 |
+| GET | `/webhooks/:id/deliveries` | | `Delivery[]`, newest 50 |
+| POST | `/webhooks/:id/ping` | | `Delivery` |
+
+Events: `task.created`, `task.updated`, `task.moved`, `task.deleted`, `comment.created`, `goal.updated`, or `*`. Each delivery is a POST of `{ id, event, teamId, data, sentAt }` with headers `X-BridgeBoard-Event`, `X-BridgeBoard-Delivery` and `X-BridgeBoard-Signature: sha256=<HMAC-SHA256 of the body under the secret>`. A delivery that fails is tried again three times.
+
+## Live updates
+
+The server speaks [LiveThing](https://livething.dev)'s protocol at `/live` (or `VITE_LIVE_URL` in development), for `@livething/client`, authenticated with the same token. Subscribe to `private-boards.<id>` for `task.created`, `task.updated`, `task.moved`, `task.deleted` and `board.updated`, each `{ actorId, data }` so a client can skip its own changes. Subscribe to `private-users.<id>` for `Illuminate\Notifications\Events\BroadcastNotificationCreated`, `{ id, type, title, body, taskId, boardId }`.
+
+## Notifications
+
+A user hears when they are assigned a task, and when a task they own moves or gets a comment: always in the app and live, and by email while `notifyByEmail` is on. Nobody hears about their own change.
+
+## Shapes
+
+```ts
+User       { id, name, email, avatarColor, notifyByEmail, twoFactorEnabled, createdAt }
+Team       { id, name, slug, ownerId, role: { id, name }, permissions: string[], memberCount }
+Member     { userId, name, email, avatarColor, role: { id, name }, joinedAt }
+Role       { id, teamId, name, description, permissions: string[], isSystem }
+Invitation { id, teamId, teamName, email, role: { id, name }, token, invitedBy, createdAt }
+ApiToken   { id, name, abilities: string[], lastUsedAt, createdAt }
+Board      { id, teamId, key, name, description, color, pointScale: number[], allowCustomPoints, weeklyCapacity,
+             goalIds: number[], columns?: Column[], tasks?: Task[], taskCount, createdAt }
+Column     { id, boardId, name, color, position, isDone, requiresConfirmation, wipLimit }
+Task       { id, boardId, columnId, number, key, title, priority, points, position, dueOn, sprintId,
+             goalId, completedAt, createdBy, createdAt, updatedAt, commentCount, attachmentCount,
+             assignees: { userId, name, avatarColor, isPrimary }[], tags: Tag[] }
+TaskDetail Task & { description, boardName, comments: Comment[], attachments: Attachment[] }   (history: GET /tasks/:task/activity)
+Sprint     { id, teamId, name, goal, startsOn, endsOn, status, completedAt, progress: { totalTasks, doneTasks, totalPoints, donePoints } }
+Comment    { id, taskId, body, createdAt, author: { id, name, avatarColor } }
+Attachment { id, taskId, name, mime, size, createdAt, uploader: { id, name } }
+Activity   { id, kind, field, before, after, note, createdAt, user: { id, name, avatarColor } }
+Tag        { id, teamId, name, color }
+Goal       { id, teamId, title, description, status, targetOn, color, ownerId, boardIds: number[],
+             progress: { totalTasks, doneTasks, totalPoints, donePoints, percent } }
+Webhook    { id, teamId, url, events: string[], isActive, createdAt, secret? }
+Delivery   { id, event, statusCode, durationMs, attempt, error, createdAt }
+Notification { id, type: "TaskAssigned" | "TaskCommented" | "TaskMoved", data: { title, body, taskId, boardId }, readAt, createdAt }
+```
+
+`Activity.kind` is one of `created`, `updated`, `moved`, `assigned`, `tagged`, `commented`, `attached`. `field` is the task field changed (`title`, `dueOn`, `sprintId`, …), or `column`, `assignees`, `tags` or `attachment`; `before` and `after` are display text, and a confirmed move keeps its `note`. `readAt` and `createdAt` on a notification are unix seconds, `readAt` 0 while unread.

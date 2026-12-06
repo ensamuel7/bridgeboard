@@ -1,0 +1,24 @@
+// Empty columns read as "" or 0; the API says null.
+fn text(s: string): string? {
+    if (s.isEmpty()) {
+        return null
+    }
+
+    return s
+}
+
+fn number(n: int): int? {
+    if (n == 0) {
+        return null
+    }
+
+    return n
+}
+
+fn key(id: long): long? {
+    if (id == 0) {
+        return null
+    }
+
+    return id
+}

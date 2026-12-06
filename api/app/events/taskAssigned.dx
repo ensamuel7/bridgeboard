@@ -1,0 +1,12 @@
+import "savy/events/event"
+import "@/app/events/payload"
+import "@/app/models/task" as "Task"
+import "@/app/models/user" as "User"
+
+fn name(): string {
+    return "task.assigned"
+}
+
+fn dispatch(task: Task, by: User): void throws Exception {
+    event.dispatch(name(), payload.task(name(), task, by))
+}

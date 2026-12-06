@@ -1,0 +1,38 @@
+import "@/app/models/user" as "User"
+
+struct UserResource {
+    id: long
+    name: string
+    email: string
+    avatarColor: string
+    notifyByEmail: bool
+    twoFactorEnabled: bool
+    createdAt: string
+}
+
+struct Person {
+    id: long
+    name: string
+    avatarColor: string
+}
+
+fn make(u: User): UserResource {
+    return UserResource {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        avatarColor: u.avatarColor,
+        notifyByEmail: u.notifyByEmail,
+        twoFactorEnabled: !u.twoFactorConfirmedAt.isEmpty(),
+        createdAt: u.createdAt
+    }
+}
+
+// Who did something, as a comment or a line of history names them.
+fn person(u: User?): Person {
+    if (u == null) {
+        return Person { id: 0, name: "Someone", avatarColor: "#94a3b8" }
+    }
+
+    return Person { id: u.id, name: u.name, avatarColor: u.avatarColor }
+}

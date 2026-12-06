@@ -1,0 +1,90 @@
+import "http"
+import "json"
+import "time"
+import "savy/http/request"
+import "savy/http/response"
+import "savy/http/resource"
+import "savy/support/arr"
+import "savy/validation/validator"
+import "@/app/http/requests/boards"
+import "@/app/http/resources/sprintResource" as "SprintResource"
+import "@/app/models/sprint" as "Sprint"
+import "@/app/models/task" as "Task"
+import "@/app/models/user" as "User"
+import "@/app/helpers/dates"
+
+let editable: string[] = ["name", "goal", "startsOn", "endsOn"]
+
+fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let sprints: Sprint[] = withProgress(Sprint.inTeam(request.id(req, "team")).get())
+    return response.ok(resource.collection(sprints, SprintResource.make))
+}
+
+fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let input = validator.validate(req, boards.SaveSprint {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    if (dates.before(input.data.endsOn, input.data.startsOn)) {
+        return input.errors.add("endsOn", "A sprint ends after it starts.").response()
+    }
+
+    let values: json.Value = arr.merge(request.only(req, editable), { teamId: request.id(req, "team") })
+    let sprint: Sprint = Sprint.create(values)
+    return response.created(SprintResource.make(sprint))
+}
+
+fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let input = validator.validate(req, boards.EditSprint {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    let sprintId: long = request.id(req, "sprint")
+    Sprint.where("id", "=", "${sprintId}").update(request.only(req, editable))
+
+    let sprint: Sprint = Sprint.findOrFail(sprintId)
+    sprint.progress = Sprint.progress(sprintId)
+    return response.ok(SprintResource.make(sprint))
+}
+
+// Ends a sprint. Its unfinished tasks go to the sprint named, or back to the backlog.
+fn complete(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let input = validator.validate(req, boards.CompleteSprint {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    let sprint: Sprint = Sprint.findOrFail(request.id(req, "sprint"))
+    let unfinished = Task.where("sprint_id", "=", "${sprint.id}").whereNull("completed_at")
+    if (input.data.moveTo == 0) {
+        unfinished.update({ sprintId: null })
+    } else {
+        response.abortIf(
+            Sprint.findOrFail(input.data.moveTo).teamId != sprint.teamId,
+            422,
+            "That sprint belongs to another team."
+        )
+        unfinished.update({ sprintId: input.data.moveTo })
+    }
+
+    Sprint.where("id", "=", "${sprint.id}").update({ completedAt: dates.now() })
+
+    let completed: Sprint = Sprint.findOrFail(sprint.id)
+    completed.progress = Sprint.progress(sprint.id)
+    return response.ok(SprintResource.make(completed))
+}
+
+fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    Sprint.where("id", "=", req.params.get("sprint")).delete()
+    return response.noContent()
+}
+
+private fn withProgress(sprints: Sprint[]): Sprint[] throws Exception {
+    for (let i: int = 0; i < sprints.len(); i++) {
+        sprints[i].progress = Sprint.progress(sprints[i].id)
+    }
+
+    return sprints
+}

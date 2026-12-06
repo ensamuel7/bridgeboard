@@ -1,0 +1,23 @@
+import "savy/database/db" as "DB"
+import "savy/database/query" as "builder"
+
+struct Column {
+    id: long
+    boardId: long
+    name: string
+    color: string
+    position: int
+    isDone: bool
+    requiresConfirmation: bool
+    wipLimit: int
+}
+
+fn query(): builder.Query<Column> {
+    return DB.model(Column {}, "board_columns").orderBy("position")
+}
+
+forward query()
+
+fn onBoard(boardId: long): builder.Query<Column> throws Exception {
+    return query().where("board_id", "=", "${boardId}")
+}

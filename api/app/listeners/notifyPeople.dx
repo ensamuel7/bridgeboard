@@ -1,0 +1,76 @@
+import "json"
+import "@/app/models/assignee" as "Assignee"
+import "@/app/models/user" as "User"
+import "@/app/services/notificationService" as "NotificationService"
+
+// The people who own a task hear when it moves or someone comments on it.
+fn taskMoved(e: json.Value): void throws Exception {
+    let task: json.Value = e["data"]
+    NotificationService.sendAll(
+        owners(task["id"].asLong()),
+        message(
+            e,
+            "TaskMoved",
+            task["key"].asString() + " moved",
+            actor(e) + " moved " + task["title"].asString() + "."
+        ),
+        actorOf(e)
+    )
+}
+
+fn taskCommented(e: json.Value): void throws Exception {
+    let taskId: long = e["data"]["taskId"].asLong()
+    let body: string = e["data"]["body"].asString()
+    NotificationService.sendAll(owners(taskId), message(e, "TaskCommented", actor(e) + " commented", body), actorOf(e))
+}
+
+// Everyone assigned is told, whether newly or again; the person assigning is not.
+fn taskAssigned(e: json.Value): void throws Exception {
+    let task: json.Value = e["data"]
+    let assignees: json.Value = task["assignees"]
+    let title: string = "You were assigned " + task["key"].asString()
+    for (let i: int = 0; i < assignees.len(); i++) {
+        NotificationService.send(
+            assignees[i]["userId"].asLong(),
+            message(e, "TaskAssigned", title, task["title"].asString()),
+            actorOf(e)
+        )
+    }
+}
+
+private fn owners(taskId: long): long[] throws Exception {
+    let ids: long[] = []
+    foreach (Assignee.where("a.task_id", "=", "${taskId}").get() as a) {
+        ids.push(a.userId)
+    }
+
+    return ids
+}
+
+private fn message(e: json.Value, kind: string, title: string, body: string): NotificationService.Message {
+    let taskId: long = e["data"]["id"].asLong()
+    if (kind == "TaskCommented") {
+        taskId = e["data"]["taskId"].asLong()
+    }
+
+    return NotificationService.Message {
+        kind: kind,
+        title: title,
+        body: body,
+        taskId: taskId,
+        boardId: e["boardId"].asLong()
+    }
+}
+
+private fn actorOf(e: json.Value): long {
+    return e["actorId"].asLong()
+}
+
+private fn actor(e: json.Value): string throws Exception {
+    let who: User? = User.find(actorOf(e))
+    if (who == null) {
+        return "Someone"
+    }
+
+    return who.name
+}

@@ -1,0 +1,16 @@
+import "savy/database/db" as "DB"
+import "savy/database/query" as "builder"
+
+struct Team {
+    id: long
+    name: string
+    slug: string
+    ownerId: long
+    createdAt: string
+}
+
+fn query(): builder.Query<Team> {
+    return DB.model(Team {})
+}
+
+forward query()

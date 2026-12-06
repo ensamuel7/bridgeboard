@@ -1,0 +1,56 @@
+import "json"
+import "savy/mail/mail"
+import "savy/notifications/notify"
+import "savy/config/config"
+import "@/app/models/user" as "User"
+
+struct Message {
+    kind: string
+    title: string
+    body: string
+    taskId: long
+    boardId: long
+}
+
+// Tells a user something on every channel they get: always in the app and live in an open browser, and by email when they have it on. Nobody is told about their own change.
+fn send(userId: long, message: Message, actorId: long): void throws Exception {
+    if (userId == actorId) {
+        return
+    }
+
+    let user: User? = User.find(userId)
+    if (user == null) {
+        return
+    }
+
+    let channels: string[] = ["database", "broadcast"]
+    if (user.notifyByEmail) {
+        channels.push("mail")
+    }
+
+    let note: notify.Notification = notify.newNotification(message.kind)
+        .via(channels)
+        .with({ title: message.title, body: message.body, taskId: message.taskId, boardId: message.boardId })
+        .mail(email(message))
+
+    notify.queue(notify.to(user.id, user.email), note)
+}
+
+fn sendAll(userIds: long[], message: Message, actorId: long): void throws Exception {
+    foreach (userIds as id) {
+        send(id, message, actorId)
+    }
+}
+
+private fn email(message: Message): mail.Message {
+    let link: string =
+        config.get("app.url", "http://localhost:8000") + "/boards/${message.boardId}?task=${message.taskId}"
+    return mail.to("")
+        .subject(message.title)
+        .text(message.body + "\n\n" + link)
+        .html("<p>" + escape(message.body) + "</p><p><a href=\"" + link + "\">Open in BridgeBoard</a></p>")
+}
+
+private fn escape(s: string): string {
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+}

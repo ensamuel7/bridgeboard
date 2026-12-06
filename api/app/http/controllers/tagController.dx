@@ -1,0 +1,43 @@
+import "http"
+import "savy/http/request"
+import "savy/http/response"
+import "savy/validation/validator"
+import "@/app/http/requests/teams"
+import "@/app/models/tag" as "Tag"
+import "@/app/models/user" as "User"
+
+fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    return response.ok(Tag.inTeam(request.id(req, "team")).get())
+}
+
+fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let input = validator.validate(req, teams.SaveTag {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    let teamId: long = request.id(req, "team")
+    if (Tag.inTeam(teamId).where("name", "=", input.data.name.trim()).exists()) {
+        return input.errors.add("name", "This team already has that tag.").response()
+    }
+
+    return response.created(
+        Tag.create({ teamId: teamId, name: input.data.name.trim(), color: request.input(req, "color", "#8b5cf6") })
+    )
+}
+
+fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let input = validator.validate(req, teams.EditTag {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    let tagId: long = request.id(req, "tag")
+    Tag.where("id", "=", "${tagId}").update(request.only(req, ["name", "color"]))
+    return response.ok(Tag.findOrFail(tagId))
+}
+
+fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    Tag.where("id", "=", req.params.get("tag")).delete()
+    return response.noContent()
+}

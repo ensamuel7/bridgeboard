@@ -1,0 +1,45 @@
+import "http"
+import "savy/auth/permission"
+import "savy/http/request"
+import "savy/http/response"
+import "savy/http/resource"
+import "savy/validation/validator"
+import "@/app/http/requests/teams"
+import "@/app/http/resources/memberResource" as "MemberResource"
+import "@/app/models/member" as "Member"
+import "@/app/models/team" as "Team"
+import "@/app/models/user" as "User"
+import "@/app/helpers/roles"
+import "@/app/services/teamService" as "TeamService"
+
+fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let members: Member[] = Member.inTeam(request.id(req, "team")).get()
+    return response.ok(resource.collection(members, MemberResource.make))
+}
+
+// The team's owner always keeps the Owner role, so a team can never be left without one.
+fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let input = validator.validate(req, teams.ChangeRole {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    let team: Team = Team.findOrFail(request.id(req, "team"))
+    let userId: long = request.id(req, "user")
+    let role: permission.Role = roles.roleOf(team.id, input.data.roleId)
+    response.abortIf(userId == team.ownerId && role.name != "Owner", 409, "The team's owner keeps the Owner role.")
+    response.abortUnless(Member.isMember(team.id, userId), 404)
+
+    permission.syncRole(userId, role.id, team.id)
+    let member: Member = Member.inTeam(team.id).where("m.user_id", "=", "${userId}").firstOrFail()
+    return response.ok(MemberResource.make(member))
+}
+
+fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let team: Team = Team.findOrFail(request.id(req, "team"))
+    let userId: long = request.id(req, "user")
+    response.abortIf(userId == team.ownerId, 409, "The team's owner cannot leave it. Delete the team instead.")
+
+    TeamService.leave(team.id, userId)
+    return response.noContent()
+}

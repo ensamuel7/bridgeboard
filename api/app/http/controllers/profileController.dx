@@ -1,0 +1,84 @@
+import "http"
+import "savy/hashing/hash"
+import "savy/http/request"
+import "savy/http/response"
+import "savy/http/resource"
+import "savy/validation/validator"
+import "@/app/http/requests/auth"
+import "@/app/http/resources/userResource" as "UserResource"
+import "@/app/http/resources/taskResource" as "TaskResource"
+import "@/app/http/resources/memberResource" as "MemberResource"
+import "@/app/models/user" as "User"
+import "@/app/models/task" as "Task"
+import "@/app/models/invitation" as "Invitation"
+import "@/app/helpers/dates"
+
+fn show(req: http.HttpRequest, me: User): http.HttpResponse {
+    return response.ok(UserResource.make(me))
+}
+
+fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let input = validator.validate(req, auth.UpdateProfile {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    User.where("id", "=", "${me.id}").update(request.only(req, ["name", "avatarColor"]))
+    let user: User = User.findOrFail(me.id)
+    return response.ok(UserResource.make(user))
+}
+
+fn password(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let input = validator.validate(req, auth.ChangePassword {})
+    if (input.failed()) {
+        return input.response()
+    }
+
+    if (!User.passwordMatches(me.id, input.data.currentPassword)) {
+        return input.errors.add("currentPassword", "Your current password is not right.").response()
+    }
+
+    User.where("id", "=", "${me.id}").update({ password: hash.make(input.data.password) })
+    return response.noContent()
+}
+
+// What to do this week, or next: the tasks planned for it or due in it, and the points they add up to.
+fn week(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let offset: int = 0
+    if (request.query(req, "week") == "next") {
+        offset = 1
+    }
+
+    let w: dates.Week = dates.week(offset)
+    let tasks: Task[] = Task.forWeek(me.id, w.start, w.end).get()
+
+    return response.ok({
+        start: w.start,
+        end: w.end,
+        tasks: resource.collection(tasks, TaskResource.make),
+        points: pointsOf(tasks)
+    })
+}
+
+fn invitations(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let invitations: Invitation[] = Invitation.forEmail(me.email).get()
+    return response.ok(resource.collection(invitations, MemberResource.invitation))
+}
+
+struct Points {
+    planned: int
+    done: int
+}
+
+private fn pointsOf(tasks: Task[]): Points {
+    let planned: int = 0
+    let done: int = 0
+    foreach (tasks as t) {
+        planned += t.points
+        if (!t.completedAt.isEmpty()) {
+            done += t.points
+        }
+    }
+
+    return Points { planned: planned, done: done }
+}

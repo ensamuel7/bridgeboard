@@ -1,0 +1,76 @@
+import "json"
+import "savy/http/response"
+import "savy/database/db" as "DB"
+import "@/app/models/board" as "Board"
+import "@/app/models/column" as "Column"
+import "@/app/models/goal" as "Goal"
+import "@/app/events/boardUpdated" as "BoardUpdated"
+
+struct Starting {
+    name: string
+    color: string
+    isDone: bool
+    requiresConfirmation: bool
+}
+
+// The columns most teams start from. Review asks for confirmation before work moves into it.
+let starting: Starting[] = [
+    Starting { name: "To do", color: "#94a3b8", isDone: false, requiresConfirmation: false },
+    Starting { name: "In progress", color: "#3b82f6", isDone: false, requiresConfirmation: false },
+    Starting { name: "Review", color: "#f59e0b", isDone: false, requiresConfirmation: true },
+    Starting { name: "Done", color: "#10b981", isDone: true, requiresConfirmation: false }
+]
+
+fn create(values: json.Value): Board throws Exception {
+    let board: Board = DB.transaction(fn(): Board {
+        let made: Board = Board.create(values)
+        for (let i: int = 0; i < starting.len(); i++) {
+            Column.create({
+                boardId: made.id,
+                name: starting[i].name,
+                color: starting[i].color,
+                position: i,
+                isDone: starting[i].isDone,
+                requiresConfirmation: starting[i].requiresConfirmation
+            })
+        }
+
+        return made
+    })
+
+    return find(board.id)
+}
+
+fn update(board: Board, changes: json.Value, goalIds: long[], relinkGoals: bool): Board throws Exception {
+    DB.transaction(fn(): int {
+        if (relinkGoals) {
+            linkGoals(board, goalIds)
+        }
+
+        return Board.where("id", "=", "${board.id}").update(changes)
+    })
+
+    BoardUpdated.dispatch(board, 0)
+    return find(board.id)
+}
+
+fn keyTaken(teamId: long, key: string, except: long = 0): bool throws Exception {
+    return Board.where("team_id", "=", "${teamId}").where("key", "=", key).where("id", "!=", "${except}").exists()
+}
+
+fn find(boardId: long): Board throws Exception {
+    return Board.with(["columns", "goals"]).findOrFail(boardId)
+}
+
+// The whole board in five queries: the board, its columns, goals, tasks, and their assignees and tags.
+fn load(boardId: long): Board throws Exception {
+    return Board.with(["columns", "goals", "tasks.assignees", "tasks.tags"]).findOrFail(boardId)
+}
+
+private fn linkGoals(board: Board, goalIds: long[]): void throws Exception {
+    DB.table("board_goal").where("board_id", "=", "${board.id}").delete()
+    foreach (goalIds as id) {
+        response.abortIf(Goal.findOrFail(id).teamId != board.teamId, 422, "That goal belongs to another team.")
+        DB.table("board_goal").upsert({ boardId: board.id, goalId: id }, ["board_id", "goal_id"])
+    }
+}

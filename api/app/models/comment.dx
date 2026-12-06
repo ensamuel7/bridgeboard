@@ -1,0 +1,23 @@
+import "savy/database/db" as "DB"
+import "savy/database/query" as "builder"
+import "savy/database/relation"
+import "@/app/models/user" as "User"
+
+struct Comment {
+    id: long
+    taskId: long
+    userId: long
+    body: string
+    createdAt: string
+    author: User? `db:"-"`
+}
+
+fn query(): builder.Query<Comment> {
+    return DB.model(Comment {}).relations(relations)
+}
+
+forward query()
+
+fn relations(r: builder.Relations<Comment>): void throws Exception {
+    relation.belongsTo(r, "author", User.query(), "user_id")
+}

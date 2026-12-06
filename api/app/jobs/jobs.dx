@@ -1,0 +1,6 @@
+import "savy/queue/queue"
+import "@/app/jobs/deliverWebhook"
+
+fn register(): void {
+    queue.register("deliver-webhook", deliverWebhook.handle)
+}

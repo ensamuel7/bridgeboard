@@ -1,0 +1,13 @@
+import "savy/config/config"
+import "savy/support/env"
+
+fn load(): void {
+    // smtp sends through MAIL_HOST; log prints each message; array keeps
+    // them in memory for tests.
+    config.set("mail.default", env.get("MAIL_MAILER", "log"))
+    config.set("mail.host", env.get("MAIL_HOST", "127.0.0.1"))
+    config.set("mail.port", env.get("MAIL_PORT", "587"))
+    config.set("mail.username", env.get("MAIL_USERNAME"))
+    config.set("mail.password", env.get("MAIL_PASSWORD"))
+    config.set("mail.from", env.get("MAIL_FROM_ADDRESS", "hello@example.com"))
+}

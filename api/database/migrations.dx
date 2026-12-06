@@ -1,0 +1,28 @@
+import "savy/database/migration"
+import "@/database/migrations/0001_01_01_000001_create_cache_table" as "createCacheTable"
+import "@/database/migrations/0001_01_01_000002_create_jobs_table" as "createJobsTable"
+import "@/database/migrations/2026_12_02_000005_create_notifications_table" as "createNotificationsTable"
+import "@/database/migrations/2026_12_06_000001_create_users_table" as "createUsersTable"
+import "@/database/migrations/2026_12_06_000002_create_permission_tables" as "createPermissionTables"
+import "@/database/migrations/2026_12_06_000003_create_teams_tables" as "createTeamsTables"
+import "@/database/migrations/2026_12_06_000004_create_boards_tables" as "createBoardsTables"
+import "@/database/migrations/2026_12_06_000005_create_tasks_tables" as "createTasksTables"
+import "@/database/migrations/2026_12_06_000006_create_webhooks_tables" as "createWebhooksTables"
+import "@/database/migrations/2026_12_06_000007_define_permissions" as "definePermissions"
+
+fn register(): void {
+    migration.add("0001_01_01_000001_create_cache_table", createCacheTable.up, createCacheTable.down)
+    migration.add("0001_01_01_000002_create_jobs_table", createJobsTable.up, createJobsTable.down)
+    migration.add(
+        "2026_12_02_000005_create_notifications_table",
+        createNotificationsTable.up,
+        createNotificationsTable.down
+    )
+    migration.add("2026_12_06_000001_create_users_table", createUsersTable.up, createUsersTable.down)
+    migration.add("2026_12_06_000002_create_permission_tables", createPermissionTables.up, createPermissionTables.down)
+    migration.add("2026_12_06_000003_create_teams_tables", createTeamsTables.up, createTeamsTables.down)
+    migration.add("2026_12_06_000004_create_boards_tables", createBoardsTables.up, createBoardsTables.down)
+    migration.add("2026_12_06_000005_create_tasks_tables", createTasksTables.up, createTasksTables.down)
+    migration.add("2026_12_06_000006_create_webhooks_tables", createWebhooksTables.up, createWebhooksTables.down)
+    migration.add("2026_12_06_000007_define_permissions", definePermissions.up, definePermissions.down)
+}

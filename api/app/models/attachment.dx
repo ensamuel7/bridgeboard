@@ -1,0 +1,26 @@
+import "savy/database/db" as "DB"
+import "savy/database/query" as "builder"
+import "savy/database/relation"
+import "@/app/models/user" as "User"
+
+struct Attachment {
+    id: long
+    taskId: long
+    userId: long
+    name: string
+    path: string
+    mime: string
+    size: long
+    createdAt: string
+    uploader: User? `db:"-"`
+}
+
+fn query(): builder.Query<Attachment> {
+    return DB.model(Attachment {}).relations(relations)
+}
+
+forward query()
+
+fn relations(r: builder.Relations<Attachment>): void throws Exception {
+    relation.belongsTo(r, "uploader", User.query(), "user_id")
+}

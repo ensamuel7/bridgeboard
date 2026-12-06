@@ -1,0 +1,26 @@
+import type { Id } from "@/lib/types";
+
+export const keys = {
+  me: ["me"] as const,
+  teams: ["teams"] as const,
+  team: (team: Id) => ["team", team] as const,
+  members: (team: Id) => ["team", team, "members"] as const,
+  invitations: (team: Id) => ["team", team, "invitations"] as const,
+  roles: (team: Id) => ["team", team, "roles"] as const,
+  tags: (team: Id) => ["team", team, "tags"] as const,
+  goals: (team: Id) => ["team", team, "goals"] as const,
+  boards: (team: Id) => ["team", team, "boards"] as const,
+  webhooks: (team: Id) => ["team", team, "webhooks"] as const,
+  calendar: (team: Id, from: string, to: string) => ["team", team, "calendar", from, to] as const,
+  permissions: ["permissions"] as const,
+  myInvitations: ["me", "invitations"] as const,
+  tokens: ["me", "tokens"] as const,
+  notifications: ["me", "notifications"] as const,
+  week: (week: "this" | "next") => ["me", "week", week] as const,
+  board: (board: Id) => ["board", board] as const,
+  task: (task: Id) => ["task", task] as const,
+  activity: (task: Id) => ["task", task, "activity"] as const,
+  sprints: (team: Id) => ["team", team, "sprints"] as const,
+  goal: (goal: Id) => ["goal", goal] as const,
+  deliveries: (webhook: Id) => ["webhook", webhook, "deliveries"] as const,
+};

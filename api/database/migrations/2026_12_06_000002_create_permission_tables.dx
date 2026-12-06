@@ -1,0 +1,39 @@
+import "savy/database/schema"
+
+fn up(): void throws Exception {
+    schema.create("permissions", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.string("name").unique()
+        table.string("description").default("")
+    })
+
+    schema.create("roles", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.bigInteger("team_id").default("0")
+        table.string("name")
+        table.string("description").default("")
+        table.unique(["team_id", "name"])
+    })
+
+    schema.create("permission_role", fn(table: &schema.Blueprint): void {
+        table.foreignId("permission_id").constrained().cascadeOnDelete()
+        table.foreignId("role_id").constrained().cascadeOnDelete()
+        table.unique(["role_id", "permission_id"])
+        table.index(["permission_id"])
+    })
+
+    schema.create("role_user", fn(table: &schema.Blueprint): void {
+        table.foreignId("role_id").constrained().cascadeOnDelete()
+        table.foreignId("user_id").constrained().cascadeOnDelete()
+        table.bigInteger("team_id").default("0")
+        table.unique(["user_id", "team_id", "role_id"])
+        table.index(["role_id"])
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("role_user")
+    schema.dropIfExists("permission_role")
+    schema.dropIfExists("roles")
+    schema.dropIfExists("permissions")
+}

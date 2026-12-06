@@ -1,0 +1,89 @@
+import "savy/database/db" as "DB"
+import "savy/database/query" as "builder"
+import "savy/database/relation"
+import "@/app/models/assignee" as "Assignee"
+import "@/app/models/tag" as "Tag"
+import "@/app/models/comment" as "Comment"
+import "@/app/models/attachment" as "Attachment"
+import "@/app/models/activity" as "Activity"
+
+struct Task {
+    id: long
+    boardId: long
+    columnId: long
+    goalId: long
+    sprintId: long
+    createdBy: long
+    title: string
+    description: string
+    priority: string
+    position: double
+    dueOn: string
+    completedAt: string
+    createdAt: string
+    updatedAt: string
+    teamId: long
+    boardKey: string
+    assignees: Assignee[] `db:"-"`
+    tags: Tag[] `db:"-"`
+    comments: Comment[] `db:"-"`
+    attachments: Attachment[] `db:"-"`
+    activity: Activity[] `db:"-"`
+    number: int
+    points: int
+    commentCount: int
+    attachmentCount: int
+}
+
+fn query(): builder.Query<Task> throws Exception {
+    return DB.model(Task {})
+        .selectRaw("(SELECT b.team_id FROM boards b WHERE b.id = tasks.board_id) as teamId")
+        .selectRaw("(SELECT b.key FROM boards b WHERE b.id = tasks.board_id) as boardKey")
+        .selectRaw("(SELECT count(*) FROM comments c WHERE c.task_id = tasks.id) as commentCount")
+        .selectRaw("(SELECT count(*) FROM attachments f WHERE f.task_id = tasks.id) as attachmentCount")
+        .relations(relations)
+}
+
+forward query()
+
+fn relations(r: builder.Relations<Task>): void throws Exception {
+    relation.hasMany(r, "assignees", Assignee.query())
+    relation.belongsToMany(r, "tags", Tag.query())
+    relation.hasMany(r, "comments", Comment.oldest())
+    relation.hasMany(r, "attachments", Attachment.latest())
+    relation.hasMany(r, "activity", Activity.latest())
+}
+
+// A task as boards and lists show it: with who owns it and its tags, two queries for any number of tasks.
+fn listed(): builder.Query<Task> throws Exception {
+    return query().with(["assignees", "tags"])
+}
+
+fn findByClientId(clientId: string): Task? throws Exception {
+    if (clientId.isEmpty()) {
+        return null
+    }
+
+    return listed().where("client_id", "=", clientId).first()
+}
+
+// What a user has on in a week: tasks they own that are planned for it or due in it, open ones first, then by due date and priority.
+fn forWeek(userId: long, start: string, end: string): builder.Query<Task> throws Exception {
+    return listed()
+        .whereRaw("tasks.id IN (SELECT task_id FROM task_user WHERE user_id = ?)", ["${userId}"])
+        .whereRaw(
+            "(tasks.due_on BETWEEN ? AND ? OR tasks.sprint_id IN (SELECT id FROM sprints WHERE starts_on <= ? AND ends_on >= ?))",
+            [start, end, end, start]
+        )
+        .orderByRaw("tasks.completed_at IS NOT NULL, tasks.due_on IS NULL, tasks.due_on")
+        .orderByRaw(byPriority)
+}
+
+fn dueBetween(teamId: long, from: string, to: string): builder.Query<Task> throws Exception {
+    return listed()
+        .whereRaw("tasks.board_id IN (SELECT id FROM boards WHERE team_id = ? AND archived_at IS NULL)", ["${teamId}"])
+        .whereRaw("tasks.due_on BETWEEN ? AND ?", [from, to])
+        .orderBy("due_on")
+}
+
+let byPriority: string = "CASE tasks.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END"

@@ -1,0 +1,72 @@
+import "savy/auth/permission"
+import "savy/http/response"
+
+// Every permission BridgeBoard checks. A role holds some of these, or "*", or a family such as "tasks.*".
+fn catalog(): string[] {
+    return [
+        "team.manage",
+        "members.manage",
+        "roles.manage",
+        "boards.create",
+        "boards.manage",
+        "tasks.create",
+        "tasks.update",
+        "tasks.move",
+        "tasks.delete",
+        "comments.create",
+        "tags.manage",
+        "goals.manage",
+        "sprints.manage",
+        "webhooks.manage",
+        "*",
+        "tasks.*",
+        "boards.*"
+    ]
+}
+
+// Gives a new team its four roles and returns the Owner one, for whoever made the team.
+fn createDefaults(teamId: long): permission.Role throws Exception {
+    let owner = permission.createRole("Owner", ["*"], teamId, "Everything, including deleting the team.")
+    permission.createRole(
+        "Admin",
+        [
+            "members.manage",
+            "roles.manage",
+            "boards.*",
+            "tasks.*",
+            "comments.create",
+            "tags.manage",
+            "goals.manage",
+            "sprints.manage",
+            "webhooks.manage"
+        ],
+        teamId,
+        "Runs the team day to day: people, roles, boards and integrations."
+    )
+    permission.createRole(
+        "Member",
+        ["boards.create", "tasks.*", "comments.create", "tags.manage", "goals.manage", "sprints.manage"],
+        teamId,
+        "Plans and does the work."
+    )
+    permission.createRole("Viewer", ["comments.create"], teamId, "Follows along and comments.")
+    return owner
+}
+
+fn isSystem(name: string): bool {
+    let builtIn: string[] = ["Owner", "Admin", "Member", "Viewer"]
+    return builtIn.contains(name)
+}
+
+// A role the team can hand out: one of its own.
+fn roleOf(teamId: long, roleId: long): permission.Role throws Exception {
+    let role: permission.Role = permission.findRole(roleId)
+    response.abortIf(role.teamId != teamId, 422, "That role belongs to another team.")
+    return role
+}
+
+fn ensureKnown(grants: string[]): void throws Exception {
+    foreach (grants as name) {
+        response.abortUnless(catalog().contains(name), 422, "There is no permission named " + name + ".")
+    }
+}

@@ -1,0 +1,170 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { QRCodeSVG } from "qrcode.react";
+import { Copy, ShieldCheck, ShieldOff } from "lucide-react";
+import { toast } from "sonner";
+import { api } from "@/lib/api";
+import { errorMessage, fieldError, toastError } from "@/lib/errors";
+import { keys } from "@/lib/keys";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { FormSheet } from "@/components/FormSheet";
+import { Section } from "@/components/Section";
+import { useMe } from "@/features/auth/useMe";
+
+function PasswordForm() {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const change = useMutation({
+    mutationFn: api.me.password,
+    onSuccess: () => {
+      setCurrent("");
+      setNext("");
+      toast.success("Password changed");
+    },
+  });
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    change.mutate({ currentPassword: current, password: next });
+  };
+
+  return (
+    <Section title="Password">
+      <form onSubmit={submit} className="grid gap-3 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <Field label="Current password" error={fieldError(change.error, "currentPassword")}>
+          <Input type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
+        </Field>
+        <Field label="New password" error={fieldError(change.error, "password")}>
+          <Input type="password" autoComplete="new-password" required minLength={8} value={next} onChange={(e) => setNext(e.target.value)} />
+        </Field>
+        <Button type="submit" disabled={change.isPending}>Change password</Button>
+      </form>
+    </Section>
+  );
+}
+
+function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
+  const copy = () => void navigator.clipboard.writeText(codes.join("\n")).then(() => toast.success("Recovery codes copied"));
+
+  return (
+    <div className="space-y-3">
+      <p className="text-[13px]">Two-factor is on. Save these recovery codes somewhere safe: each one signs you in once if you lose your phone. They won't be shown again.</p>
+      <div className="grid grid-cols-2 gap-1.5 rounded-lg border bg-muted p-3 text-[13px] tabular sm:grid-cols-4">
+        {codes.map((code) => <span key={code} className="select-all">{code}</span>)}
+      </div>
+      <div className="flex gap-2">
+        <Button variant="outline" onClick={copy}><Copy /> Copy codes</Button>
+        <Button onClick={onDone}>I've saved them</Button>
+      </div>
+    </div>
+  );
+}
+
+function TwoFactorSheet({ open, onOpenChange, onEnabled }: { open: boolean; onOpenChange: (open: boolean) => void; onEnabled: () => void }) {
+  const [setup, setSetup] = useState<{ secret: string; otpauthUrl: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const start = useMutation({ mutationFn: api.me.enableTwoFactor, onSuccess: setSetup, onError: toastError });
+  const confirm = useMutation({ mutationFn: api.me.confirmTwoFactor, onSuccess: (r) => setCodes(r.recoveryCodes) });
+  const { mutate: begin } = start;
+  const asked = useRef(false);
+
+  useEffect(() => {
+    if (open && !asked.current) {
+      asked.current = true;
+      begin();
+    }
+  }, [open, begin]);
+
+  const close = (next: boolean) => {
+    if (!next) {
+      if (codes) onEnabled();
+      asked.current = false;
+      setSetup(null);
+      setCodes(null);
+      setCode("");
+    }
+
+    onOpenChange(next);
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    confirm.mutate(code.replace(/\s/g, ""));
+  };
+
+  return (
+    <FormSheet open={open} onOpenChange={close} title={codes ? "Save your recovery codes" : "Turn on two-factor"} description="Use any authenticator app: 1Password, Google Authenticator, Authy.">
+      {codes ? (
+        <RecoveryCodes codes={codes} onDone={() => close(false)} />
+      ) : !setup ? (
+        <p className="text-[13px] text-muted-foreground">Preparing your secret…</p>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          <div className="w-fit rounded-xl border bg-white p-3">
+            <QRCodeSVG value={setup.otpauthUrl} size={176} />
+          </div>
+          <p className="text-[13px]">Scan the code with your authenticator app, then enter the six digits it shows.</p>
+          <p className="text-xs text-muted-foreground">
+            Can't scan? Enter this key: <span className="font-medium text-foreground select-all tabular break-all">{setup.secret}</span>
+          </p>
+          <Field label="Code" error={confirm.error ? errorMessage(confirm.error) : undefined}>
+            <Input autoFocus inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} className="w-40 text-center tracking-[0.25em] tabular" />
+          </Field>
+          <Button type="submit" disabled={confirm.isPending}>Confirm and turn on</Button>
+        </form>
+      )}
+    </FormSheet>
+  );
+}
+
+function EnableTwoFactor({ onEnabled }: { onEnabled: () => void }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="flex items-center justify-between gap-4 p-4">
+      <p className="text-[13px] text-muted-foreground">Ask for a code from an authenticator app each time you sign in.</p>
+      <Button onClick={() => setOpen(true)}><ShieldCheck /> Turn on</Button>
+      <TwoFactorSheet open={open} onOpenChange={setOpen} onEnabled={onEnabled} />
+    </div>
+  );
+}
+
+function DisableTwoFactor({ onDisabled }: { onDisabled: () => void }) {
+  const [password, setPassword] = useState("");
+  const disable = useMutation({ mutationFn: api.me.disableTwoFactor, onSuccess: () => { toast.success("Two-factor turned off"); onDisabled(); } });
+
+  return (
+    <form
+      className="flex flex-wrap items-end gap-3 p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        disable.mutate(password);
+      }}
+    >
+      <Field label="Confirm with your password" error={disable.error ? errorMessage(disable.error) : undefined}>
+        <Input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="w-64" />
+      </Field>
+      <Button type="submit" variant="destructive" disabled={disable.isPending}><ShieldOff /> Turn off</Button>
+    </form>
+  );
+}
+
+export function SecurityTab() {
+  const { data: me } = useMe();
+  const queries = useQueryClient();
+  const refresh = () => void queries.invalidateQueries({ queryKey: keys.me });
+  const enabled = !!me?.twoFactorEnabled;
+
+  return (
+    <div className="space-y-5">
+      <PasswordForm />
+      <Section title="Two-factor authentication" actions={<Badge variant={enabled ? "fern" : "muted"}>{enabled ? "On" : "Off"}</Badge>}>
+        {enabled ? <DisableTwoFactor onDisabled={refresh} /> : <EnableTwoFactor onEnabled={refresh} />}
+      </Section>
+    </div>
+  );
+}

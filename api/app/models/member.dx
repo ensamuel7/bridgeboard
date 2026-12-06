@@ -1,0 +1,38 @@
+import "savy/database/db" as "DB"
+import "savy/database/query" as "builder"
+
+// A team member as the team sees them: the user, and the role they hold there.
+struct Member {
+    userId: long
+    teamId: long
+    name: string
+    email: string
+    avatarColor: string
+    roleId: long
+    roleName: string
+    joinedAt: string
+}
+
+fn query(): builder.Query<Member> throws Exception {
+    return DB.model(Member {}, "team_members m")
+        .join("users u", "u.id", "=", "m.user_id")
+        .leftJoin("role_user ru", "ru.user_id = m.user_id AND ru.team_id = m.team_id")
+        .leftJoin("roles r", "r.id", "=", "ru.role_id")
+        .selectRaw("u.name as name")
+        .selectRaw("u.email as email")
+        .selectRaw("u.avatar_color as avatarColor")
+        .selectRaw("COALESCE(r.id, 0) as roleId")
+        .selectRaw("COALESCE(r.name, '') as roleName")
+        .selectRaw("m.created_at as joinedAt")
+        .orderBy("u.name")
+}
+
+forward query()
+
+fn inTeam(teamId: long): builder.Query<Member> throws Exception {
+    return query().where("m.team_id", "=", "${teamId}")
+}
+
+fn isMember(teamId: long, userId: long): bool throws Exception {
+    return DB.table("team_members").where("team_id", "=", "${teamId}").where("user_id", "=", "${userId}").exists()
+}

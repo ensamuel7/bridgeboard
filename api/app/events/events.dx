@@ -1,0 +1,24 @@
+import "savy/events/event"
+import "@/app/events/taskCreated" as "TaskCreated"
+import "@/app/events/taskUpdated" as "TaskUpdated"
+import "@/app/events/taskMoved" as "TaskMoved"
+import "@/app/events/taskDeleted" as "TaskDeleted"
+import "@/app/events/taskAssigned" as "TaskAssigned"
+import "@/app/events/commentCreated" as "CommentCreated"
+import "@/app/events/boardUpdated" as "BoardUpdated"
+import "@/app/events/goalUpdated" as "GoalUpdated"
+import "@/app/listeners/broadcastToBoard"
+import "@/app/listeners/sendToWebhooks"
+import "@/app/listeners/notifyPeople"
+
+// Board viewers see every change live, the team's webhooks get the events they subscribed to, and the people who own a task are notified.
+fn register(): void {
+    event.listen(TaskCreated.name(), [broadcastToBoard.handle, sendToWebhooks.handle])
+    event.listen(TaskUpdated.name(), [broadcastToBoard.handle, sendToWebhooks.handle])
+    event.listen(TaskMoved.name(), [broadcastToBoard.handle, sendToWebhooks.handle, notifyPeople.taskMoved])
+    event.listen(TaskDeleted.name(), [broadcastToBoard.handle, sendToWebhooks.handle])
+    event.listen(TaskAssigned.name(), [notifyPeople.taskAssigned])
+    event.listen(CommentCreated.name(), [sendToWebhooks.handle, notifyPeople.taskCommented])
+    event.listen(BoardUpdated.name(), [broadcastToBoard.handle])
+    event.listen(GoalUpdated.name(), [sendToWebhooks.handle])
+}

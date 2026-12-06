@@ -1,0 +1,45 @@
+import "savy/database/db" as "DB"
+import "savy/database/query" as "builder"
+
+struct Sprint {
+    id: long
+    teamId: long
+    name: string
+    goal: string
+    startsOn: string
+    endsOn: string
+    completedAt: string
+    createdAt: string
+    progress: Progress `db:"-"`
+}
+
+struct Progress {
+    totalTasks: long
+    doneTasks: long
+    totalPoints: long
+    donePoints: long
+}
+
+fn query(): builder.Query<Sprint> {
+    return DB.model(Sprint {})
+}
+
+forward query()
+
+fn inTeam(teamId: long): builder.Query<Sprint> throws Exception {
+    return query().where("team_id", "=", "${teamId}").orderBy("starts_on")
+}
+
+fn progress(sprintId: long): Progress throws Exception {
+    let found: Progress? = DB.selectOne(
+        Progress {},
+        "SELECT count(*) AS total_tasks, count(completed_at) AS done_tasks, COALESCE(sum(points), 0) AS total_points, COALESCE(sum(points) FILTER (WHERE completed_at IS NOT NULL), 0) AS done_points FROM tasks WHERE sprint_id = ?",
+        ["${sprintId}"]
+    )
+
+    if (found == null) {
+        return Progress {}
+    }
+
+    return found
+}

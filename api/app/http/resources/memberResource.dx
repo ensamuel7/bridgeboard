@@ -1,0 +1,47 @@
+import "@/app/models/member" as "Member"
+import "@/app/models/invitation" as "Invitation"
+import "@/app/http/resources/teamResource" as "TeamResource"
+
+struct MemberResource {
+    userId: long
+    name: string
+    email: string
+    avatarColor: string
+    role: TeamResource.RoleRef
+    joinedAt: string
+}
+
+struct InvitationResource {
+    id: long
+    teamId: long
+    teamName: string
+    email: string
+    role: TeamResource.RoleRef
+    token: string
+    invitedBy: string
+    createdAt: string
+}
+
+fn make(m: Member): MemberResource {
+    return MemberResource {
+        userId: m.userId,
+        name: m.name,
+        email: m.email,
+        avatarColor: m.avatarColor,
+        role: TeamResource.RoleRef { id: m.roleId, name: m.roleName },
+        joinedAt: m.joinedAt
+    }
+}
+
+fn invitation(i: Invitation): InvitationResource {
+    return InvitationResource {
+        id: i.id,
+        teamId: i.teamId,
+        teamName: i.teamName,
+        email: i.email,
+        role: TeamResource.RoleRef { id: i.roleId, name: i.roleName },
+        token: i.token,
+        invitedBy: i.inviterName,
+        createdAt: i.createdAt
+    }
+}

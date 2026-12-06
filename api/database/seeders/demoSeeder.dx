@@ -1,0 +1,230 @@
+import "fmt"
+import "json"
+import "savy/auth/permission"
+import "savy/hashing/hash"
+import "@/app/http/requests/tasks"
+import "@/app/models/board" as "Board"
+import "@/app/models/column" as "Column"
+import "@/app/models/goal" as "Goal"
+import "@/app/models/sprint" as "Sprint"
+import "@/app/models/tag" as "Tag"
+import "@/app/models/team" as "Team"
+import "@/app/models/user" as "User"
+import "@/app/services/boardService" as "BoardService"
+import "@/app/services/goalService" as "GoalService"
+import "@/app/services/taskService" as "TaskService"
+import "@/app/services/teamService" as "TeamService"
+import "@/app/helpers/dates"
+
+struct Seed {
+    title: string
+    column: int
+    priority: string
+    points: int
+    tag: int
+    assignee: int
+    week: int
+}
+
+// A team with a few people, two boards, goals and work spread over this week and next, so the demo has something to show. Everyone's password is "bridgeboard".
+fn run(): void throws Exception {
+    let ada: User = person("Ada Lovelace", "demo@bridgeboard.app", "#6366f1")
+    let grace: User = person("Grace Hopper", "grace@bridgeboard.app", "#10b981")
+    let linus: User = person("Linus Pauling", "linus@bridgeboard.app", "#f59e0b")
+
+    let team: Team = TeamService.create("Acme Product", ada)
+    let roles: permission.Role[] = permission.rolesFor(team.id)
+    TeamService.join(team.id, grace.id, roleNamed(roles, "Admin"))
+    TeamService.join(team.id, linus.id, roleNamed(roles, "Member"))
+
+    let tags: Tag[] = [
+        Tag.create({ teamId: team.id, name: "frontend", color: "#0ea5e9" }),
+        Tag.create({ teamId: team.id, name: "backend", color: "#8b5cf6" }),
+        Tag.create({ teamId: team.id, name: "bug", color: "#ef4444" }),
+        Tag.create({ teamId: team.id, name: "design", color: "#ec4899" })
+    ]
+
+    let sprints: Sprint[] = [
+        Sprint.create({
+            teamId: team.id,
+            name: "Sprint 12",
+            goal: "Kanban and offline ready for the beta.",
+            startsOn: dates.week(0).start,
+            endsOn: dates.week(0).end
+        }),
+        Sprint.create({
+            teamId: team.id,
+            name: "Sprint 13",
+            goal: "Polish and onboarding.",
+            startsOn: dates.week(1).start,
+            endsOn: dates.week(1).end
+        })
+    ]
+
+    let web: Board = board(team.id, "WEB", "Web app", "#6366f1")
+    let api: Board = board(team.id, "API", "Platform API", "#14b8a6")
+    let people: User[] = [ada, grace, linus]
+
+    GoalService.create(
+        {
+            teamId: team.id,
+            ownerId: ada.id,
+            title: "Launch the public beta",
+            description: "Everything a first customer needs, polished.",
+            status: "on_track",
+            targetOn: dates.week(4).end,
+            color: "#6366f1"
+        },
+        [web.id]
+    )
+
+    GoalService.create(
+        {
+            teamId: team.id,
+            ownerId: grace.id,
+            title: "API v1 stable",
+            description: "Versioned, documented, and covered by webhooks.",
+            status: "at_risk",
+            targetOn: dates.week(6).end,
+            color: "#14b8a6"
+        },
+        [api.id]
+    )
+
+    let webWork: Seed[] = [
+        Seed {
+            title: "Kanban drag and drop with confirmations",
+            column: 3,
+            priority: "high",
+            points: 8,
+            tag: 0,
+            assignee: 0,
+            week: 0
+        },
+        Seed {
+            title: "Offline queue replays in order",
+            column: 2,
+            priority: "urgent",
+            points: 5,
+            tag: 0,
+            assignee: 1,
+            week: 0
+        },
+        Seed { title: "Calendar month view", column: 1, priority: "medium", points: 3, tag: 0, assignee: 2, week: 0 },
+        Seed { title: "Dark mode polish", column: 0, priority: "low", points: 2, tag: 3, assignee: 0, week: 1 },
+        Seed {
+            title: "Avatar stack overflows on small screens",
+            column: 0,
+            priority: "medium",
+            points: 1,
+            tag: 2,
+            assignee: 2,
+            week: 1
+        },
+        Seed { title: "Onboarding checklist", column: 0, priority: "medium", points: 5, tag: 3, assignee: 1, week: 1 }
+    ]
+
+    let apiWork: Seed[] = [
+        Seed {
+            title: "Sign webhook deliveries with HMAC",
+            column: 3,
+            priority: "high",
+            points: 3,
+            tag: 1,
+            assignee: 1,
+            week: 0
+        },
+        Seed {
+            title: "Two-factor recovery codes",
+            column: 3,
+            priority: "high",
+            points: 3,
+            tag: 1,
+            assignee: 0,
+            week: 0
+        },
+        Seed {
+            title: "Rate limit sign-in by address",
+            column: 2,
+            priority: "medium",
+            points: 2,
+            tag: 1,
+            assignee: 2,
+            week: 0
+        },
+        Seed {
+            title: "Index every foreign key",
+            column: 1,
+            priority: "medium",
+            points: 2,
+            tag: 1,
+            assignee: 1,
+            week: 0
+        },
+        Seed {
+            title: "Duplicate task when replayed offline",
+            column: 0,
+            priority: "urgent",
+            points: 3,
+            tag: 2,
+            assignee: 0,
+            week: 1
+        }
+    ]
+
+    plant(web, webWork, tags, people, sprints, ada)
+    plant(api, apiWork, tags, people, sprints, grace)
+    fmt.println("  Demo: sign in as demo@bridgeboard.app with the password bridgeboard.")
+}
+
+private fn person(name: string, email: string, color: string): User throws Exception {
+    return User.create({ name: name, email: email, password: hash.make("bridgeboard"), avatarColor: color })
+}
+
+private fn roleNamed(roles: permission.Role[], name: string): long {
+    foreach (roles as r) {
+        if (r.name == name) {
+            return r.id
+        }
+    }
+
+    return 0
+}
+
+private fn board(teamId: long, key: string, name: string, color: string): Board throws Exception {
+    return BoardService.create({
+        teamId: teamId,
+        key: key,
+        name: name,
+        color: color,
+        pointScale: "[1,2,3,5,8,13]",
+        weeklyCapacity: 20
+    })
+}
+
+private fn plant(
+    board: Board,
+    work: Seed[],
+    tags: Tag[],
+    people: User[],
+    sprints: Sprint[],
+    by: User
+): void throws Exception {
+    let columns: Column[] = Column.onBoard(board.id).get()
+    foreach (work as w) {
+        let input: tasks.SaveTask = tasks.SaveTask {
+            title: w.title,
+            columnId: columns[w.column].id,
+            points: w.points,
+            assigneeIds: [people[w.assignee].id],
+            primaryId: people[w.assignee].id,
+            tagIds: [tags[w.tag].id],
+            sprintId: sprints[w.week].id
+        }
+
+        let sent: json.Value =
+            { priority: w.priority, points: w.points, sprintId: sprints[w.week].id, dueOn: dates.week(w.week).end }
+
+        TaskService.create(board, input, sent, by)
+    }
+}

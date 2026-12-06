@@ -1,0 +1,36 @@
+import "http"
+import "savy/notifications/notify"
+import "savy/http/response"
+import "savy/http/resource"
+import "@/app/http/resources/notificationResource" as "NotificationResource"
+import "@/app/models/user" as "User"
+
+fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let all: notify.Stored[] = notify.all(me.id)
+    let recent: notify.Stored[] = []
+    for (let i: int = 0; i < all.len() && i < 50; i++) {
+        recent.push(all[i])
+    }
+
+    return response.ok({
+        unread: notify.unread(me.id).len(),
+        items: resource.collection(recent, NotificationResource.make)
+    })
+}
+
+// Only the user's own notifications can be marked: the id is checked against theirs.
+fn read(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let id: string = req.params.get("notification")
+    foreach (notify.unread(me.id) as n) {
+        if (n.id == id) {
+            notify.markAsRead(id)
+        }
+    }
+
+    return response.noContent()
+}
+
+fn readAll(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    notify.markAllAsRead(me.id)
+    return response.noContent()
+}

@@ -1,0 +1,39 @@
+import "savy/foundation/app"
+import "@/app/http/middleware/serverTiming"
+import "@/config/app" as "appConfig"
+import "@/config/database"
+import "@/config/queue" as "queueConfig"
+import "@/config/cache" as "cacheConfig"
+import "@/config/broadcasting" as "broadcastingConfig"
+import "@/config/mail" as "mailConfig"
+import "@/config/filesystems"
+import "@/routes/api"
+import "@/routes/console"
+import "@/routes/channels"
+import "@/app/jobs/jobs"
+import "@/app/events/events"
+import "@/database/migrations"
+import "@/database/seeders/databaseSeeder"
+
+fn create(): app.Application throws Exception {
+    let builder: app.Builder = app.configure()
+        .withConfig([
+            appConfig.load,
+            database.load,
+            queueConfig.load,
+            cacheConfig.load,
+            broadcastingConfig.load,
+            mailConfig.load,
+            filesystems.load
+        ])
+        .withMiddleware([serverTiming.handle])
+        .withRouting([api.register])
+        .withMigrations([migrations.register])
+        .withSeeders([databaseSeeder.run])
+        .withJobs([jobs.register])
+        .withEvents([events.register])
+        .withSchedule([console.register])
+        .withBroadcasting([channels.register])
+
+    return builder.create()
+}

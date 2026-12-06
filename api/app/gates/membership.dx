@@ -1,0 +1,78 @@
+import "http"
+import "savy/auth/permission"
+import "savy/http/request"
+import "savy/http/response"
+import "@/app/models/attachment" as "Attachment"
+import "@/app/models/board" as "Board"
+import "@/app/models/column" as "Column"
+import "@/app/models/comment" as "Comment"
+import "@/app/models/goal" as "Goal"
+import "@/app/models/member" as "Member"
+import "@/app/models/sprint" as "Sprint"
+import "@/app/models/tag" as "Tag"
+import "@/app/models/task" as "Task"
+import "@/app/models/user" as "User"
+import "@/app/models/webhook" as "Webhook"
+
+// Every route's .can() asks here. Only members see a team, so anyone else is told the record does not exist rather than that it is forbidden. "view" asks for membership alone.
+fn check(req: http.HttpRequest, me: User, ability: string): void throws Exception {
+    let teamId: long = teamOf(req)
+    response.abortUnless(Member.isMember(teamId, me.id), 404)
+
+    if (ability != "view") {
+        permission.authorize(me.id, ability, teamId)
+    }
+}
+
+// The team a request is about, from the record its route names.
+fn teamOf(req: http.HttpRequest): long throws Exception {
+    if (names(req, "team")) {
+        return request.id(req, "team")
+    }
+
+    if (names(req, "board")) {
+        return Board.findOrFail(request.id(req, "board")).teamId
+    }
+
+    if (names(req, "column")) {
+        return Board.findOrFail(Column.findOrFail(request.id(req, "column")).boardId).teamId
+    }
+
+    if (names(req, "task")) {
+        return Task.findOrFail(request.id(req, "task")).teamId
+    }
+
+    if (names(req, "comment")) {
+        return Task.findOrFail(Comment.findOrFail(request.id(req, "comment")).taskId).teamId
+    }
+
+    if (names(req, "attachment")) {
+        return Task.findOrFail(Attachment.findOrFail(request.id(req, "attachment")).taskId).teamId
+    }
+
+    if (names(req, "goal")) {
+        return Goal.findOrFail(request.id(req, "goal")).teamId
+    }
+
+    if (names(req, "sprint")) {
+        return Sprint.findOrFail(request.id(req, "sprint")).teamId
+    }
+
+    if (names(req, "tag")) {
+        return Tag.findOrFail(request.id(req, "tag")).teamId
+    }
+
+    if (names(req, "webhook")) {
+        return Webhook.findOrFail(request.id(req, "webhook")).teamId
+    }
+
+    if (names(req, "role")) {
+        return permission.findRole(request.id(req, "role")).teamId
+    }
+
+    throw response.HttpException("Not found.", 404)
+}
+
+private fn names(req: http.HttpRequest, param: string): bool {
+    return !req.params.get(param).isEmpty()
+}

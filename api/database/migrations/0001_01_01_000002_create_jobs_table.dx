@@ -1,0 +1,27 @@
+import "savy/database/schema"
+
+fn up(): void throws Exception {
+    schema.create("jobs", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.string("queue").index()
+        table.text("payload")
+        table.integer("attempts")
+        table.bigInteger("reserved_at").nullable()
+        table.bigInteger("available_at")
+        table.bigInteger("created_at")
+    })
+
+    schema.create("failed_jobs", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.text("connection")
+        table.text("queue")
+        table.text("payload")
+        table.text("exception")
+        table.bigInteger("failed_at")
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("failed_jobs")
+    schema.dropIfExists("jobs")
+}

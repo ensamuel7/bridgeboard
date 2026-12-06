@@ -1,0 +1,13 @@
+import "savy/config/config"
+import "savy/support/env"
+
+fn load(): void {
+    // array keeps values in memory, database in the cache table, redis on a
+    // Redis server.
+    config.set("cache.default", env.get("CACHE_STORE", "database"))
+    config.set("cache.prefix", env.get("CACHE_PREFIX", "savy_cache_"))
+
+    config.set("cache.redis.host", env.get("REDIS_HOST", "127.0.0.1"))
+    config.set("cache.redis.port", env.get("REDIS_PORT", "6379"))
+    config.set("cache.redis.password", env.get("REDIS_PASSWORD"))
+}

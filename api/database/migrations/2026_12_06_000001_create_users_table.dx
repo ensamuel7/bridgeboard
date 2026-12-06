@@ -1,0 +1,32 @@
+import "savy/database/schema"
+
+fn up(): void throws Exception {
+    schema.create("users", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.string("name")
+        table.string("email").unique()
+        table.string("password")
+        table.string("avatar_color", 16).default("#6366f1")
+        table.boolean("notify_by_email").default("1")
+        table.text("two_factor_secret").nullable()
+        table.text("two_factor_recovery_codes").nullable()
+        table.timestamp("two_factor_confirmed_at").nullable()
+        table.timestamps()
+    })
+
+    schema.create("personal_access_tokens", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.bigInteger("tokenable_id").index()
+        table.string("name")
+        table.string("token", 64).unique()
+        table.text("abilities")
+        table.bigInteger("last_used_at")
+        table.bigInteger("expires_at")
+        table.bigInteger("created_at")
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("personal_access_tokens")
+    schema.dropIfExists("users")
+}
