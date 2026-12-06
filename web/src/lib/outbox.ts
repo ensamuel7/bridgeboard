@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { api, ApiError, OfflineError, type MoveInput, type TaskChanges, type TaskInput } from "@/lib/api";
+import { api, ApiError, OfflineError, probe, watchReachability, type MoveInput, type TaskChanges, type TaskInput } from "@/lib/api";
 import type { Id } from "@/lib/types";
 
 export type Operation =
@@ -160,19 +160,46 @@ function scheduleRetry() {
   retryTimer = setTimeout(() => {
     retryTimer = undefined;
     retryDelay = Math.min(retryDelay * 2, 30_000);
-    void outbox.flush();
+    void attempt();
   }, retryDelay);
+}
+
+// With work queued, sending it is the test; with nothing queued, a cheap request asks whether the server is back.
+async function attempt() {
+  if (queue.length > 0) {
+    await outbox.flush();
+    return;
+  }
+
+  if (!status.online && !(await probe())) scheduleRetry();
 }
 
 function retryNow() {
   clearTimeout(retryTimer);
   retryTimer = undefined;
-  void outbox.flush();
+  void attempt();
+}
+
+function reachable(up: boolean) {
+  if (up === status.online) return;
+
+  if (up) {
+    retryDelay = firstRetry;
+    clearTimeout(retryTimer);
+    retryTimer = undefined;
+    setStatus({ online: true });
+    if (queue.length > 0) void outbox.flush();
+    return;
+  }
+
+  setStatus({ online: false });
+  scheduleRetry();
 }
 
 if (typeof window !== "undefined") {
+  watchReachability(reachable);
   window.addEventListener("online", retryNow);
-  window.addEventListener("offline", () => setStatus({ online: false }));
+  window.addEventListener("offline", () => reachable(false));
   window.addEventListener("focus", retryNow);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") retryNow();

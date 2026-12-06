@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { FormSheet } from "@/components/FormSheet";
 import { Section } from "@/components/Section";
 import { useMe } from "@/features/auth/useMe";
@@ -35,10 +36,10 @@ function PasswordForm() {
     <Section title="Password">
       <form onSubmit={submit} className="grid gap-3 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <Field label="Current password" error={fieldError(change.error, "currentPassword")}>
-          <Input type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
+          <PasswordInput autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
         </Field>
         <Field label="New password" error={fieldError(change.error, "password")}>
-          <Input type="password" autoComplete="new-password" required minLength={8} value={next} onChange={(e) => setNext(e.target.value)} />
+          <PasswordInput autoComplete="new-password" required minLength={8} value={next} onChange={(e) => setNext(e.target.value)} />
         </Field>
         <Button type="submit" disabled={change.isPending}>Change password</Button>
       </form>
@@ -146,7 +147,7 @@ function DisableTwoFactor({ onDisabled }: { onDisabled: () => void }) {
       }}
     >
       <Field label="Confirm with your password" error={disable.error ? errorMessage(disable.error) : undefined}>
-        <Input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="w-64" />
+        <PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} className="w-64" />
       </Field>
       <Button type="submit" variant="destructive" disabled={disable.isPending}><ShieldOff /> Turn off</Button>
     </form>

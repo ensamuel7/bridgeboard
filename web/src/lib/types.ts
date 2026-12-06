@@ -91,6 +91,8 @@ export interface Column {
   isDone: boolean;
   requiresConfirmation: boolean;
   wipLimit: number | null;
+  taskCount: number;
+  totalPoints: number;
 }
 
 export type Priority = "low" | "medium" | "high" | "urgent";
@@ -199,6 +201,8 @@ export interface Sprint {
   progress: { totalTasks: number; doneTasks: number; totalPoints: number; donePoints: number };
 }
 
+export type BoardStatus = "active" | "on_hold" | "completed";
+
 export interface Board {
   id: Id;
   teamId: Id;
@@ -210,8 +214,15 @@ export interface Board {
   allowCustomPoints: boolean;
   weeklyCapacity: number;
   goalIds: Id[];
+  status: BoardStatus;
+  archivedAt: string | null;
+  openTasks: number;
+  doneTasks: number;
+  openPoints: number;
   columns?: Column[];
   tasks?: Task[];
+  // Client-side: how many pages of each column's tasks are in tasks; the board itself brings page 1.
+  loadedPages?: Record<number, number>;
   taskCount: number;
   createdAt: string;
 }
@@ -284,3 +295,61 @@ export interface TwoFactorRequired {
 }
 
 export type LoginResult = AuthResult | TwoFactorRequired;
+
+export interface WeekCount {
+  week: string;
+  tasks: number;
+  points: number;
+}
+
+export interface Bucket {
+  label: string;
+  tasks: number;
+  points: number;
+}
+
+export interface Load {
+  userId: Id;
+  name: string;
+  avatarColor: string;
+  openTasks: number;
+  openPoints: number;
+}
+
+export interface Duration {
+  label: string;
+  tasks: number;
+  points: number;
+  averageDays: number;
+  longestDays: number;
+}
+
+export interface SlowTask {
+  id: Id;
+  key: string;
+  title: string;
+  board: string;
+  days: number;
+}
+
+export interface Analytics {
+  from: string;
+  to: string;
+  totals: { openTasks: number; openPoints: number; doneTasks: number; donePoints: number; createdTasks: number; overdue: number; cycleDays: number };
+  velocity: WeekCount[];
+  intake: WeekCount[];
+  byPriority: Bucket[];
+  workload: Load[];
+  byBoard: Duration[];
+  bySprint: Duration[];
+  timeInColumn: Duration[];
+  slowest: SlowTask[];
+}
+
+export interface SearchResults {
+  boards: Board[];
+  tasks: Task[];
+  members: Member[];
+  goals: Goal[];
+  sprints: Sprint[];
+}

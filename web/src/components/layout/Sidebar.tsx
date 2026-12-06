@@ -1,7 +1,8 @@
-import { NavLink, useNavigate } from "react-router";
-import { CalendarDays, CalendarRange, Goal, KanbanSquare, LogOut, Moon, Settings, Sun, Timer, Users } from "lucide-react";
+import { NavLink, useLocation, useNavigate } from "react-router";
+import { BarChart3, CalendarDays, CalendarRange, Goal, KanbanSquare, LogOut, Menu, Moon, Settings, Sun, Timer, Users } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Dialog as DialogPrimitive } from "radix-ui";
 import { api } from "@/lib/api";
 import { closeLive } from "@/lib/live";
 import { session } from "@/lib/session";
@@ -11,7 +12,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { useTheme } from "@/components/theme";
 import { useMe } from "@/features/auth/useMe";
 import { useBoards } from "@/features/boards/hooks";
-import { useTeamId } from "@/features/teams/useCurrentTeam";
+import { useCurrentTeam, useTeamId } from "@/features/teams/useCurrentTeam";
+import { BrandMark } from "@/components/BrandMark";
 import { TeamSwitcher } from "@/components/layout/TeamSwitcher";
 import { SyncIndicator } from "@/components/layout/SyncIndicator";
 
@@ -21,6 +23,7 @@ const nav = [
   { to: "/sprints", label: "Sprints", icon: Timer },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
   { to: "/goals", label: "Goals", icon: Goal },
+  { to: "/analytics", label: "Analytics", icon: BarChart3 },
   { to: "/team", label: "Team", icon: Users },
 ];
 
@@ -30,7 +33,7 @@ function NavItem({ to, label, icon: Icon }: (typeof nav)[number]) {
       to={to}
       className={({ isActive }) =>
         cn(
-          "flex h-[30px] items-center gap-2.5 rounded-md px-2.5 text-[13px] text-sidebar-foreground transition-colors hover:bg-white/[0.05] hover:text-white",
+          "flex h-[30px] items-center gap-2.5 rounded-md px-2.5 text-[13px] text-sidebar-foreground transition-colors hover:bg-white/[0.05] hover:text-white pointer-coarse:h-10",
           isActive && "bg-white/[0.08] font-medium text-white",
         )
       }
@@ -55,7 +58,7 @@ function BoardLinks() {
           to={`/boards/${board.id}`}
           className={({ isActive }) =>
             cn(
-              "flex h-[30px] items-center gap-2.5 rounded-md px-2.5 text-[13px] text-sidebar-foreground hover:bg-white/[0.05] hover:text-white",
+              "flex h-[30px] items-center gap-2.5 rounded-md px-2.5 text-[13px] text-sidebar-foreground hover:bg-white/[0.05] hover:text-white pointer-coarse:h-10",
               isActive && "bg-white/[0.08] font-medium text-white",
             )
           }
@@ -107,9 +110,9 @@ function UserMenu() {
   );
 }
 
-export function Sidebar() {
+function SidebarContent() {
   return (
-    <aside className="hidden w-60 shrink-0 flex-col bg-sidebar text-sidebar-foreground md:flex">
+    <>
       <div className="px-3 pt-3">
         <TeamSwitcher />
       </div>
@@ -125,16 +128,43 @@ export function Sidebar() {
         <SyncIndicator />
         <UserMenu />
       </div>
+    </>
+  );
+}
+
+export function Sidebar() {
+  return (
+    <aside className="hidden w-60 shrink-0 flex-col bg-sidebar text-sidebar-foreground md:flex">
+      <SidebarContent />
     </aside>
   );
 }
 
-export function MobileNav() {
+// Phones get the same navigation in a drawer; following a link closes it.
+export function MobileBar() {
+  const [open, setOpen] = useState(false);
+  const location = useLocation();
+  const { team } = useCurrentTeam();
+
+  useEffect(() => setOpen(false), [location.pathname]);
+
   return (
-    <nav className="flex gap-1 overflow-x-auto border-b bg-sidebar px-2 py-1.5 md:hidden">
-      {nav.map((item) => (
-        <NavItem key={item.to} {...item} />
-      ))}
-    </nav>
+    <div className="flex h-12 shrink-0 items-center gap-2 bg-sidebar px-2 text-white md:hidden">
+      <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
+        <DialogPrimitive.Trigger className="flex size-10 items-center justify-center rounded-md hover:bg-white/10" aria-label="Open menu">
+          <Menu className="size-5" />
+        </DialogPrimitive.Trigger>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="fixed inset-0 z-40 animate-fade bg-[#0b1030]/50" />
+          <DialogPrimitive.Content className="fixed inset-y-0 left-0 z-40 flex w-[82vw] max-w-72 animate-drawer flex-col bg-sidebar text-sidebar-foreground shadow-2xl outline-none">
+            <DialogPrimitive.Title className="sr-only">Navigation</DialogPrimitive.Title>
+            <DialogPrimitive.Description className="sr-only">Pages and boards</DialogPrimitive.Description>
+            <SidebarContent />
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+      <BrandMark size={26} variant="dark" title="BridgeBoard" />
+      <span className="truncate text-[14px] font-semibold">{team?.name ?? "BridgeBoard"}</span>
+    </div>
   );
 }

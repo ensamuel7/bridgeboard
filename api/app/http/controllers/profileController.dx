@@ -12,6 +12,7 @@ import "@/app/models/user" as "User"
 import "@/app/models/task" as "Task"
 import "@/app/models/invitation" as "Invitation"
 import "@/app/helpers/dates"
+import "@/app/guards/token"
 
 fn show(req: http.HttpRequest, me: User): http.HttpResponse {
     return response.ok(UserResource.make(me))
@@ -24,6 +25,7 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     }
 
     User.where("id", "=", "${me.id}").update(request.only(req, ["name", "avatarColor", "notifyByEmail"]))
+    token.forget(me.id)
     let user: User = User.findOrFail(me.id)
     return response.ok(UserResource.make(user))
 }
@@ -39,6 +41,7 @@ fn password(req: http.HttpRequest, me: User): http.HttpResponse throws Exception
     }
 
     User.where("id", "=", "${me.id}").update({ password: hash.make(input.data.password) })
+    token.forget(me.id)
     return response.noContent()
 }
 

@@ -8,6 +8,7 @@ import { keys } from "@/lib/keys";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/PageHeader";
+import { Page, PageBody } from "@/components/Page";
 import { useTeamId } from "@/features/teams/useCurrentTeam";
 import { useBoards } from "@/features/boards/hooks";
 import { useSprints } from "@/features/sprints/hooks";
@@ -32,7 +33,7 @@ export function CalendarPage() {
   const title = mode === "month" ? formatMonth(anchor) : `${formatShort(from)} to ${formatShort(to)}`;
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <Page>
       <PageHeader
         title={title}
         description="Due dates, goal deadlines and sprints"
@@ -59,7 +60,7 @@ export function CalendarPage() {
           </div>
         }
       />
-      <div className="flex-1 overflow-auto px-6 py-5">
+      <PageBody className="overflow-x-auto">
         <CalendarView
           key={`${mode}-${from}`}
           mode={mode}
@@ -72,7 +73,7 @@ export function CalendarPage() {
           onTask={(t) => navigate(`/boards/${t.boardId}?task=${t.id}`)}
           onGoal={(g) => navigate(`/goals/${g.id}`)}
         />
-      </div>
-    </div>
+      </PageBody>
+    </Page>
   );
 }

@@ -21,7 +21,7 @@ export function DropdownMenuItem({ className, destructive, ...props }: Component
   return (
     <MenuPrimitive.Item
       className={cn(
-        "flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-[13px] outline-none select-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted [&_svg]:size-4 [&_svg]:text-muted-foreground",
+        "flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 pointer-coarse:py-2.5 text-[13px] outline-none select-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted [&_svg]:size-4 [&_svg]:text-muted-foreground",
         destructive && "text-destructive data-[highlighted]:bg-rose-soft [&_svg]:text-destructive",
         className,
       )}

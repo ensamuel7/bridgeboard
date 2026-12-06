@@ -1,8 +1,7 @@
 import { Plus } from "lucide-react";
 import type { Tag, TaskDetail } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { MultiCombobox } from "@/components/ui/combobox";
 import { TagPill } from "@/components/TagPill";
 import { useTagTask } from "@/features/tasks/hooks";
 
@@ -15,24 +14,18 @@ export function TaskTags({ task, tags, editable }: { task: TaskDetail; tags: Tag
       <div className="flex items-center justify-between">
         <h3 className="text-[12.5px] text-muted-foreground">Tags</h3>
         {editable && tags.length > 0 ? (
-          <Popover>
-            <PopoverTrigger asChild>
+          <MultiCombobox
+            align="end"
+            values={ids.map(String)}
+            onChange={(next) => tag.mutate(next.map(Number))}
+            searchPlaceholder="Find a tag"
+            options={tags.map((t) => ({ value: String(t.id), label: t.name, icon: <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: t.color }} /> }))}
+            trigger={
               <Button variant="ghost" size="sm">
                 <Plus /> Tag
               </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="max-h-72 w-52 overflow-y-auto">
-              {tags.map((t) => (
-                <label key={t.id} className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 hover:bg-muted">
-                  <Checkbox
-                    checked={ids.includes(t.id)}
-                    onCheckedChange={(on) => tag.mutate(on ? [...ids, t.id] : ids.filter((id) => id !== t.id))}
-                  />
-                  <TagPill tag={t} />
-                </label>
-              ))}
-            </PopoverContent>
-          </Popover>
+            }
+          />
         ) : null}
       </div>
       {task.tags.length === 0 ? (

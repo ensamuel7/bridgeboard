@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { keys } from "@/lib/keys";
-import { liveSocket } from "@/lib/live";
-import type { Id, Task } from "@/lib/types";
+import { withLive, type LiveEvent } from "@/lib/live";
+import type { Comment, Id, Task, TaskDetail } from "@/lib/types";
 import { removeBoardTask, upsertBoardTask } from "@/features/boards/cache";
 import { useMe } from "@/features/auth/useMe";
 
@@ -15,49 +15,66 @@ export function useBoardLive(boardId: Id): boolean {
   useEffect(() => {
     if (!boardId || !me) return;
 
-    const socket = liveSocket();
-    const channel = socket.channel("boards", `private-boards.${boardId}`);
-    const mine = (payload: { actorId?: Id }) => payload.actorId === me.id;
+    return withLive((socket) => {
+      const channel = socket.channel("boards", `private-boards.${boardId}`);
+      const mine = (e: LiveEvent<unknown>) => e.actorId === me.id;
+      const refetch = () => void queries.invalidateQueries({ queryKey: keys.board(boardId) });
 
-    const onTask = (task: Task & { actorId?: Id }) => {
-      if (!mine(task)) upsertBoardTask(queries, task);
-    };
+      // A change to a task beyond the loaded pages cannot be placed here, so the board is fetched again instead.
+      const onChanged = (e: LiveEvent<Task>) => {
+        if (mine(e)) return;
+        if (!upsertBoardTask(queries, e.data, { knownOnly: true })) refetch();
+        void queries.invalidateQueries({ queryKey: keys.activity(e.data.id) });
+      };
 
-    const stops = [
-      channel.on("task.created", onTask),
-      channel.on("task.updated", onTask),
-      channel.on("task.moved", onTask),
-      channel.on("task.deleted", (payload) => {
-        if (!mine(payload)) removeBoardTask(queries, boardId, payload.id);
-      }),
-      channel.on("board.updated", (payload) => {
-        if (!mine(payload)) void queries.invalidateQueries({ queryKey: keys.board(boardId) });
-      }),
-    ];
+      const onComment = (e: LiveEvent<Comment>) => {
+        if (mine(e)) return;
 
-    // Each time the socket opens, a reconnect included, whatever changed meanwhile was missed: refetch once.
-    const join = () => {
-      channel
-        .subscribe()
-        .then(() => {
-          setJoined(true);
-          void queries.invalidateQueries({ queryKey: keys.board(boardId) });
-        })
-        .catch(() => setJoined(false));
-    };
+        queries.setQueryData<TaskDetail>(keys.task(e.data.taskId), (d) =>
+          d && !d.comments.some((c) => c.id === e.data.id) ? { ...d, comments: [...d.comments, e.data], commentCount: d.commentCount + 1 } : d,
+        );
+        void queries.invalidateQueries({ queryKey: keys.activity(e.data.taskId) });
+      };
 
-    const offOpen = socket.onOpen(join);
-    const offClose = socket.onClose(() => setJoined(false));
+      const stops = [
+        channel.on("task.created", (e) => {
+          if (!mine(e)) upsertBoardTask(queries, e.data);
+        }),
+        channel.on("task.updated", onChanged),
+        channel.on("task.moved", onChanged),
+        channel.on("task.deleted", (e) => {
+          if (!mine(e)) removeBoardTask(queries, boardId, e.data.id);
+        }),
+        channel.on("comment.created", onComment),
+        channel.on("board.updated", (e) => {
+          if (!mine(e)) refetch();
+        }),
+      ];
 
-    if (socket.state.get() === "open") join();
+      // Each time the socket opens, a reconnect included, whatever changed meanwhile was missed: refetch once.
+      const join = () => {
+        channel
+          .subscribe()
+          .then(() => {
+            setJoined(true);
+            refetch();
+          })
+          .catch(() => setJoined(false));
+      };
 
-    return () => {
-      setJoined(false);
-      stops.forEach((stop) => stop());
-      offOpen();
-      offClose();
-      channel.unsubscribe().catch(() => undefined);
-    };
+      const offOpen = socket.onOpen(join);
+      const offClose = socket.onClose(() => setJoined(false));
+
+      if (socket.state.get() === "open") join();
+
+      return () => {
+        setJoined(false);
+        stops.forEach((stop) => stop());
+        offOpen();
+        offClose();
+        channel.unsubscribe().catch(() => undefined);
+      };
+    });
   }, [boardId, me, queries]);
 
   return joined;

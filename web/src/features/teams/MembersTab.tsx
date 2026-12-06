@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { FormSheet } from "@/components/FormSheet";
 import { Field } from "@/components/ui/field";
@@ -19,18 +19,15 @@ import { useMembers, useRoles, useTeamInvitations, useTeamMutation } from "@/fea
 
 function RoleSelect({ roles, value, onChange, disabled }: { roles: Role[]; value: number; onChange: (id: number) => void; disabled?: boolean }) {
   return (
-    <Select value={String(value)} onValueChange={(v) => onChange(Number(v))} disabled={disabled}>
-      <SelectTrigger className="h-8 min-w-36 text-xs">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {roles.map((role) => (
-          <SelectItem key={role.id} value={String(role.id)}>
-            {role.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <Combobox
+      aria-label="Role"
+      className="h-8 w-40 shrink-0 text-xs"
+      disabled={disabled}
+      value={String(value)}
+      onChange={(v) => onChange(Number(v))}
+      searchPlaceholder="Find a role"
+      options={roles.map((r) => ({ value: String(r.id), label: r.name, hint: r.isSystem ? "built-in" : undefined }))}
+    />
   );
 }
 

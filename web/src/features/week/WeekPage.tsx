@@ -1,76 +1,228 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
-import { CalendarRange, CheckCircle2, Timer } from "lucide-react";
+import { CalendarRange, Check, CheckCircle2, Timer } from "lucide-react";
 import { api } from "@/lib/api";
-import { formatLong, formatShort } from "@/lib/dates";
+import { addDays, formatShort, parseDate, toIsoDate } from "@/lib/dates";
 import { keys } from "@/lib/keys";
-import type { Board, Task } from "@/lib/types";
-import { pluralize, stagger } from "@/lib/utils";
+import type { Board, Sprint, Task, Week } from "@/lib/types";
+import { cn, pluralize, stagger } from "@/lib/utils";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip } from "@/components/ui/tooltip";
+import { AvatarStack } from "@/components/AvatarStack";
 import { EmptyState } from "@/components/EmptyState";
+import { Page, PageBody } from "@/components/Page";
 import { PageHeader } from "@/components/PageHeader";
+import { PriorityIcon } from "@/components/PriorityIcon";
 import { PageLoading } from "@/components/Spinner";
-import { TaskCard } from "@/features/tasks/TaskCard";
+import { ProgressRing, StatCard, StatRow } from "@/components/StatCard";
 import { useBoards } from "@/features/boards/hooks";
-import { useTeamId } from "@/features/teams/useCurrentTeam";
 import { activeSprint, useSprints } from "@/features/sprints/hooks";
-import { SprintProgress } from "@/features/sprints/SprintBits";
+import { useTeamId } from "@/features/teams/useCurrentTeam";
 
 type Which = "this" | "next";
+type Grouping = "day" | "board";
 
-function PointsMeter({ planned, done, capacity }: { planned: number; done: number; capacity: number }) {
-  const scale = Math.max(planned, capacity, 1);
-  const over = capacity > 0 && planned > capacity;
+interface Group {
+  key: string;
+  title: string;
+  hint?: string;
+  tone?: "today" | "overdue";
+  color?: string;
+  tasks: Task[];
+}
+
+const GROUPING_KEY = "bridgeboard.week.grouping";
+
+function savedGrouping(): Grouping {
+  try {
+    return localStorage.getItem(GROUPING_KEY) === "board" ? "board" : "day";
+  } catch {
+    return "day";
+  }
+}
+
+const today = () => toIsoDate(new Date());
+const open = (t: Task) => !t.completedAt;
+const dayName = new Intl.DateTimeFormat(undefined, { weekday: "long" });
+
+function byDay(week: Week): Group[] {
+  const start = parseDate(week.start);
+  const now = today();
+  const overdue = week.tasks.filter((t) => open(t) && t.dueOn && t.dueOn < week.start);
+  const groups: Group[] = overdue.length ? [{ key: "overdue", title: "Overdue", tone: "overdue", tasks: overdue }] : [];
+
+  for (let i = 0; i < 7; i++) {
+    const date = toIsoDate(addDays(start, i));
+    const tasks = week.tasks.filter((t) => t.dueOn === date);
+    const isToday = date === now;
+
+    if (tasks.length || isToday) {
+      groups.push({ key: date, title: isToday ? "Today" : dayName.format(parseDate(date)), hint: formatShort(date), tone: isToday ? "today" : undefined, tasks });
+    }
+  }
+
+  const placed = new Set(groups.flatMap((g) => g.tasks.map((t) => t.id)));
+  const rest = week.tasks.filter((t) => !placed.has(t.id));
+
+  if (rest.length) groups.push({ key: "sprint", title: "In the sprint", hint: "not due this week", tasks: rest });
+  return groups;
+}
+
+function byBoard(week: Week, boards: Board[]): Group[] {
+  const groups = new Map<number, Task[]>();
+
+  for (const task of week.tasks) groups.set(task.boardId, [...(groups.get(task.boardId) ?? []), task]);
+
+  return [...groups.entries()].map(([id, tasks]) => {
+    const board = boards.find((b) => b.id === id);
+    return { key: String(id), title: board?.name ?? "Board", color: board?.color, tasks: tasks.sort((a, b) => (a.dueOn ?? "9").localeCompare(b.dueOn ?? "9")) };
+  });
+}
+
+function dueLabel(task: Task) {
+  if (!task.dueOn) return null;
+
+  const late = open(task) && task.dueOn < today();
+  return <span className={cn("w-14 shrink-0 text-right text-[12px] tabular", late ? "text-rose" : "text-muted-foreground")}>{task.dueOn === today() ? "Today" : formatShort(task.dueOn)}</span>;
+}
+
+function TaskRow({ task, board, grouping, onOpen, index }: { task: Task; board?: Board; grouping: Grouping; onOpen: () => void; index: number }) {
+  const done = !!task.completedAt;
+  const loud = task.priority === "urgent" || task.priority === "high";
 
   return (
-    <div className="rounded-xl border bg-card p-4">
-      <div className="flex items-baseline gap-6">
-        <div>
-          <p className="text-2xl font-semibold tabular">{done}<span className="text-base text-muted-foreground">/{planned}</span></p>
-          <p className="text-xs text-muted-foreground">points done of planned</p>
-        </div>
-        {capacity > 0 ? (
-          <div>
-            <p className={over ? "text-2xl font-semibold tabular text-rose" : "text-2xl font-semibold tabular"}>{capacity}</p>
-            <p className="text-xs text-muted-foreground">{over ? `capacity, ${planned - capacity} over` : "capacity"}</p>
-          </div>
+    <li style={stagger(index)} className="animate-enter">
+      <button onClick={onOpen} className="group flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-muted/60">
+        <span className={cn("flex size-4 shrink-0 items-center justify-center rounded-full border", done ? "border-fern bg-fern text-white" : "border-input")}>
+          {done ? <Check className="size-2.5" strokeWidth={3.5} /> : null}
+        </span>
+        <span className="hidden w-16 shrink-0 text-[12px] tabular text-muted-foreground sm:block">{task.key}</span>
+        <span className={cn("min-w-0 flex-1 truncate text-[13.5px]", done && "text-muted-foreground line-through decoration-muted-foreground/40")}>{task.title}</span>
+        {loud && !done ? (
+          <Tooltip content={`${task.priority === "urgent" ? "Urgent" : "High"} priority`}>
+            <span className="inline-flex">
+              <PriorityIcon priority={task.priority} />
+            </span>
+          </Tooltip>
         ) : null}
-      </div>
-      <div className="relative mt-3 h-2.5 overflow-hidden rounded-full bg-muted">
-        <div className="absolute inset-y-0 left-0 rounded-full bg-primary/25" style={{ width: `${(planned / scale) * 100}%` }} />
-        <div className="absolute inset-y-0 left-0 rounded-full bg-primary" style={{ width: `${(done / scale) * 100}%` }} />
-        {capacity > 0 ? <div className="absolute inset-y-0 w-0.5 bg-saffron" style={{ left: `${(capacity / scale) * 100}%` }} title="Capacity" /> : null}
-      </div>
-    </div>
+        {grouping === "day" && board ? (
+          <span className="hidden max-w-36 shrink-0 items-center gap-1.5 truncate text-[12px] text-muted-foreground md:inline-flex">
+            <span className="size-2 shrink-0 rounded-[3px]" style={{ backgroundColor: board.color }} />
+            <span className="truncate">{board.name}</span>
+          </span>
+        ) : null}
+        {grouping === "board" ? dueLabel(task) : null}
+        <span className="w-7 shrink-0 text-right text-[12px] tabular text-muted-foreground">{task.points ?? ""}</span>
+        <span className="hidden w-14 shrink-0 justify-end sm:flex">
+          <AvatarStack people={task.assignees} max={2} />
+        </span>
+      </button>
+    </li>
   );
 }
 
-function groupByBoard(tasks: Task[], boards: Board[]) {
-  const groups = new Map<number, Task[]>();
+function GroupBlock({ group, boards, grouping, onOpen }: { group: Group; boards: Board[]; grouping: Grouping; onOpen: (t: Task) => void }) {
+  const points = group.tasks.reduce((n, t) => n + (t.points ?? 0), 0);
+  const done = group.tasks.filter((t) => t.completedAt).length;
 
-  for (const task of tasks) groups.set(task.boardId, [...(groups.get(task.boardId) ?? []), task]);
+  return (
+    <section className={cn("overflow-hidden rounded-xl border bg-card", group.tone === "today" && "border-primary/40 ring-1 ring-primary/15")}>
+      <header className={cn("flex items-center gap-2.5 border-b px-4 py-2.5", group.tone === "today" && "bg-accent/60", group.tone === "overdue" && "bg-rose-soft/50")}>
+        {group.color ? <span className="size-2.5 rounded-[3px]" style={{ backgroundColor: group.color }} /> : null}
+        <h2 className={cn("text-[13.5px] font-semibold", group.tone === "today" && "text-primary", group.tone === "overdue" && "text-rose")}>{group.title}</h2>
+        {group.hint ? <span className="text-[12.5px] text-muted-foreground">{group.hint}</span> : null}
+        <span className="flex-1" />
+        <span className="text-[12px] tabular text-muted-foreground">
+          {group.tasks.length ? `${done}/${group.tasks.length} done${points ? `, ${points} pts` : ""}` : ""}
+        </span>
+      </header>
+      {group.tasks.length === 0 ? (
+        <p className="px-4 py-3 text-[13px] text-muted-foreground">Nothing due today. A good day to get ahead on the rest of the week.</p>
+      ) : (
+        <ul className="divide-y">
+          {group.tasks.map((task, i) => (
+            <TaskRow key={task.id} task={task} index={i} board={boards.find((b) => b.id === task.boardId)} grouping={grouping} onOpen={() => onOpen(task)} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
-  return [...groups.entries()].map(([boardId, list]) => ({ board: boards.find((b) => b.id === boardId), tasks: list }));
+function sprintDaysLeft(sprint: Sprint) {
+  return Math.max(0, Math.round((parseDate(sprint.endsOn).getTime() - parseDate(today()).getTime()) / 86_400_000) + 1);
+}
+
+function Summary({ week, which, capacity, sprint }: { week: Week; which: Which; capacity: number; sprint?: Sprint }) {
+  const now = today();
+  const dueToday = week.tasks.filter((t) => open(t) && t.dueOn === now).length;
+  const overdue = week.tasks.filter((t) => open(t) && t.dueOn && t.dueOn < now).length;
+  const dueInWeek = week.tasks.filter((t) => open(t) && t.dueOn && t.dueOn >= week.start && t.dueOn <= week.end).length;
+  const { planned, done } = week.points;
+  const sprintPercent = sprint && sprint.progress.totalPoints > 0 ? Math.round((sprint.progress.donePoints / sprint.progress.totalPoints) * 100) : 0;
+
+  return (
+    <StatRow className="lg:grid-cols-4">
+      <StatCard
+        label="Points this week"
+        value={`${done} / ${planned}`}
+        hint={capacity ? (planned > capacity ? `${planned - capacity} over capacity of ${capacity}` : `capacity ${capacity}`) : "done of planned"}
+        tone={capacity && planned > capacity ? "warn" : "default"}
+        visual={<ProgressRing value={done} total={planned} size={52} />}
+        tooltip="Points done against points planned for you this week"
+      />
+      {which === "this" ? (
+        <StatCard
+          label="Due today"
+          value={dueToday}
+          hint={overdue ? `${overdue} overdue` : "nothing overdue"}
+          tone={overdue ? "bad" : dueToday ? "warn" : "good"}
+          tooltip="Open tasks due today, and how many are already late"
+        />
+      ) : (
+        <StatCard label="Due next week" value={dueInWeek} hint="open tasks with a due date" />
+      )}
+      <StatCard label={which === "this" ? "Due this week" : "Tasks planned"} value={which === "this" ? dueInWeek : week.tasks.length} hint={pluralize(week.tasks.length, "task") + " in view"} />
+      <StatCard
+        label={sprint ? sprint.name : "Sprint"}
+        value={sprint ? `${sprintPercent}%` : "None active"}
+        hint={sprint ? `${pluralize(sprintDaysLeft(sprint), "day")} left${sprint.goal ? `, ${sprint.goal}` : ""}` : "Plan one on the Sprints page"}
+        visual={<Timer className="size-5 shrink-0 text-primary" />}
+        tooltip={sprint?.goal || "The team's active sprint"}
+      />
+    </StatRow>
+  );
 }
 
 export function WeekPage() {
   const [which, setWhich] = useState<Which>("this");
+  const [grouping, setGrouping] = useState<Grouping>(savedGrouping);
   const { data: week, isLoading } = useQuery({ queryKey: keys.week(which), queryFn: () => api.me.week(which) });
   const team = useTeamId();
   const { data: boards = [] } = useBoards(team);
   const { data: sprints = [] } = useSprints(team);
-  const sprint = activeSprint(sprints);
   const navigate = useNavigate();
-  const tasks = week?.tasks ?? [];
-  const groups = groupByBoard(tasks, boards);
-  const capacity = Math.max(0, ...groups.map((g) => g.board?.weeklyCapacity ?? 0));
+  const sprint = activeSprint(sprints);
+  const involved = new Set(week?.tasks.map((t) => t.boardId));
+  const capacity = Math.max(0, ...boards.filter((b) => involved.has(b.id)).map((b) => b.weeklyCapacity));
+  const groups = useMemo(() => (week ? (grouping === "day" ? byDay(week) : byBoard(week, boards)) : []), [week, grouping, boards]);
+
+  const regroup = (next: Grouping) => {
+    setGrouping(next);
+
+    try {
+      localStorage.setItem(GROUPING_KEY, next);
+    } catch {
+      // Remembered for this visit only.
+    }
+  };
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <Page>
       <PageHeader
         title="My week"
-        description={week ? `${formatLong(week.start)} to ${formatShort(week.end)}` : "What you've planned and what's due"}
+        description={week ? `${formatShort(week.start)} to ${formatShort(week.end)}` : undefined}
         icon={<CalendarRange />}
         actions={
           <Tabs value={which} onValueChange={(v) => setWhich(v as Which)}>
@@ -81,53 +233,38 @@ export function WeekPage() {
           </Tabs>
         }
       />
-      <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-5xl space-y-5 p-6">
-          {isLoading || !week ? (
-            <PageLoading />
-          ) : (
-            <>
-              {sprint ? (
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border bg-card px-4 py-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-2 text-[13px] font-semibold">
-                      <Timer className="size-3.5 text-primary" /> {sprint.name}
-                      <span className="font-normal text-muted-foreground">ends {formatShort(sprint.endsOn)}</span>
-                    </p>
-                    {sprint.goal ? <p className="truncate text-[12.5px] text-muted-foreground">{sprint.goal}</p> : null}
-                  </div>
-                  <div className="w-full sm:w-64">
-                    <SprintProgress sprint={sprint} />
-                  </div>
-                </div>
-              ) : null}
-              <PointsMeter planned={week.points.planned} done={week.points.done} capacity={capacity} />
-              {tasks.length === 0 ? (
-                <EmptyState
-                  icon={CheckCircle2}
-                  title={which === "this" ? "Nothing planned this week" : "Next week is open"}
-                  description="Tasks assigned to you show here when they're due this week or in a sprint running through it."
-                />
-              ) : (
-                groups.map(({ board, tasks: list }) => (
-                  <section key={board?.id ?? list[0].boardId} className="space-y-2">
-                    <h2 className="flex items-center gap-2 text-[13px] font-semibold">
-                      <span className="size-2.5 rounded-[3px]" style={{ backgroundColor: board?.color ?? "#64748b" }} />
-                      {board?.name ?? "Board"}
-                      <span className="font-normal text-muted-foreground">{pluralize(list.length, "task")}</span>
-                    </h2>
-                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                      {list.map((task, i) => (
-                        <TaskCard key={task.id} task={task} done={!!task.completedAt} style={stagger(i)} className="animate-enter cursor-pointer" onClick={() => navigate(`/boards/${task.boardId}?task=${task.id}`)} />
-                      ))}
-                    </div>
-                  </section>
-                ))
-              )}
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+      <PageBody className="space-y-5">
+        {isLoading || !week ? (
+          <PageLoading />
+        ) : (
+          <>
+            <Summary week={week} which={which} capacity={capacity} sprint={sprint} />
+            <div className="flex items-center gap-3">
+              <h2 className="text-[13px] text-muted-foreground">{pluralize(week.tasks.length, "task")} for you</h2>
+              <span className="flex-1" />
+              <Tabs value={grouping} onValueChange={(v) => regroup(v as Grouping)}>
+                <TabsList>
+                  <TabsTrigger value="day">By day</TabsTrigger>
+                  <TabsTrigger value="board">By board</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
+            {week.tasks.length === 0 ? (
+              <EmptyState
+                icon={CheckCircle2}
+                title={which === "this" ? "A clear week" : "Next week is open"}
+                description="Tasks assigned to you show here when they're due in the week or in a sprint running through it. Pick up something from a board, or ask your team what's next."
+              />
+            ) : (
+              <div className="space-y-4">
+                {groups.map((group) => (
+                  <GroupBlock key={group.key} group={group} boards={boards} grouping={grouping} onOpen={(t) => navigate(`/boards/${t.boardId}?task=${t.id}`)} />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </PageBody>
+    </Page>
   );
 }

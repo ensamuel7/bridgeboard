@@ -1,8 +1,9 @@
 import type { ComponentProps } from "react";
 import { MessageSquare, Paperclip } from "lucide-react";
-import { dueTone, formatShort } from "@/lib/dates";
+import { dueTone, formatLong, formatShort } from "@/lib/dates";
 import type { Task } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, pluralize } from "@/lib/utils";
+import { Tooltip } from "@/components/ui/tooltip";
 import { AvatarStack } from "@/components/AvatarStack";
 import { PriorityIcon } from "@/components/PriorityIcon";
 
@@ -20,20 +21,34 @@ function Meta({ task, done }: { task: Task; done?: boolean }) {
 
   return (
     <div className="flex min-w-0 items-center gap-2 text-[11.5px] text-muted-foreground">
-      {loud && !done ? <PriorityIcon priority={task.priority} className="size-3" /> : null}
+      {loud && !done ? (
+        <Tooltip content={task.priority === "urgent" ? "Urgent priority" : "High priority"}>
+          <span className="inline-flex">
+            <PriorityIcon priority={task.priority} className="size-3" />
+          </span>
+        </Tooltip>
+      ) : null}
       <span className="shrink-0 tabular">{task.key}</span>
-      {task.dueOn ? <span className={cn("shrink-0", tone && dueStyles[tone])}>{formatShort(task.dueOn)}</span> : null}
+      {task.dueOn ? (
+        <Tooltip content={`Due ${formatLong(task.dueOn)}${tone === "overdue" ? ", overdue" : tone === "soon" ? ", due soon" : ""}`}>
+          <span className={cn("shrink-0", tone && dueStyles[tone])}>{formatShort(task.dueOn)}</span>
+        </Tooltip>
+      ) : null}
       {task.commentCount > 0 ? (
-        <span className="inline-flex shrink-0 items-center gap-0.5">
-          <MessageSquare className="size-3" />
-          {task.commentCount}
-        </span>
+        <Tooltip content={pluralize(task.commentCount, "comment")}>
+          <span className="inline-flex shrink-0 items-center gap-0.5">
+            <MessageSquare className="size-3" />
+            {task.commentCount}
+          </span>
+        </Tooltip>
       ) : null}
       {task.attachmentCount > 0 ? (
-        <span className="inline-flex shrink-0 items-center gap-0.5">
-          <Paperclip className="size-3" />
-          {task.attachmentCount}
-        </span>
+        <Tooltip content={pluralize(task.attachmentCount, "file")}>
+          <span className="inline-flex shrink-0 items-center gap-0.5">
+            <Paperclip className="size-3" />
+            {task.attachmentCount}
+          </span>
+        </Tooltip>
       ) : null}
     </div>
   );
@@ -69,9 +84,9 @@ export function TaskCard({ task, done, dragging, className, ...props }: TaskCard
         <Meta task={task} done={done} />
         <span className="flex-1" />
         {task.points !== null ? (
-          <span title={`${task.points} points`} className="rounded px-1 text-[11px] font-medium tabular text-muted-foreground ring-1 ring-border">
-            {task.points}
-          </span>
+          <Tooltip content={`${pluralize(task.points, "point")} estimated`}>
+            <span className="rounded px-1 text-[11px] font-medium tabular text-muted-foreground ring-1 ring-border">{task.points}</span>
+          </Tooltip>
         ) : null}
         {task.assignees.length > 0 ? <AvatarStack people={task.assignees} /> : null}
       </div>

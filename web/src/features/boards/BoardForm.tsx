@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
 import type { BoardInput } from "@/lib/api";
 import { fieldError } from "@/lib/errors";
-import type { Board } from "@/lib/types";
+import type { Board, BoardStatus } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { boardStatuses as statuses } from "@/features/boards/BoardStatus";
 import { swatches } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -42,18 +44,19 @@ export function BoardForm({ board, submitLabel, pending, error, onSubmit }: Boar
   const [scale, setScale] = useState((board?.pointScale ?? scales[0].value).join(", "));
   const [capacity, setCapacity] = useState(String(board?.weeklyCapacity ?? 20));
   const [allowCustomPoints, setAllowCustomPoints] = useState(board?.allowCustomPoints ?? false);
+  const [status, setStatus] = useState<BoardStatus>(board?.status ?? "active");
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const pointScale = scale.split(/[,\s]+/).map(Number).filter((n) => Number.isFinite(n) && n > 0);
 
-    onSubmit({ name, key: key.toUpperCase(), description, color, pointScale, allowCustomPoints, weeklyCapacity: Number(capacity) || 0 });
+    onSubmit({ name, key: key.toUpperCase(), description, color, pointScale, allowCustomPoints, weeklyCapacity: Number(capacity) || 0, ...(board ? { status } : {}) });
   };
 
   return (
-    <form onSubmit={submit} className="grid gap-4">
-      <div className="grid grid-cols-[1fr_7rem] gap-3">
-        <Field label="Name" htmlFor="board-name" error={fieldError(error, "name")}>
+    <form onSubmit={submit} className="grid gap-5">
+      <div className="grid grid-cols-[minmax(0,1fr)_8rem] items-start gap-x-3 gap-y-4">
+        <Field label="Name" htmlFor="board-name" error={fieldError(error, "name")} hint="Shown in the sidebar and on every task">
           <Input
             id="board-name"
             autoFocus
@@ -66,7 +69,7 @@ export function BoardForm({ board, submitLabel, pending, error, onSubmit }: Boar
             placeholder="Website relaunch"
           />
         </Field>
-        <Field label="Key" htmlFor="board-key" error={fieldError(error, "key")} hint="Starts task ids">
+        <Field label="Key" htmlFor="board-key" error={fieldError(error, "key")} hint="Begins task ids, like WEB-12">
           <Input
             id="board-key"
             required
@@ -80,25 +83,53 @@ export function BoardForm({ board, submitLabel, pending, error, onSubmit }: Boar
           />
         </Field>
       </div>
+      {board ? (
+        <Field label="Status" hint={statuses.find((x) => x.value === status)?.hint}>
+          <div role="radiogroup" aria-label="Board status" className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+            {statuses.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={status === option.value}
+                onClick={() => setStatus(option.value)}
+                className={cn(
+                  "flex h-8 items-center justify-center gap-1.5 rounded-md text-[13px] transition-colors",
+                  status === option.value ? "bg-card font-medium shadow-sm" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <span className={cn("size-2 rounded-full", option.dot)} />
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </Field>
+      ) : null}
       <Field label="Description" htmlFor="board-description">
         <Textarea id="board-description" value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-16" placeholder="What this board is for" />
       </Field>
       <Field label="Colour">
         <ColorPicker value={color} onChange={setColor} />
       </Field>
-      <div className="grid grid-cols-[1fr_8rem] gap-3">
-        <Field label="Point scale" htmlFor="board-scale" error={fieldError(error, "pointScale")} hint={
-          <span className="flex flex-wrap gap-1.5">
-            {scales.map((s) => (
-              <button key={s.label} type="button" className="text-primary hover:underline" onClick={() => setScale(s.value.join(", "))}>
-                {s.label}
-              </button>
-            ))}
-          </span>
-        }>
+      <div className="grid grid-cols-[minmax(0,1fr)_8rem] items-start gap-x-3 gap-y-4">
+        <Field
+          label="Point scale"
+          htmlFor="board-scale"
+          error={fieldError(error, "pointScale")}
+          hint={
+            <span className="flex flex-wrap gap-x-2">
+              Use
+              {scales.map((s) => (
+                <button key={s.label} type="button" className="text-primary hover:underline" onClick={() => setScale(s.value.join(", "))}>
+                  {s.label}
+                </button>
+              ))}
+            </span>
+          }
+        >
           <Input id="board-scale" value={scale} onChange={(e) => setScale(e.target.value)} className="tabular" />
         </Field>
-        <Field label="Points a week" htmlFor="board-capacity" hint="Per person">
+        <Field label="Points a week" htmlFor="board-capacity" hint="Each person">
           <Input id="board-capacity" type="number" min={0} value={capacity} onChange={(e) => setCapacity(e.target.value)} className="tabular" />
         </Field>
       </div>

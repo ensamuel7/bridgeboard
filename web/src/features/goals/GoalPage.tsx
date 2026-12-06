@@ -1,12 +1,18 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
+import { useQueries, type UseQueryResult } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import { formatLong } from "@/lib/dates";
+import { keys } from "@/lib/keys";
+import type { Board, Goal, Task } from "@/lib/types";
+import { QueryFailed } from "@/components/QueryFailed";
 import { Button } from "@/components/ui/button";
 import { FormSheet } from "@/components/FormSheet";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Markdown } from "@/components/Markdown";
 import { PageHeader } from "@/components/PageHeader";
+import { Page, PageBody } from "@/components/Page";
 import { PermissionGate } from "@/components/PermissionGate";
 import { PageLoading } from "@/components/Spinner";
 import { Section } from "@/components/Section";
@@ -19,27 +25,27 @@ import { ProgressBar, StatusBadge } from "@/features/goals/GoalBits";
 export function GoalPage() {
   const goalId = Number(useParams().goalId);
   const navigate = useNavigate();
-  const { data: goal, isLoading } = useGoal(goalId);
+  const { data: goal, isLoading, error, refetch } = useGoal(goalId);
   const { data: allBoards = [] } = useBoards(goal?.teamId ?? 0);
   const remove = useDeleteGoal(goal?.teamId ?? 0, goalId);
+  const boardDetails = useQueries({
+    queries: (goal?.boardIds ?? []).map((id) => ({ queryKey: keys.board(id), queryFn: () => api.boards.get(id) })),
+  });
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  if (error && !goal) return <QueryFailed error={error} what="goal" back={{ to: "/goals", label: "All goals" }} onRetry={() => void refetch()} />;
   if (isLoading || !goal) return <PageLoading />;
 
   const boards = allBoards.filter((b) => goal.boardIds.includes(b.id));
-  const tasks = goal.tasks ?? [];
+  const tasks = linkedTasks(goal, boardDetails);
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <Page>
       <PageHeader
         title={goal.title}
         description={goal.targetOn ? `Target ${formatLong(goal.targetOn)}` : "No target date"}
-        icon={
-          <Link to="/goals" className="rounded-md p-1 hover:bg-muted" aria-label="Back to goals">
-            <ArrowLeft className="size-4" />
-          </Link>
-        }
+        crumbs={[{ label: "Goals", to: "/goals" }]}
         actions={
           <PermissionGate permission="goals.manage">
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}><Pencil /> Edit</Button>
@@ -47,8 +53,7 @@ export function GoalPage() {
           </PermissionGate>
         }
       />
-      <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-5xl space-y-5 p-6">
+      <PageBody className="space-y-5">
           <div className="space-y-3 rounded-xl border bg-card p-4">
             <div className="flex items-center gap-2">
               <StatusBadge status={goal.status} />
@@ -83,8 +88,7 @@ export function GoalPage() {
               </div>
             )}
           </Section>
-        </div>
-      </div>
+      </PageBody>
       <FormSheet open={editing} onOpenChange={setEditing} title="Edit goal">
         <GoalForm team={goal.teamId} goal={goal} boards={allBoards} onDone={() => setEditing(false)} />
       </FormSheet>
@@ -97,6 +101,14 @@ export function GoalPage() {
         destructive
         onConfirm={() => remove.mutate(undefined, { onSuccess: () => navigate("/goals") })}
       />
-    </div>
+    </Page>
   );
+}
+
+// The goal's tasks as far as its boards have loaded them: those linked directly first, then the rest of each board.
+function linkedTasks(goal: Goal, boards: UseQueryResult<Board>[]): Task[] {
+  const all = boards.flatMap((b) => b.data?.tasks ?? []);
+  const direct = all.filter((t) => t.goalId === goal.id);
+
+  return [...direct, ...all.filter((t) => t.goalId !== goal.id)];
 }

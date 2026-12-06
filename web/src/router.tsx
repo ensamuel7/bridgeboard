@@ -3,12 +3,15 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { AuthLayout } from "@/features/auth/AuthLayout";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
+import { ForgotPasswordPage } from "@/features/auth/ForgotPasswordPage";
+import { ResetPasswordPage } from "@/features/auth/ResetPasswordPage";
 import { BoardsPage } from "@/features/boards/BoardsPage";
 import { BoardPage } from "@/features/boards/BoardPage";
 import { CalendarPage } from "@/features/calendar/CalendarPage";
 import { GoalsPage } from "@/features/goals/GoalsPage";
 import { GoalPage } from "@/features/goals/GoalPage";
 import { SprintsPage } from "@/features/sprints/SprintsPage";
+import { AnalyticsPage } from "@/features/analytics/AnalyticsPage";
 import { WeekPage } from "@/features/week/WeekPage";
 import { TeamPage } from "@/features/teams/TeamPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
@@ -19,6 +22,8 @@ export const router = createBrowserRouter([
     children: [
       { path: "/login", element: <LoginPage /> },
       { path: "/register", element: <RegisterPage /> },
+      { path: "/forgot-password", element: <ForgotPasswordPage /> },
+      { path: "/reset-password", element: <ResetPasswordPage /> },
     ],
   },
   {
@@ -31,6 +36,7 @@ export const router = createBrowserRouter([
       { path: "/calendar", element: <CalendarPage /> },
       { path: "/sprints", element: <SprintsPage /> },
       { path: "/goals", element: <GoalsPage /> },
+      { path: "/analytics", element: <AnalyticsPage /> },
       { path: "/goals/:goalId", element: <GoalPage /> },
       { path: "/team", element: <Navigate to="/team/members" replace /> },
       { path: "/team/:tab", element: <TeamPage /> },

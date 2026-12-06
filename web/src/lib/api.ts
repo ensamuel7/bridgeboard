@@ -1,5 +1,8 @@
 import { session } from "@/lib/session";
 import type {
+  SearchResults,
+  BoardStatus,
+  Analytics,
   Activity,
   Page,
   Sprint,
@@ -58,6 +61,33 @@ export class OfflineError extends Error {
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
+const reachability = new Set<(reachable: boolean) => void>();
+
+// Every request says whether the server answered, so the app can tell offline from back online without waiting for the browser.
+export function watchReachability(listener: (reachable: boolean) => void) {
+  reachability.add(listener);
+  return () => reachability.delete(listener);
+}
+
+function reached(reachable: boolean) {
+  reachability.forEach((listener) => listener(reachable));
+}
+
+// A proxy answering for an app that is down or restarting is not the app.
+const unreachable = new Set([502, 503, 504]);
+
+export async function probe(): Promise<boolean> {
+  try {
+    const response = await fetch("/api/config", { cache: "no-store" });
+    const up = response.ok;
+    reached(up);
+    return up;
+  } catch {
+    reached(false);
+    return false;
+  }
+}
+
 interface RequestOptions {
   body?: unknown;
   raw?: BodyInit;
@@ -85,8 +115,13 @@ async function request<T>(method: Method, path: string, options: RequestOptions 
       body: options.raw ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
     });
   } catch {
+    reached(false);
     throw new OfflineError();
   }
+
+  reached(!unreachable.has(response.status));
+
+  if (unreachable.has(response.status)) throw new OfflineError();
 
   if (response.status === 401 && token) session.expire();
 
@@ -115,6 +150,7 @@ export interface BoardInput {
   allowCustomPoints?: boolean;
   weeklyCapacity?: number;
   goalIds?: Id[];
+  status?: BoardStatus;
 }
 
 export interface ColumnInput {
@@ -170,6 +206,8 @@ export const api = {
     register: (input: { name: string; email: string; password: string }) => post<AuthResult>("/auth/register", input),
     login: (input: { email: string; password: string }) => post<LoginResult>("/auth/login", input),
     challenge: (input: { challenge: string; code?: string; recoveryCode?: string }) => post<AuthResult>("/auth/two-factor-challenge", input),
+    forgotPassword: (email: string) => post<{ message: string }>("/auth/forgot-password", { email }),
+    resetPassword: (input: { email: string; token: string; password: string }) => post<{ message: string }>("/auth/reset-password", input),
     logout: () => post<void>("/auth/logout"),
   },
 
@@ -209,10 +247,15 @@ export const api = {
     removeRole: (role: Id) => del(`/roles/${role}`),
     permissions: () => get<PermissionInfo[]>("/permissions"),
     calendar: (team: Id, from: string, to: string) => get<Calendar>(`/teams/${team}/calendar?from=${from}&to=${to}`),
+    search: (team: Id, q: string) => get<SearchResults>(`/teams/${team}/search?q=${encodeURIComponent(q)}`),
+    analytics: (team: Id, range?: { from: string; to: string }) =>
+      get<Analytics>(`/teams/${team}/analytics${range ? `?from=${range.from}&to=${range.to}` : ""}`),
   },
 
   boards: {
     list: (team: Id) => get<Board[]>(`/teams/${team}/boards`),
+    archived: (team: Id) => get<Board[]>(`/teams/${team}/boards?archived=true`),
+    restore: (board: Id) => post<Board>(`/boards/${board}/restore`),
     create: (team: Id, input: BoardInput) => post<Board>(`/teams/${team}/boards`, input),
     get: (board: Id) => get<Board>(`/boards/${board}`),
     update: (board: Id, input: Partial<BoardInput>) => patch<Board>(`/boards/${board}`, input),
@@ -221,6 +264,7 @@ export const api = {
     updateColumn: (column: Id, input: ColumnInput) => patch<Column>(`/columns/${column}`, input),
     removeColumn: (column: Id) => del(`/columns/${column}`),
     orderColumns: (board: Id, ids: Id[]) => put<Column[]>(`/boards/${board}/columns/order`, { ids }),
+    columnTasks: (column: Id, page: number) => get<Page<Task>>(`/columns/${column}/tasks?page=${page}`),
   },
 
   tasks: {

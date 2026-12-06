@@ -1,17 +1,38 @@
 import "http"
+import "json"
 import "savy/auth/warden"
+import "savy/cache/memo"
 import "@/app/models/user" as "User"
 
 // The user whose token the request carries. A token without the write ability, a read-only API token, may only read.
+// The user is kept for a few seconds, as every request asks; forget() drops them when they change.
 fn user(req: http.HttpRequest): User? throws Exception {
     let t: warden.Token? = warden.getToken(req)
-    if (t == null) {
+    if (t == null || (req.method != "GET" && t.cant("write"))) {
         return null
     }
 
-    if (req.method != "GET" && t.cant("write")) {
+    let userId: long = t.userId
+    let found: string = memo.remember("user:" + userId, 30, fn(): string {
+        let u: User? = User.find(userId)
+        if (u == null) {
+            return ""
+        }
+
+        return remembered(u)
+    })
+    if (found.isEmpty()) {
         return null
     }
 
-    return User.find(t.userId)
+    let me: User = json.decode(found)
+    return me
+}
+
+fn remembered(u: User): string {
+    return json.encode(u)
+}
+
+fn forget(userId: long): void {
+    memo.forget("user:" + userId)
 }

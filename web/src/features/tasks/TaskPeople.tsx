@@ -3,8 +3,7 @@ import type { Member, TaskDetail } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { MultiCombobox } from "@/components/ui/combobox";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useAssignTask } from "@/features/tasks/hooks";
 
@@ -13,34 +12,27 @@ export function TaskPeople({ task, members, editable }: { task: TaskDetail; memb
   const ids = task.assignees.map((a) => a.userId);
   const primary = task.assignees.find((a) => a.isPrimary)?.userId ?? ids[0] ?? null;
 
-  const toggle = (userId: number, on: boolean) => {
-    const next = on ? [...ids, userId] : ids.filter((id) => id !== userId);
-    const nextPrimary = next.includes(primary ?? -1) ? primary : (next[0] ?? null);
-
-    assign.mutate({ userIds: next, primaryId: nextPrimary });
-  };
-
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
         <h3 className="text-[12.5px] text-muted-foreground">Owners</h3>
         {editable ? (
-          <Popover>
-            <PopoverTrigger asChild>
+          <MultiCombobox
+            align="end"
+            values={ids.map(String)}
+            onChange={(next) => {
+              const userIds = next.map(Number);
+              const nextPrimary = userIds.includes(primary ?? -1) ? primary : (userIds[0] ?? null);
+              assign.mutate({ userIds, primaryId: nextPrimary });
+            }}
+            searchPlaceholder="Find a person"
+            options={members.map((m) => ({ value: String(m.userId), label: m.name, hint: m.role.name, keywords: m.email, icon: <Avatar name={m.name} color={m.avatarColor} size="xs" /> }))}
+            trigger={
               <Button variant="ghost" size="sm">
                 <Plus /> Assign
               </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="max-h-72 overflow-y-auto">
-              {members.map((m) => (
-                <label key={m.userId} className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-[13px] hover:bg-muted">
-                  <Checkbox checked={ids.includes(m.userId)} onCheckedChange={(on) => toggle(m.userId, on === true)} />
-                  <Avatar name={m.name} color={m.avatarColor} size="xs" />
-                  <span className="truncate">{m.name}</span>
-                </label>
-              ))}
-            </PopoverContent>
-          </Popover>
+            }
+          />
         ) : null}
       </div>
       {task.assignees.length === 0 ? (

@@ -97,10 +97,10 @@ function StatusChangeSheet({ board, request, stacked, onCancel, onConfirm }: Sta
   );
 }
 
-// The end of a column, where a task moved by its status rather than dragged is placed.
-export function endOf(board: Board, columnId: Id, exceptTaskId?: Id): number {
+// A task moved by its status rather than dragged goes to the top of its new column: the top is always loaded, the end may not be.
+export function topOf(board: Board, columnId: Id, exceptTaskId?: Id): number {
   const column = sortByPosition((board.tasks ?? []).filter((t) => t.columnId === columnId && t.id !== exceptTaskId));
-  return positionAt(column, column.length);
+  return positionAt(column, 0);
 }
 
 export function useStatusChange(board: Board, options: { stacked?: boolean } = {}) {

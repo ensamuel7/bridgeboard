@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { MoreHorizontal, Trash2, X } from "lucide-react";
 import type { Board, Id, TaskDetail } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { formatAgo } from "@/lib/dates";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -20,7 +21,7 @@ import { TaskDescription } from "@/features/tasks/TaskDescription";
 import { TaskComments } from "@/features/tasks/TaskComments";
 import { TaskAttachments } from "@/features/tasks/TaskAttachments";
 import { TaskActivity } from "@/features/tasks/TaskActivity";
-import { endOf, useStatusChange } from "@/features/boards/StatusChange";
+import { topOf, useStatusChange } from "@/features/boards/StatusChange";
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -48,8 +49,23 @@ function TitleEditor({ value, editable, onSave }: { value: string; editable: boo
       rows={1}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
-      onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), e.currentTarget.blur())}
-      className="field-sizing-content w-full resize-none bg-transparent text-xl leading-snug font-semibold tracking-tight outline-none"
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          setDraft(value);
+          requestAnimationFrame(() => (e.target as HTMLTextAreaElement).blur());
+        }
+      }}
+      title={editable ? "Click to edit the title" : undefined}
+      className={cn(
+        "field-sizing-content -mx-2 w-[calc(100%+1rem)] resize-none rounded-lg border border-transparent bg-transparent px-2 py-1 text-xl leading-snug font-semibold tracking-tight outline-none",
+        editable && "hover:bg-muted/60 focus:border-ring focus:bg-card",
+      )}
       aria-label="Title"
     />
   );
@@ -70,7 +86,7 @@ function TaskBody({ task, board, onClose }: { task: TaskDetail; board: Board; on
 
   return (
     <>
-      <div className="flex h-12 shrink-0 items-center gap-2.5 border-b px-6 text-[12.5px] text-muted-foreground">
+      <div className="flex h-12 shrink-0 items-center gap-2.5 border-b px-4 text-[12.5px] text-muted-foreground sm:px-6">
         <span className="size-2 rounded-[3px]" style={{ backgroundColor: board.color }} />
         <span>{board.name}</span>
         <span className="text-muted-foreground/50">/</span>
@@ -103,9 +119,9 @@ function TaskBody({ task, board, onClose }: { task: TaskDetail; board: Board; on
         </SheetClose>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <div className="scrollbar-thin min-w-0 flex-1 overflow-y-auto">
-          <div className="space-y-7 px-6 py-5">
+      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
+        <div className="scrollbar-thin min-w-0 md:flex-1 md:overflow-y-auto">
+          <div className="space-y-7 px-4 py-5 sm:px-6">
             <SheetTitle asChild>
               <div>
                 <TitleEditor value={task.title} editable={editable} onSave={(title) => update.mutate({ title })} />
@@ -130,7 +146,7 @@ function TaskBody({ task, board, onClose }: { task: TaskDetail; board: Board; on
             </Tabs>
           </div>
         </div>
-        <aside className="scrollbar-thin shrink-0 space-y-6 overflow-y-auto border-t bg-muted/40 px-4 py-5 md:w-[320px] md:border-t-0 md:border-l">
+        <aside className="scrollbar-thin shrink-0 space-y-6 border-t bg-muted/40 px-4 py-5 md:w-[320px] md:overflow-y-auto md:border-t-0 md:border-l">
           <TaskFields
             task={task}
             board={board}
@@ -139,7 +155,7 @@ function TaskBody({ task, board, onClose }: { task: TaskDetail; board: Board; on
             editable={editable}
             canMove={can("tasks.move")}
             onChange={(changes) => update.mutate(changes)}
-            onStatus={(columnId) => status.ask({ task, columnId, position: endOf(board, columnId, task.id) })}
+            onStatus={(columnId) => status.ask({ task, columnId, position: topOf(board, columnId, task.id) })}
           />
           <div className="space-y-5 border-t pt-5">
             <TaskPeople task={task} members={members} editable={editable} />

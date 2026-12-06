@@ -30,7 +30,7 @@ export function QuickAdd({ board, column }: { board: Board; column: Column }) {
 
   if (!open) {
     return (
-      <button onClick={() => setOpen(true)} className="flex w-full items-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+      <button onClick={() => setOpen(true)} className="flex w-full items-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] text-muted-foreground transition-colors hover:bg-card hover:text-foreground">
         <Plus className="size-3.5" /> Add task
       </button>
     );

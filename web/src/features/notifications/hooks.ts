@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { toastError } from "@/lib/errors";
 import { keys } from "@/lib/keys";
-import { liveSocket, NOTIFICATION_EVENT, type LiveNotification } from "@/lib/live";
+import { withLive, NOTIFICATION_EVENT, type LiveNotification } from "@/lib/live";
 import type { AppNotification, NotificationList, NotificationType } from "@/lib/types";
 import { useMe } from "@/features/auth/useMe";
 
@@ -58,31 +58,32 @@ export function useNotificationsLive() {
   useEffect(() => {
     if (!me) return;
 
-    const socket = liveSocket();
-    const channel = socket.channel("users", `private-users.${me.id}`);
+    return withLive((socket) => {
+      const channel = socket.channel("users", `private-users.${me.id}`);
 
-    const stop = channel.on(NOTIFICATION_EVENT, (n) => {
-      queries.setQueryData<NotificationList>(keys.notifications, (list) =>
-        list ? { unread: list.unread + 1, items: [fromLive(n), ...list.items.filter((i) => i.id !== n.id)].slice(0, 50) } : list,
-      );
-      toast(n.title, { description: n.body, action: { label: "Open", onClick: () => navigate(taskLink(n)) } });
+      const stop = channel.on(NOTIFICATION_EVENT, (n) => {
+        queries.setQueryData<NotificationList>(keys.notifications, (list) =>
+          list ? { unread: list.unread + 1, items: [fromLive(n), ...list.items.filter((i) => i.id !== n.id)].slice(0, 50) } : list,
+        );
+        toast(n.title, { description: n.body, action: { label: "Open", onClick: () => navigate(taskLink(n)) } });
+      });
+
+      const join = () => {
+        channel
+          .subscribe()
+          .then(() => void queries.invalidateQueries({ queryKey: keys.notifications }))
+          .catch(() => undefined);
+      };
+
+      const offOpen = socket.onOpen(join);
+
+      if (socket.state.get() === "open") join();
+
+      return () => {
+        stop();
+        offOpen();
+        channel.unsubscribe().catch(() => undefined);
+      };
     });
-
-    const join = () => {
-      channel
-        .subscribe()
-        .then(() => void queries.invalidateQueries({ queryKey: keys.notifications }))
-        .catch(() => undefined);
-    };
-
-    const offOpen = socket.onOpen(join);
-
-    if (socket.state.get() === "open") join();
-
-    return () => {
-      stop();
-      offOpen();
-      channel.unsubscribe().catch(() => undefined);
-    };
   }, [me, queries, navigate]);
 }

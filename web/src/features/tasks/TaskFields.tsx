@@ -3,6 +3,7 @@ import { CalendarDays, CircleDot, Flag, Goal as GoalIcon, Hash, Timer } from "lu
 import { formatShort } from "@/lib/dates";
 import type { Board, Goal, Priority, Sprint, TaskDetail } from "@/lib/types";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PriorityIcon, priorities } from "@/components/PriorityIcon";
 import type { TaskChanges } from "@/lib/api";
@@ -36,20 +37,15 @@ export function TaskFields({ task, board, goals, sprints, editable, canMove, onC
   return (
     <div className="grid gap-1">
       <Row icon={<CircleDot className="size-3.5" />} label="Status">
-        <Select value={String(task.columnId)} disabled={!canMove} onValueChange={(v) => Number(v) !== task.columnId && onStatus(Number(v))}>
-          <SelectTrigger className="h-8 w-full border-transparent bg-transparent shadow-none hover:bg-muted">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {(board.columns ?? []).map((c) => (
-              <SelectItem key={c.id} value={String(c.id)}>
-                <span className="flex items-center gap-2">
-                  <span className="size-2 rounded-full" style={{ backgroundColor: c.color }} /> {c.name}
-                </span>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <Combobox
+          aria-label="Status"
+          className={"h-8 w-full border-transparent bg-transparent shadow-none hover:bg-muted"}
+          disabled={!canMove}
+          value={String(task.columnId)}
+          onChange={(v) => Number(v) !== task.columnId && onStatus(Number(v))}
+          searchPlaceholder="Move to…"
+          options={(board.columns ?? []).map((c) => ({ value: String(c.id), label: c.name, icon: <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: c.color }} /> }))}
+        />
       </Row>
       <Row icon={<Flag className="size-3.5" />} label="Priority">
         <Select value={task.priority} disabled={!editable} onValueChange={(v) => onChange({ priority: v as Priority })}>
@@ -74,54 +70,38 @@ export function TaskFields({ task, board, goals, sprints, editable, canMove, onC
         <Input type="date" disabled={!editable} value={task.dueOn ?? ""} onChange={(e) => onChange({ dueOn: e.target.value || null })} className="h-8 w-full border-transparent bg-transparent shadow-none hover:bg-muted" />
       </Row>
       <Row icon={<Timer className="size-3.5" />} label="Sprint">
-        <Select value={task.sprintId ? String(task.sprintId) : NONE} disabled={!editable} onValueChange={(v) => onChange({ sprintId: v === NONE ? null : Number(v) })}>
-          <SelectTrigger className="h-8 w-full border-transparent bg-transparent shadow-none hover:bg-muted">
-            <SelectValue>
-              {sprintLabel(sprints.find((sp) => sp.id === task.sprintId))}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NONE}>Backlog</SelectItem>
-            {sprints
+        <Combobox
+          aria-label="Sprint"
+          className={"h-8 w-full border-transparent bg-transparent shadow-none hover:bg-muted"}
+          disabled={!editable}
+          value={task.sprintId ? String(task.sprintId) : NONE}
+          onChange={(v) => onChange({ sprintId: v === NONE ? null : Number(v) })}
+          searchPlaceholder="Find a sprint"
+          options={[
+            { value: NONE, label: "Backlog", hint: "no sprint" },
+            ...sprints
               .filter((sp) => sp.status !== "completed" || sp.id === task.sprintId)
-              .map((sp) => (
-                <SelectItem key={sp.id} value={String(sp.id)}>
-                  <span className="flex items-center gap-2">
-                    {sp.name}
-                    <span className="text-xs text-muted-foreground">{sp.status === "active" ? "Active" : `${formatShort(sp.startsOn)} to ${formatShort(sp.endsOn)}`}</span>
-                  </span>
-                </SelectItem>
-              ))}
-          </SelectContent>
-        </Select>
+              .map((sp) => ({
+                value: String(sp.id),
+                label: sp.name,
+                icon: sp.status === "active" ? <span title="The active sprint" className="size-1.5 shrink-0 rounded-full bg-fern" /> : undefined,
+                hint: sp.status === "active" ? "Active" : `${formatShort(sp.startsOn)} to ${formatShort(sp.endsOn)}`,
+              })),
+          ]}
+        />
       </Row>
       <Row icon={<GoalIcon className="size-3.5" />} label="Goal">
-        <Select value={task.goalId ? String(task.goalId) : NONE} disabled={!editable} onValueChange={(v) => onChange({ goalId: v === NONE ? null : Number(v) })}>
-          <SelectTrigger className="h-8 w-full border-transparent bg-transparent shadow-none hover:bg-muted">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NONE}>No goal</SelectItem>
-            {goals.map((g) => (
-              <SelectItem key={g.id} value={String(g.id)}>
-                {g.title}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <Combobox
+          aria-label="Goal"
+          className={"h-8 w-full border-transparent bg-transparent shadow-none hover:bg-muted"}
+          disabled={!editable}
+          value={task.goalId ? String(task.goalId) : NONE}
+          onChange={(v) => onChange({ goalId: v === NONE ? null : Number(v) })}
+          searchPlaceholder="Find a goal"
+          options={[{ value: NONE, label: "No goal" }, ...goals.map((g) => ({ value: String(g.id), label: g.title, icon: <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: g.color }} /> }))]}
+        />
       </Row>
     </div>
-  );
-}
-
-function sprintLabel(sprint: Sprint | undefined) {
-  if (!sprint) return "Backlog";
-
-  return (
-    <span className="flex items-center gap-1.5">
-      {sprint.name}
-      {sprint.status === "active" ? <span className="size-1.5 rounded-full bg-fern" aria-label="Active sprint" /> : null}
-    </span>
   );
 }
 
@@ -155,6 +135,7 @@ function PointsPicker({ board, value, editable, onChange }: PointsPickerProps) {
       {board.pointScale.map((points) => (
         <button
           key={points}
+          title={value === points ? "Click again to clear the estimate" : `Estimate ${points} points`}
           disabled={!editable}
           onClick={() => onChange(value === points ? null : points)}
           className={

@@ -52,7 +52,7 @@ export function NotificationBell() {
 
   return (
     <>
-      <Button variant="ghost" size="icon" className="relative" onClick={() => setOpen(true)} aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}>
+      <Button variant="ghost" size="icon" tooltip="Notifications" className="relative" onClick={() => setOpen(true)} aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}>
         <Bell />
         {unread > 0 ? (
           <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose px-1 text-[10px] font-semibold text-white tabular">

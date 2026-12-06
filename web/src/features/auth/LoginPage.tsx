@@ -7,6 +7,7 @@ import { session } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { TwoFactorStep } from "@/features/auth/TwoFactorStep";
 
 export function LoginPage() {
@@ -41,8 +42,17 @@ export function LoginPage() {
         <Field label="Email" htmlFor="email" error={fieldError(login.error, "email")}>
           <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </Field>
-        <Field label="Password" htmlFor="password" error={fieldError(login.error, "password")}>
-          <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Field
+          label="Password"
+          htmlFor="password"
+          error={fieldError(login.error, "password")}
+          hint={
+            <Link to="/forgot-password" state={{ email }} className="font-medium text-primary hover:underline">
+              Forgot password?
+            </Link>
+          }
+        >
+          <PasswordInput id="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
       </div>
       {generalError ? <p className="text-xs text-destructive">{generalError}</p> : null}

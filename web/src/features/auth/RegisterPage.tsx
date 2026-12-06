@@ -7,6 +7,7 @@ import { session } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 
 export function RegisterPage() {
   const [form, setForm] = useState({ name: "", email: "", password: "" });
@@ -39,7 +40,7 @@ export function RegisterPage() {
           <Input id="email" type="email" autoComplete="email" required value={form.email} onChange={set("email")} />
         </Field>
         <Field label="Password" htmlFor="password" error={fieldError(register.error, "password")} hint="At least 8 characters.">
-          <Input id="password" type="password" autoComplete="new-password" required minLength={8} value={form.password} onChange={set("password")} />
+          <PasswordInput id="password" autoComplete="new-password" required minLength={8} value={form.password} onChange={set("password")} />
         </Field>
       </div>
       {register.error && !hasFieldErrors ? <p className="text-xs text-destructive">{errorMessage(register.error)}</p> : null}

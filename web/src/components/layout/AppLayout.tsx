@@ -5,8 +5,10 @@ import { PageLoading } from "@/components/Spinner";
 import { useCurrentTeam } from "@/features/teams/useCurrentTeam";
 import { CreateFirstTeam } from "@/features/teams/CreateFirstTeam";
 import { InvitationsBanner } from "@/features/teams/InvitationsBanner";
-import { MobileNav, Sidebar } from "@/components/layout/Sidebar";
+import { MobileBar, Sidebar } from "@/components/layout/Sidebar";
 import { useNotificationsLive } from "@/features/notifications/hooks";
+import { useTeamLive } from "@/features/teams/useTeamLive";
+import { CommandPalette } from "@/features/search/CommandPalette";
 
 export function AppLayout() {
   const token = useToken();
@@ -15,6 +17,7 @@ export function AppLayout() {
   const { team, isLoading } = useCurrentTeam();
 
   useNotificationsLive();
+  useTeamLive(team?.id ?? 0);
 
   if (!token) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
 
@@ -22,7 +25,8 @@ export function AppLayout() {
     <div className="flex h-dvh overflow-hidden">
       <Sidebar />
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <MobileNav />
+        <MobileBar />
+        <CommandPalette />
         <InvitationsBanner />
         {isLoading ? (
           <PageLoading />

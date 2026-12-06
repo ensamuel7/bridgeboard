@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { Board, Goal, GoalStatus } from "@/lib/types";
 import { swatches } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { MultiCombobox } from "@/components/ui/combobox";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -51,15 +51,14 @@ export function GoalForm({ team, goal, boards, onDone }: { team: number; goal?: 
       </Field>
       {boards.length > 0 ? (
         <Field label="Boards that count towards it" hint="Every task on these boards adds to the goal's progress.">
-          <div className="grid gap-1.5 sm:grid-cols-2">
-            {boards.map((b) => (
-              <label key={b.id} className="flex items-center gap-2 text-[13px]">
-                <Checkbox checked={boardIds.includes(b.id)} onCheckedChange={(on) => setBoardIds(on ? [...boardIds, b.id] : boardIds.filter((id) => id !== b.id))} />
-                <span className="size-2 rounded-[3px]" style={{ backgroundColor: b.color }} />
-                {b.name}
-              </label>
-            ))}
-          </div>
+          <MultiCombobox
+            aria-label="Boards"
+            placeholder="No boards yet"
+            searchPlaceholder="Find a board"
+            values={boardIds.map(String)}
+            onChange={(next) => setBoardIds(next.map(Number))}
+            options={boards.map((b) => ({ value: String(b.id), label: b.name, hint: b.key, icon: <span className="size-2 shrink-0 rounded-[3px]" style={{ backgroundColor: b.color }} /> }))}
+          />
         </Field>
       ) : null}
       <div className="flex justify-end">

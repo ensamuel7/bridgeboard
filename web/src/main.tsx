@@ -10,6 +10,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { outbox } from "@/lib/outbox";
 import { persister, queryClient } from "@/lib/queryClient";
 import { router } from "@/router";
+import "@fontsource-variable/onest";
 import "@/index.css";
 
 outbox.onSynced(() => void queryClient.invalidateQueries());

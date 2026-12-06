@@ -32,7 +32,10 @@
   --sidebar-muted: #8189b5;
   --sidebar-active: #233066;
   --sidebar-border: #222b55;
-  --column: #f1f3f7;
+  --column: #eff1f6;
+  --chart-1: #2f5bea;
+  --chart-2: #d97706;
+  --chart-grid: #e7e9f0;
   --radius: 0.5rem;
 }
 
@@ -67,11 +70,14 @@
   --sidebar-muted: #7078a5;
   --sidebar-active: #1b2450;
   --sidebar-border: #1a2145;
-  --column: #0f1429;
+  --column: #10162d;
+  --chart-1: #5b7cff;
+  --chart-2: #d07d10;
+  --chart-grid: #232a49;
 }
 
 @theme inline {
-  --font-sans: "Onest", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Onest Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -102,6 +108,9 @@
   --color-sidebar-active: var(--sidebar-active);
   --color-sidebar-border: var(--sidebar-border);
   --color-column: var(--column);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-grid: var(--chart-grid);
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);
@@ -174,6 +183,21 @@
   }
 }
 
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes drawer-out {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
 @keyframes pop-in {
   from {
     transform: scale(0.97) translateY(-2px);
@@ -234,6 +258,14 @@
 
   &[data-state="closed"] {
     animation: sheet-out 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+}
+
+@utility animate-drawer {
+  animation: drawer-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  &[data-state="closed"] {
+    animation: drawer-out 160ms ease-in forwards;
   }
 }
 

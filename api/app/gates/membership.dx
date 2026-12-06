@@ -1,5 +1,7 @@
 import "http"
 import "savy/auth/permission"
+import "savy/cache/memo"
+import "str"
 import "savy/http/request"
 import "savy/http/response"
 import "@/app/models/attachment" as "Attachment"
@@ -30,11 +32,20 @@ fn check(req: http.HttpRequest, me: User, ability: string): void throws Exceptio
 // Whether the user may do the ability to a record, answering with its team. Being in a team is holding a role there, so
 // someone with no permissions in it is not a member and is told the record does not exist. "view" needs membership alone.
 fn authorize(me: User, kind: string, id: long, ability: string): long throws Exception {
-    let teamId: long = teamOf(kind, id)
+    let teamId: long = rememberedTeamOf(kind, id)
     let granted: string[] = permission.permissionsOf(me.id, teamId)
     response.abortIf(granted.len() == 0, 404)
     response.abortUnless(ability == "view" || permission.allows(granted, ability), 403)
     return teamId
+}
+
+// A record never changes team, so its team is remembered: most requests then reach the controller without a query here.
+fn rememberedTeamOf(kind: string, id: long): long {
+    let team: string = memo.remember("team-of:" + kind + ":" + id, 300, fn(): string {
+        return "${teamOf(kind, id)}"
+    })
+
+    return str.toLong(team)
 }
 
 // The team a record belongs to: each model knows its own.

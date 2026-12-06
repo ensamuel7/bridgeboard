@@ -7,6 +7,7 @@ import "savy/database/db" as "DB"
 import "savy/database/query" as "builder"
 import "savy/http/client" as "Http"
 import "@/app/helpers/dates"
+import "@/app/guards/token"
 
 struct Secrets {
     email: string
@@ -18,6 +19,7 @@ struct Secrets {
 fn begin(userId: long): string throws Exception {
     let secret: string = crypto.randomBase32(20)
     users(userId).update({ twoFactorSecret: crypt.encrypt(secret), twoFactorConfirmedAt: null })
+    token.forget(userId)
     return secret
 }
 
@@ -44,12 +46,14 @@ fn confirm(userId: long, code: string): string[] throws Exception {
         twoFactorRecoveryCodes: crypt.encrypt(json.encode(codes)),
         twoFactorConfirmedAt: dates.now()
     })
+    token.forget(userId)
 
     return codes
 }
 
 fn disable(userId: long): void throws Exception {
     users(userId).update({ twoFactorSecret: null, twoFactorRecoveryCodes: null, twoFactorConfirmedAt: null })
+    token.forget(userId)
 }
 
 // A code from the step before or after counts too, so a phone clock a little out stops nobody.
@@ -96,6 +100,7 @@ fn useRecoveryCode(userId: long, code: string): bool throws Exception {
     }
 
     users(userId).update({ twoFactorRecoveryCodes: crypt.encrypt(json.encode(left)) })
+    token.forget(userId)
     return true
 }
 

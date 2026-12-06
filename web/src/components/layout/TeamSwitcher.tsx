@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import { session } from "@/lib/session";
+import { BrandMark } from "@/components/BrandMark";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useCurrentTeam } from "@/features/teams/useCurrentTeam";
 import { CreateTeamDialog } from "@/features/teams/CreateTeamDialog";
@@ -21,7 +22,7 @@ export function TeamSwitcher() {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-white/[0.05]">
-          <TeamMark name={team?.name ?? "T"} />
+          <BrandMark size={30} variant="dark" title="BridgeBoard" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] font-semibold text-white">{team?.name ?? "BridgeBoard"}</span>
             <span className="block truncate text-[11px] text-sidebar-muted">{team ? team.role.name : "No team yet"}</span>
