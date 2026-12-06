@@ -45,8 +45,7 @@ fn sendAll(userIds: long[], message: Message, actorId: long): void throws Except
 private fn email(message: Message): mail.Message {
     let link: string =
         config.get("app.url", "http://localhost:8000") + "/boards/${message.boardId}?task=${message.taskId}"
-    return mail.to("")
-        .subject(message.title)
+    return mail.subject(message.title)
         .text(message.body + "\n\n" + link)
         .html("<p>" + escape(message.body) + "</p><p><a href=\"" + link + "\">Open in BridgeBoard</a></p>")
 }
