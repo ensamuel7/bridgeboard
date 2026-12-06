@@ -20,15 +20,12 @@ fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.SaveRole {})
-    if (input.failed()) {
-        return input.response()
-    }
 
     let role = RoleService.create(
         request.id(req, "team"),
-        name: input.data.name,
-        grants: input.data.permissions,
-        description: input.data.description,
+        name: input.name,
+        grants: input.permissions,
+        description: input.description,
         by: me
     )
     return response.created(RoleResource.make(role))
@@ -36,13 +33,10 @@ fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
 fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.EditRole {})
-    if (input.failed()) {
-        return input.response()
-    }
 
     let grants: string[]? = null
     if (request.has(req, "permissions")) {
-        grants = input.data.permissions
+        grants = input.permissions
     }
 
     let role = permission.findRole(request.id(req, "role"))

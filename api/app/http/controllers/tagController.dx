@@ -13,24 +13,18 @@ fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.SaveTag {})
-    if (input.failed()) {
-        return input.response()
-    }
 
     let teamId: long = request.id(req, "team")
-    if (Tag.inTeam(teamId).where("name", "=", input.data.name.trim()).exists()) {
-        return input.errors.add("name", "This team already has that tag.").response()
+    if (Tag.inTeam(teamId).where("name", "=", input.name.trim()).exists()) {
+        validator.reject("name", "This team already has that tag.")
     }
 
-    let tag: Tag = TagService.create(teamId, name: input.data.name, color: request.input(req, "color", "#8b5cf6"))
+    let tag: Tag = TagService.create(teamId, name: input.name, color: request.input(req, "color", "#8b5cf6"))
     return response.created(tag)
 }
 
 fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let input = validator.validate(req, teams.EditTag {})
-    if (input.failed()) {
-        return input.response()
-    }
+    validator.validate(req, teams.EditTag {})
 
     let tag: Tag = Tag.findOrFail(request.id(req, "tag"))
     let saved: Tag = TagService.update(tag, request.only(req, ["name", "color"]))

@@ -18,10 +18,7 @@ fn show(req: http.HttpRequest, me: User): http.HttpResponse {
 }
 
 fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let input = validator.validate(req, auth.UpdateProfile {})
-    if (input.failed()) {
-        return input.response()
-    }
+    validator.validate(req, auth.UpdateProfile {})
 
     let user: User = UserService.update(me, request.only(req, ["name", "avatarColor", "notifyByEmail"]))
     return response.ok(UserResource.make(user))
@@ -29,15 +26,12 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
 fn password(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, auth.ChangePassword {})
-    if (input.failed()) {
-        return input.response()
+
+    if (!User.passwordMatches(me.id, input.currentPassword)) {
+        validator.reject("currentPassword", "Your current password is not right.")
     }
 
-    if (!User.passwordMatches(me.id, input.data.currentPassword)) {
-        return input.errors.add("currentPassword", "Your current password is not right.").response()
-    }
-
-    UserService.changePassword(me, input.data.password)
+    UserService.changePassword(me, input.password)
     return response.noContent()
 }
 

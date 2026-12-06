@@ -19,12 +19,9 @@ fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, boards.SaveSprint {})
-    if (input.failed()) {
-        return input.response()
-    }
 
-    if (dates.before(input.data.endsOn, input.data.startsOn)) {
-        return input.errors.add("endsOn", "A sprint ends after it starts.").response()
+    if (dates.before(input.endsOn, input.startsOn)) {
+        validator.reject("endsOn", "A sprint ends after it starts.")
     }
 
     let values: json.Value = arr.merge(request.only(req, SprintService.editable()), { teamId: request.id(req, "team") })
@@ -33,10 +30,7 @@ fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 }
 
 fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let input = validator.validate(req, boards.EditSprint {})
-    if (input.failed()) {
-        return input.response()
-    }
+    validator.validate(req, boards.EditSprint {})
 
     let sprint: Sprint = Sprint.findOrFail(request.id(req, "sprint"))
     let saved: Sprint = SprintService.update(sprint, request.only(req, SprintService.editable()), me)
@@ -45,12 +39,9 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
 fn complete(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, boards.CompleteSprint {})
-    if (input.failed()) {
-        return input.response()
-    }
 
     let sprint: Sprint = Sprint.findOrFail(request.id(req, "sprint"))
-    let completed: Sprint = SprintService.complete(sprint, input.data.moveTo, me)
+    let completed: Sprint = SprintService.complete(sprint, input.moveTo, me)
     return response.ok(SprintResource.make(completed))
 }
 

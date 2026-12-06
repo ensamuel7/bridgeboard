@@ -18,12 +18,8 @@ fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.Invite {})
-    if (input.failed()) {
-        return input.response()
-    }
 
-    let made: Invitation =
-        InvitationService.send(request.id(req, "team"), input.data.email, roleId: input.data.roleId, by: me)
+    let made: Invitation = InvitationService.send(request.id(req, "team"), input.email, roleId: input.roleId, by: me)
     return response.created(MemberResource.invitation(made))
 }
 

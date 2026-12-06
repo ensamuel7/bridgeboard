@@ -14,17 +14,14 @@ import "@/app/services/taskService" as "TaskService"
 // A task sent again with a clientId already seen, as an offline client replaying its queue does, comes back as it is rather than twice.
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, tasks.SaveTask {})
-    if (input.failed()) {
-        return input.response()
-    }
 
-    let seen: Task? = Task.findByClientId(input.data.clientId)
+    let seen: Task? = Task.findByClientId(input.clientId)
     if (seen != null) {
         return response.ok(TaskResource.make(seen))
     }
 
     let board: Board = Board.findOrFail(request.id(req, "board"))
-    let task: Task = TaskService.create(board, input.data, request.only(req, TaskService.optional()), me)
+    let task: Task = TaskService.create(board, input, request.only(req, TaskService.optional()), me)
     return response.created(TaskResource.make(task))
 }
 
@@ -34,10 +31,7 @@ fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 }
 
 fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let input = validator.validate(req, tasks.EditTask {})
-    if (input.failed()) {
-        return input.response()
-    }
+    validator.validate(req, tasks.EditTask {})
 
     let task: Task = TaskService.find(request.id(req, "task"))
     let changes = request.only(req, TaskService.editable())
@@ -48,13 +42,10 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 // A column that asks for confirmation answers 409 until the move says it was confirmed, so a client shows the question first.
 fn move(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, tasks.Move {})
-    if (input.failed()) {
-        return input.response()
-    }
 
     let task: Task = TaskService.find(request.id(req, "task"))
-    let column: Column = Column.findOrFail(input.data.columnId)
-    if (TaskService.needsConfirmation(task, column, input.data.confirmed)) {
+    let column: Column = Column.findOrFail(input.columnId)
+    if (TaskService.needsConfirmation(task, column, input.confirmed)) {
         return response.send(
             409,
             {
@@ -65,29 +56,23 @@ fn move(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
         )
     }
 
-    let moved: Task = TaskService.move(task, column, input.data.position, input.data.note, me)
+    let moved: Task = TaskService.move(task, column, input.position, input.note, me)
     return response.ok(TaskResource.make(moved))
 }
 
 fn assign(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, tasks.Assign {})
-    if (input.failed()) {
-        return input.response()
-    }
 
     let task: Task = TaskService.find(request.id(req, "task"))
-    let assigned: Task = TaskService.assign(task, input.data.userIds, input.data.primaryId, me)
+    let assigned: Task = TaskService.assign(task, input.userIds, input.primaryId, me)
     return response.ok(TaskResource.make(assigned))
 }
 
 fn tag(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, tasks.Tagging {})
-    if (input.failed()) {
-        return input.response()
-    }
 
     let task: Task = TaskService.find(request.id(req, "task"))
-    let tagged: Task = TaskService.tag(task, input.data.tagIds, me)
+    let tagged: Task = TaskService.tag(task, input.tagIds, me)
     return response.ok(TaskResource.make(tagged))
 }
 

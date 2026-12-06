@@ -20,14 +20,11 @@ fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.SaveGoal {})
-    if (input.failed()) {
-        return input.response()
-    }
 
     let teamId: long = request.id(req, "team")
     let values: json.Value =
-        arr.merge(request.only(req, editable), { teamId: teamId, ownerId: me.id, title: input.data.title.trim() })
-    let goal: Goal = GoalService.create(values, input.data.boardIds, me)
+        arr.merge(request.only(req, editable), { teamId: teamId, ownerId: me.id, title: input.title.trim() })
+    let goal: Goal = GoalService.create(values, input.boardIds, me)
     return response.created(GoalResource.make(goal))
 }
 
@@ -38,13 +35,10 @@ fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
 fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.EditGoal {})
-    if (input.failed()) {
-        return input.response()
-    }
 
     let goal: Goal = Goal.findOrFail(request.id(req, "goal"))
     let saved: Goal =
-        GoalService.update(goal, request.only(req, editable), input.data.boardIds, request.has(req, "boardIds"), me)
+        GoalService.update(goal, request.only(req, editable), input.boardIds, request.has(req, "boardIds"), me)
     return response.ok(GoalResource.make(saved))
 }
 

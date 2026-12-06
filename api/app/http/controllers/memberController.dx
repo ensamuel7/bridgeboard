@@ -17,13 +17,9 @@ fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
 fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.ChangeRole {})
-    if (input.failed()) {
-        return input.response()
-    }
 
     let team: Team = Team.findOrFail(request.id(req, "team"))
-    let member: Member =
-        MemberService.changeRole(team, userId: request.id(req, "user"), roleId: input.data.roleId, by: me)
+    let member: Member = MemberService.changeRole(team, userId: request.id(req, "user"), roleId: input.roleId, by: me)
     return response.ok(MemberResource.make(member))
 }
 

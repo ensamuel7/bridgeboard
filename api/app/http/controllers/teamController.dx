@@ -16,11 +16,8 @@ fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.SaveTeam {})
-    if (input.failed()) {
-        return input.response()
-    }
 
-    let team: Team = TeamService.create(input.data.name, me)
+    let team: Team = TeamService.create(input.name, me)
     let made = TeamService.membership(me, team.id)
     return response.created(TeamResource.make(made))
 }
@@ -32,12 +29,9 @@ fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
 fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.SaveTeam {})
-    if (input.failed()) {
-        return input.response()
-    }
 
     let team: Team = Team.findOrFail(request.id(req, "team"))
-    TeamService.rename(team, input.data.name, me)
+    TeamService.rename(team, input.name, me)
 
     let renamed = TeamService.membership(me, team.id)
     return response.ok(TeamResource.make(renamed))

@@ -16,26 +16,19 @@ fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.SaveWebhook {})
-    if (input.failed()) {
-        return input.response()
-    }
 
-    let made: WebhookService.NewWebhook =
-        WebhookService.create(request.id(req, "team"), input.data.url, input.data.events, me)
+    let made: WebhookService.NewWebhook = WebhookService.create(request.id(req, "team"), input.url, input.events, me)
     return response.created(WebhookResource.created(made.hook, made.secret))
 }
 
 fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.EditWebhook {})
-    if (input.failed()) {
-        return input.response()
-    }
 
     let hook: Webhook = Webhook.findOrFail(request.id(req, "webhook"))
     let saved: Webhook = WebhookService.update(
         hook,
         request.only(req, ["url", "isActive"]),
-        input.data.events,
+        input.events,
         replaceEvents: request.has(req, "events")
     )
     return response.ok(WebhookResource.make(saved))

@@ -2,6 +2,7 @@ import "http"
 import "savy/filesystem/storage"
 import "savy/http/request"
 import "savy/http/response"
+import "savy/validation/validator"
 import "@/app/http/resources/taskDetailResource" as "TaskDetailResource"
 import "@/app/models/attachment" as "Attachment"
 import "@/app/models/task" as "Task"
@@ -10,16 +11,17 @@ import "@/app/services/attachmentService" as "AttachmentService"
 
 // The file is the request's body.
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let file: request.UploadedFile? = request.file(req)
-    if (file == null) {
-        return response.send(422, { message: "Choose a file to upload." })
+    let upload: request.UploadedFile? = request.file(req)
+    if (upload == null) {
+        validator.reject("file", "Choose a file to upload.")
+        return response.noContent()
     }
 
-    response.abortIf(file.size() > 20 * 1024 * 1024, 413, "Files can be up to 20 MB.")
+    response.abortIf(upload.size() > 20 * 1024 * 1024, 413, "Files can be up to 20 MB.")
 
     let task: Task = Task.findOrFail(request.id(req, "task"))
     let stored: Attachment =
-        AttachmentService.attach(task, name: file.name, mime: file.contentType, contents: file.contents, by: me)
+        AttachmentService.attach(task, name: upload.name, mime: upload.contentType, contents: upload.contents, by: me)
     return response.created(TaskDetailResource.attachment(stored))
 }
 

@@ -24,19 +24,16 @@ fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, boards.SaveBoard {})
-    if (input.failed()) {
-        return input.response()
-    }
 
     let teamId: long = request.id(req, "team")
-    let key: string = input.data.key.toUpper()
+    let key: string = input.key.toUpper()
     if (BoardService.keyTaken(teamId, key)) {
-        return input.errors.add("key", "Another board in this team uses " + key + ".").response()
+        validator.reject("key", "Another board in this team uses " + key + ".")
     }
 
     let values: json.Value = arr.merge(
         request.only(req, ["description", "color", "weeklyCapacity", "allowCustomPoints"]),
-        { teamId: teamId, key: key, name: input.data.name.trim(), pointScale: scaleOf(req, input.data.pointScale) }
+        { teamId: teamId, key: key, name: input.name.trim(), pointScale: scaleOf(req, input.pointScale) }
     )
 
     let board: Board = BoardService.create(values, me)
@@ -50,27 +47,24 @@ fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
 fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, boards.EditBoard {})
-    if (input.failed()) {
-        return input.response()
-    }
 
     let board: Board = Board.findOrFail(request.id(req, "board"))
     let changes: json.Value =
         request.only(req, ["name", "description", "color", "weeklyCapacity", "allowCustomPoints", "status"])
     if (request.has(req, "key")) {
-        let key: string = input.data.key.toUpper()
+        let key: string = input.key.toUpper()
         if (BoardService.keyTaken(board.teamId, key, board.id)) {
-            return input.errors.add("key", "Another board in this team uses " + key + ".").response()
+            validator.reject("key", "Another board in this team uses " + key + ".")
         }
 
         changes = arr.merge(changes, { key: key })
     }
 
     if (request.has(req, "pointScale")) {
-        changes = arr.merge(changes, { pointScale: scaleOf(req, input.data.pointScale) })
+        changes = arr.merge(changes, { pointScale: scaleOf(req, input.pointScale) })
     }
 
-    let saved: Board = BoardService.update(board, changes, input.data.goalIds, request.has(req, "goalIds"), me)
+    let saved: Board = BoardService.update(board, changes, input.goalIds, request.has(req, "goalIds"), me)
     return response.ok(BoardResource.make(saved))
 }
 

@@ -19,20 +19,14 @@ fn tasks(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, boards.SaveColumn {})
-    if (input.failed()) {
-        return input.response()
-    }
 
     let board: Board = Board.findOrFail(request.id(req, "board"))
-    let made: Column = ColumnService.create(board, input.data.name, request.only(req, ColumnService.editable()), me)
+    let made: Column = ColumnService.create(board, input.name, request.only(req, ColumnService.editable()), me)
     return response.created(made)
 }
 
 fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let input = validator.validate(req, boards.EditColumn {})
-    if (input.failed()) {
-        return input.response()
-    }
+    validator.validate(req, boards.EditColumn {})
 
     let column: Column = Column.findOrFail(request.id(req, "column"))
     let saved: Column = ColumnService.update(column, request.only(req, ColumnService.editable()), me)
@@ -47,11 +41,8 @@ fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception 
 
 fn reorder(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, boards.Order {})
-    if (input.failed()) {
-        return input.response()
-    }
 
     let board: Board = Board.findOrFail(request.id(req, "board"))
-    let columns: Column[] = ColumnService.reorder(board, input.data.ids, me)
+    let columns: Column[] = ColumnService.reorder(board, input.ids, me)
     return response.ok(columns)
 }
