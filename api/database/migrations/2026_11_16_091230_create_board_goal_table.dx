@@ -1,0 +1,14 @@
+import "savy/database/schema"
+
+fn up(): void throws Exception {
+    schema.create("board_goal", fn(table: &schema.Blueprint): void {
+        table.foreignId("board_id").constrained().cascadeOnDelete()
+        table.foreignId("goal_id").constrained().cascadeOnDelete()
+        table.unique(["board_id", "goal_id"])
+        table.index(["goal_id"])
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("board_goal")
+}

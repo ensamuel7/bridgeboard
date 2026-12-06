@@ -10,10 +10,17 @@ struct Column {
     isDone: bool
     requiresConfirmation: bool
     wipLimit: int
+    taskCount: int
+    totalPoints: int
 }
 
-fn query(): builder.Query<Column> {
-    return DB.model(Column {}, "board_columns").orderBy("position")
+fn query(): builder.Query<Column> throws Exception {
+    return DB.model(Column {}, "board_columns")
+        .selectRaw("(SELECT count(*) FROM tasks t WHERE t.column_id = board_columns.id) as taskCount")
+        .selectRaw(
+            "(SELECT COALESCE(sum(t.points), 0) FROM tasks t WHERE t.column_id = board_columns.id) as totalPoints"
+        )
+        .orderBy("position")
 }
 
 forward query()

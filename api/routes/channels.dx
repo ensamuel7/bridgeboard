@@ -6,13 +6,22 @@ import "@/app/models/board" as "Board"
 import "@/app/models/member" as "Member"
 import "@/app/models/user" as "User"
 
-// Who may listen on which LiveThing channel: a board's channel is for its team, a user's for themselves.
+// Who may listen on which LiveThing channel: a board's and a team's are for the team, a user's for themselves.
 fn register(): void {
     broadcast.channel("boards.{id}", fn(req: http.HttpRequest, params: string[]): bool {
         try {
             let me: User? = token.user(req)
             let board: Board? = Board.find(str.toLong(params[0]))
             return me != null && board != null && Member.isMember(board.teamId, me.id)
+        } catch (e: Exception) {
+            return false
+        }
+    })
+
+    broadcast.channel("teams.{id}", fn(req: http.HttpRequest, params: string[]): bool {
+        try {
+            let me: User? = token.user(req)
+            return me != null && Member.isMember(str.toLong(params[0]), me.id)
         } catch (e: Exception) {
             return false
         }

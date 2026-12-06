@@ -13,20 +13,8 @@ fn up(): void throws Exception {
         table.timestamp("two_factor_confirmed_at").nullable()
         table.timestamps()
     })
-
-    schema.create("personal_access_tokens", fn(table: &schema.Blueprint): void {
-        table.id()
-        table.bigInteger("tokenable_id").index()
-        table.string("name")
-        table.string("token", 64).unique()
-        table.text("abilities")
-        table.bigInteger("last_used_at")
-        table.bigInteger("expires_at")
-        table.bigInteger("created_at")
-    })
 }
 
 fn down(): void throws Exception {
-    schema.dropIfExists("personal_access_tokens")
     schema.dropIfExists("users")
 }

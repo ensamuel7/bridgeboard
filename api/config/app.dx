@@ -4,10 +4,15 @@ import "savy/support/env"
 fn load(): void {
     config.set("app.name", env.get("APP_NAME", "BridgeBoard"))
     config.set("app.env", env.get("APP_ENV", "production"))
+    config.set("app.seed_demo", env.get("SEED_DEMO", "false"))
     config.set("app.debug", env.get("APP_DEBUG", "false"))
     config.set("app.port", env.get("APP_PORT", "8000"))
     config.set("app.url", env.get("APP_URL", "http://localhost:8000"))
     config.set("app.key", env.get("APP_KEY"))
     // Uploads go up to 20 MB, so a request body may be a little more.
     config.set("app.max_body", env.get("APP_MAX_BODY", "22000000"))
+    // Requests a minute each token, or address, may make to the API.
+    config.set("app.rate_limit", env.get("APP_RATE_LIMIT", "240"))
+    // Responses over this many bytes go gzipped; 0 sends them as they are.
+    config.set("app.compress_min", env.get("APP_COMPRESS_MIN", "1400"))
 }

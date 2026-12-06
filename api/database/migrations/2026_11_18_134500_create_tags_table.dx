@@ -1,0 +1,15 @@
+import "savy/database/schema"
+
+fn up(): void throws Exception {
+    schema.create("tags", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.foreignId("team_id").constrained().cascadeOnDelete()
+        table.string("name", 50)
+        table.string("color", 16).default("#8b5cf6")
+        table.unique(["team_id", "name"])
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("tags")
+}

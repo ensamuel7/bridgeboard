@@ -1,0 +1,21 @@
+import "savy/database/schema"
+
+fn up(): void throws Exception {
+    schema.create("goals", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.foreignId("team_id").constrained().cascadeOnDelete()
+        table.foreignId("owner_id").constrained("users")
+        table.string("title")
+        table.text("description").default("")
+        table.string("status", 16).default("on_track")
+        table.string("color", 16).default("#10b981")
+        table.date("target_on").nullable()
+        table.timestamps()
+        table.index(["team_id", "target_on"])
+        table.index(["owner_id"])
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("goals")
+}

@@ -75,7 +75,8 @@ fn run(): void throws Exception {
             targetOn: dates.week(4).end,
             color: "#6366f1"
         },
-        [web.id]
+        [web.id],
+        ada
     )
 
     GoalService.create(
@@ -88,7 +89,8 @@ fn run(): void throws Exception {
             targetOn: dates.week(6).end,
             color: "#14b8a6"
         },
-        [api.id]
+        [api.id],
+        grace
     )
 
     let webWork: Seed[] = [

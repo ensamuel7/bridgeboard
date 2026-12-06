@@ -87,3 +87,17 @@ fn dueBetween(teamId: long, from: string, to: string): builder.Query<Task> throw
 }
 
 let byPriority: string = "CASE tasks.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END"
+
+// The first tasks of every column on a board, in order: a board opens with these and loads the rest of a column as it scrolls.
+fn firstOfEachColumn(boardId: long, perColumn: int): builder.Query<Task> throws Exception {
+    return listed()
+        .whereRaw(
+            "tasks.id IN (SELECT id FROM (SELECT id, row_number() OVER (PARTITION BY column_id ORDER BY position) AS place FROM tasks WHERE board_id = ?) ranked WHERE place <= ?)",
+            ["${boardId}", "${perColumn}"]
+        )
+        .orderBy("position")
+}
+
+fn inColumn(columnId: long): builder.Query<Task> throws Exception {
+    return listed().where("column_id", "=", "${columnId}").orderBy("position")
+}

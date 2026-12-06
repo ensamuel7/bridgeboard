@@ -1,0 +1,18 @@
+import "savy/database/schema"
+
+fn up(): void throws Exception {
+    schema.create("comments", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.foreignId("task_id").constrained().cascadeOnDelete()
+        table.foreignId("user_id").constrained().cascadeOnDelete()
+        table.text("body")
+        table.string("client_id", 36).nullable().unique()
+        table.timestamps()
+        table.index(["task_id", "created_at"])
+        table.index(["user_id"])
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("comments")
+}

@@ -1,0 +1,12 @@
+import "savy/events/event"
+import "@/app/events/payload"
+import "@/app/models/sprint" as "Sprint"
+import "@/app/models/user" as "User"
+
+fn name(): string {
+    return "sprint.updated"
+}
+
+fn dispatch(sprint: Sprint, by: User): void throws Exception {
+    event.dispatch(name(), payload.of(name(), sprint.teamId, 0, by.id, { id: sprint.id, name: sprint.name }))
+}

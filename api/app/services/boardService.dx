@@ -4,6 +4,7 @@ import "savy/database/db" as "DB"
 import "@/app/models/board" as "Board"
 import "@/app/models/column" as "Column"
 import "@/app/models/goal" as "Goal"
+import "@/app/models/task" as "Task"
 import "@/app/events/boardUpdated" as "BoardUpdated"
 
 struct Starting {
@@ -62,9 +63,11 @@ fn find(boardId: long): Board throws Exception {
     return Board.with(["columns", "goals"]).findOrFail(boardId)
 }
 
-// The whole board in five queries: the board, its columns, goals, tasks, and their assignees and tags.
+// A board as it opens: its columns with their counts, its goals, and the first fifty tasks of each column with their owners and tags.
 fn load(boardId: long): Board throws Exception {
-    return Board.with(["columns", "goals", "tasks.assignees", "tasks.tags"]).findOrFail(boardId)
+    let board: Board = Board.with(["columns", "goals"]).findOrFail(boardId)
+    board.tasks = Task.firstOfEachColumn(board.id, 50).get()
+    return board
 }
 
 private fn linkGoals(board: Board, goalIds: long[]): void throws Exception {

@@ -27,7 +27,7 @@ fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let teamId: long = request.id(req, "team")
     let values: json.Value =
         arr.merge(request.only(req, editable), { teamId: teamId, ownerId: me.id, title: input.data.title.trim() })
-    let goal: Goal = GoalService.create(values, input.data.boardIds)
+    let goal: Goal = GoalService.create(values, input.data.boardIds, me)
     return response.created(GoalResource.make(goal))
 }
 

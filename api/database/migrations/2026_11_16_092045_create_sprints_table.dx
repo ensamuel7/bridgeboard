@@ -1,0 +1,19 @@
+import "savy/database/schema"
+
+fn up(): void throws Exception {
+    schema.create("sprints", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.foreignId("team_id").constrained().cascadeOnDelete()
+        table.string("name")
+        table.text("goal").default("")
+        table.date("starts_on")
+        table.date("ends_on")
+        table.timestamp("completed_at").nullable()
+        table.timestamps()
+        table.index(["team_id", "starts_on"])
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("sprints")
+}

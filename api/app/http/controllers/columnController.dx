@@ -2,6 +2,8 @@ import "http"
 import "json"
 import "savy/http/request"
 import "savy/http/response"
+import "savy/http/resource"
+import "@/app/http/resources/taskResource" as "TaskResource"
 import "savy/support/arr"
 import "savy/validation/validator"
 import "savy/database/db" as "DB"
@@ -13,6 +15,12 @@ import "@/app/models/user" as "User"
 import "@/app/events/boardUpdated" as "BoardUpdated"
 
 let editable: string[] = ["name", "color", "isDone", "requiresConfirmation", "wipLimit"]
+
+// A column's tasks fifty at a time, in board order: ?page=2 for the next fifty.
+fn tasks(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let page = Task.inColumn(request.id(req, "column")).paginate(req, 50)
+    return response.ok(resource.paginated(page, TaskResource.make))
+}
 
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, boards.SaveColumn {})

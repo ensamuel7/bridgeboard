@@ -9,6 +9,7 @@ import "savy/validation/validator"
 import "@/app/http/requests/boards"
 import "@/app/http/resources/sprintResource" as "SprintResource"
 import "@/app/models/sprint" as "Sprint"
+import "@/app/events/sprintUpdated" as "SprintUpdated"
 import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
 import "@/app/helpers/dates"
@@ -32,6 +33,7 @@ fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
     let values: json.Value = arr.merge(request.only(req, editable), { teamId: request.id(req, "team") })
     let sprint: Sprint = Sprint.create(values)
+    SprintUpdated.dispatch(sprint, me)
     return response.created(SprintResource.make(sprint))
 }
 
@@ -46,6 +48,7 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
     let sprint: Sprint = Sprint.findOrFail(sprintId)
     sprint.progress = Sprint.progress(sprintId)
+    SprintUpdated.dispatch(sprint, me)
     return response.ok(SprintResource.make(sprint))
 }
 
@@ -73,11 +76,14 @@ fn complete(req: http.HttpRequest, me: User): http.HttpResponse throws Exception
 
     let completed: Sprint = Sprint.findOrFail(sprint.id)
     completed.progress = Sprint.progress(sprint.id)
+    SprintUpdated.dispatch(completed, me)
     return response.ok(SprintResource.make(completed))
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    Sprint.where("id", "=", req.params.get("sprint")).delete()
+    let sprint: Sprint = Sprint.findOrFail(request.id(req, "sprint"))
+    Sprint.where("id", "=", "${sprint.id}").delete()
+    SprintUpdated.dispatch(sprint, me)
     return response.noContent()
 }
 

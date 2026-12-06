@@ -25,7 +25,7 @@ RUN curl -fsSL --retry 3 "https://github.com/ensamuel7/dex/releases/download/${D
 
 FROM debian:bookworm-slim AS api
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc libc6-dev pkg-config git ca-certificates libcurl4-openssl-dev libsqlite3-dev libssl-dev libpq-dev libhiredis-dev \
+    gcc libc6-dev pkg-config git ca-certificates libcurl4-openssl-dev libsqlite3-dev libssl-dev libpq-dev libhiredis-dev libdeflate-dev \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=dex /usr/local/bin/dex /usr/local/bin/dex
 WORKDIR /api
@@ -36,7 +36,7 @@ RUN sed -i '/^replace /d' dex.mod && dex build main.dx --no-format
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq5 libsqlite3-0 libcurl4 libssl3 libhiredis0.14 ca-certificates tini \
+    libpq5 libsqlite3-0 libcurl4 libssl3 libhiredis0.14 libdeflate0 ca-certificates tini \
     && rm -rf /var/lib/apt/lists/* && useradd -r -u 1000 bridgeboard
 WORKDIR /app
 COPY --from=api /api/build/main /usr/local/bin/bridgeboard

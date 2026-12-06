@@ -71,10 +71,11 @@ Permissions: `team.manage`, `members.manage`, `roles.manage`, `boards.create`, `
 |---|---|---|---|
 | GET | `/teams/:team/boards` | | `Board[]` (no tasks) |
 | POST | `/teams/:team/boards` | `name, key, description?, color?, pointScale?, allowCustomPoints?, weeklyCapacity?` | `Board` |
-| GET | `/boards/:board` | | `Board` with `columns` and `tasks` |
+| GET | `/boards/:board` | | `Board` with `columns` and the first 50 `tasks` of each column |
 | PATCH | `/boards/:board` | any of the create fields, `goalIds?` | `Board` |
 | DELETE | `/boards/:board` | | 204 (archives) |
 | POST | `/boards/:board/columns` | `name, color?, isDone?, requiresConfirmation?, wipLimit?` | `Column` |
+| GET | `/columns/:column/tasks?page=` | | the column's tasks in order, 50 a page: `{ data, currentPage, lastPage, total, ... }` |
 | PATCH | `/columns/:column` | same fields | `Column` |
 | DELETE | `/columns/:column` | | 204; refused with 409 while it holds tasks |
 | PUT | `/boards/:board/columns/order` | `ids: number[]` | `Column[]` |
@@ -145,7 +146,7 @@ Events: `task.created`, `task.updated`, `task.moved`, `task.deleted`, `comment.c
 
 ## Live updates
 
-The server speaks [LiveThing](https://livething.dev)'s protocol at `/live` (or `VITE_LIVE_URL` in development), for `@livething/client`, authenticated with the same token. Subscribe to `private-boards.<id>` for `task.created`, `task.updated`, `task.moved`, `task.deleted` and `board.updated`, each `{ actorId, data }` so a client can skip its own changes. Subscribe to `private-users.<id>` for `Illuminate\Notifications\Events\BroadcastNotificationCreated`, `{ id, type, title, body, taskId, boardId }`.
+The server speaks [LiveThing](https://livething.dev)'s protocol at `/live` (or `VITE_LIVE_URL` in development), for `@livething/client`, authenticated with the same token. Subscribe to `private-boards.<id>` for `task.created`, `task.updated`, `task.moved`, `task.deleted` and `board.updated`, each `{ actorId, data }` so a client can skip its own changes. Subscribe to `private-teams.<id>` for `goal.updated`, `sprint.updated` and `board.updated` (the board list), and comments arrive on the board channel as `comment.created`. Subscribe to `private-users.<id>` for `Illuminate\Notifications\Events\BroadcastNotificationCreated`, `{ id, type, title, body, taskId, boardId }`.
 
 ## Notifications
 
@@ -162,7 +163,7 @@ Invitation { id, teamId, teamName, email, role: { id, name }, token, invitedBy, 
 ApiToken   { id, name, abilities: string[], lastUsedAt, createdAt }
 Board      { id, teamId, key, name, description, color, pointScale: number[], allowCustomPoints, weeklyCapacity,
              goalIds: number[], columns?: Column[], tasks?: Task[], taskCount, createdAt }
-Column     { id, boardId, name, color, position, isDone, requiresConfirmation, wipLimit }
+Column     { id, boardId, name, color, position, isDone, requiresConfirmation, wipLimit, taskCount, totalPoints }
 Task       { id, boardId, columnId, number, key, title, priority, points, position, dueOn, sprintId,
              goalId, completedAt, createdBy, createdAt, updatedAt, commentCount, attachmentCount,
              assignees: { userId, name, avatarColor, isPrimary }[], tags: Tag[] }

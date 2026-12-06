@@ -1,0 +1,15 @@
+import "savy/database/schema"
+
+fn up(): void throws Exception {
+    schema.create("role_user", fn(table: &schema.Blueprint): void {
+        table.foreignId("role_id").constrained().cascadeOnDelete()
+        table.foreignId("user_id").constrained().cascadeOnDelete()
+        table.bigInteger("team_id").default("0")
+        table.unique(["user_id", "team_id", "role_id"])
+        table.index(["role_id"])
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("role_user")
+}

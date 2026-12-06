@@ -1,0 +1,20 @@
+import "savy/database/schema"
+
+fn up(): void throws Exception {
+    schema.create("attachments", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.foreignId("task_id").constrained().cascadeOnDelete()
+        table.foreignId("user_id").constrained().cascadeOnDelete()
+        table.string("name")
+        table.string("path")
+        table.string("mime", 120)
+        table.bigInteger("size")
+        table.timestamps()
+        table.index(["task_id"])
+        table.index(["user_id"])
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("attachments")
+}

@@ -1,0 +1,15 @@
+import "savy/database/schema"
+
+fn up(): void throws Exception {
+    schema.create("roles", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.bigInteger("team_id").default("0")
+        table.string("name")
+        table.string("description").default("")
+        table.unique(["team_id", "name"])
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("roles")
+}

@@ -1,18 +1,6 @@
 import "savy/database/schema"
 
 fn up(): void throws Exception {
-    schema.create("webhooks", fn(table: &schema.Blueprint): void {
-        table.id()
-        table.foreignId("team_id").constrained().cascadeOnDelete()
-        table.foreignId("created_by").constrained("users")
-        table.string("url", 2048)
-        table.text("secret")
-        table.json("events")
-        table.boolean("is_active").default("1")
-        table.timestamps()
-        table.index(["team_id", "is_active"])
-    })
-
     schema.create("webhook_deliveries", fn(table: &schema.Blueprint): void {
         table.id()
         table.foreignId("webhook_id").constrained().cascadeOnDelete()
@@ -30,5 +18,4 @@ fn up(): void throws Exception {
 
 fn down(): void throws Exception {
     schema.dropIfExists("webhook_deliveries")
-    schema.dropIfExists("webhooks")
 }

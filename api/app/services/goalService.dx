@@ -6,14 +6,16 @@ import "@/app/models/goal" as "Goal"
 import "@/app/models/user" as "User"
 import "@/app/events/goalUpdated" as "GoalUpdated"
 
-fn create(values: json.Value, boardIds: long[]): Goal throws Exception {
+fn create(values: json.Value, boardIds: long[], by: User): Goal throws Exception {
     let goal: Goal = DB.transaction(fn(): Goal {
         let made: Goal = Goal.create(values)
         linkBoards(made, boardIds)
         return made
     })
 
-    return find(goal.id)
+    let saved: Goal = find(goal.id)
+    GoalUpdated.dispatch(saved, by)
+    return saved
 }
 
 fn update(goal: Goal, changes: json.Value, boardIds: long[], relink: bool, by: User): Goal throws Exception {

@@ -1,0 +1,20 @@
+import "savy/database/schema"
+
+fn up(): void throws Exception {
+    schema.create("invitations", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.foreignId("team_id").constrained().cascadeOnDelete()
+        table.foreignId("role_id").constrained().cascadeOnDelete()
+        table.foreignId("invited_by").constrained("users").cascadeOnDelete()
+        table.string("email").index()
+        table.string("token", 64).unique()
+        table.timestamps()
+        table.unique(["team_id", "email"])
+        table.index(["role_id"])
+        table.index(["invited_by"])
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("invitations")
+}

@@ -1,0 +1,32 @@
+import "savy/database/schema"
+
+fn up(): void throws Exception {
+    schema.create("tasks", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.foreignId("board_id").constrained().cascadeOnDelete()
+        table.foreignId("column_id").constrained("board_columns")
+        table.foreignId("goal_id").constrained().nullOnDelete().nullable()
+        table.foreignId("sprint_id").constrained().nullOnDelete().nullable()
+        table.foreignId("created_by").constrained("users")
+        table.integer("number")
+        table.string("title")
+        table.text("description").default("")
+        table.string("priority", 16).default("medium")
+        table.integer("points").nullable()
+        table.double("position").default("0")
+        table.date("due_on").nullable()
+        table.string("client_id", 36).nullable().unique()
+        table.timestamp("completed_at").nullable()
+        table.timestamps()
+        table.unique(["board_id", "number"])
+        table.index(["column_id", "position"])
+        table.index(["goal_id"])
+        table.index(["due_on"])
+        table.index(["sprint_id"])
+        table.index(["created_by"])
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("tasks")
+}

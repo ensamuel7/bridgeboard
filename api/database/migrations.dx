@@ -1,28 +1,79 @@
 import "savy/database/migration"
 import "@/database/migrations/0001_01_01_000001_create_cache_table" as "createCacheTable"
 import "@/database/migrations/0001_01_01_000002_create_jobs_table" as "createJobsTable"
-import "@/database/migrations/2026_12_02_000005_create_notifications_table" as "createNotificationsTable"
-import "@/database/migrations/2026_12_06_000001_create_users_table" as "createUsersTable"
-import "@/database/migrations/2026_12_06_000002_create_permission_tables" as "createPermissionTables"
-import "@/database/migrations/2026_12_06_000003_create_teams_tables" as "createTeamsTables"
-import "@/database/migrations/2026_12_06_000004_create_boards_tables" as "createBoardsTables"
-import "@/database/migrations/2026_12_06_000005_create_tasks_tables" as "createTasksTables"
-import "@/database/migrations/2026_12_06_000006_create_webhooks_tables" as "createWebhooksTables"
-import "@/database/migrations/2026_12_06_000007_define_permissions" as "definePermissions"
+import "@/database/migrations/2026_11_09_091512_create_users_table" as "createUsersTable"
+import "@/database/migrations/2026_11_09_094230_create_personal_access_tokens_table" as "createPersonalAccessTokensTable"
+import "@/database/migrations/2026_11_10_140105_create_permissions_table" as "createPermissionsTable"
+import "@/database/migrations/2026_11_10_140210_create_roles_table" as "createRolesTable"
+import "@/database/migrations/2026_11_10_140330_create_permission_role_table" as "createPermissionRoleTable"
+import "@/database/migrations/2026_11_10_140445_create_role_user_table" as "createRoleUserTable"
+import "@/database/migrations/2026_11_10_152020_define_permissions" as "definePermissions"
+import "@/database/migrations/2026_11_12_103000_create_teams_table" as "createTeamsTable"
+import "@/database/migrations/2026_11_12_103115_create_team_members_table" as "createTeamMembersTable"
+import "@/database/migrations/2026_11_13_161840_create_invitations_table" as "createInvitationsTable"
+import "@/database/migrations/2026_11_16_090412_create_goals_table" as "createGoalsTable"
+import "@/database/migrations/2026_11_16_091005_create_boards_table" as "createBoardsTable"
+import "@/database/migrations/2026_11_16_091230_create_board_goal_table" as "createBoardGoalTable"
+import "@/database/migrations/2026_11_16_092045_create_sprints_table" as "createSprintsTable"
+import "@/database/migrations/2026_11_16_093500_create_board_columns_table" as "createBoardColumnsTable"
+import "@/database/migrations/2026_11_17_100230_create_tasks_table" as "createTasksTable"
+import "@/database/migrations/2026_11_17_100815_create_task_user_table" as "createTaskUserTable"
+import "@/database/migrations/2026_11_18_134500_create_tags_table" as "createTagsTable"
+import "@/database/migrations/2026_11_18_134620_create_tag_task_table" as "createTagTaskTable"
+import "@/database/migrations/2026_11_19_111005_create_comments_table" as "createCommentsTable"
+import "@/database/migrations/2026_11_20_145530_create_attachments_table" as "createAttachmentsTable"
+import "@/database/migrations/2026_11_20_152210_create_activities_table" as "createActivitiesTable"
+import "@/database/migrations/2026_11_24_101500_create_webhooks_table" as "createWebhooksTable"
+import "@/database/migrations/2026_11_24_101640_create_webhook_deliveries_table" as "createWebhookDeliveriesTable"
+import "@/database/migrations/2026_11_26_163055_create_notifications_table" as "createNotificationsTable"
 
+// The migrations, oldest first. A new migration file is added here under its file's name.
 fn register(): void {
     migration.add("0001_01_01_000001_create_cache_table", createCacheTable.up, createCacheTable.down)
     migration.add("0001_01_01_000002_create_jobs_table", createJobsTable.up, createJobsTable.down)
+    migration.add("2026_11_09_091512_create_users_table", createUsersTable.up, createUsersTable.down)
     migration.add(
-        "2026_12_02_000005_create_notifications_table",
+        "2026_11_09_094230_create_personal_access_tokens_table",
+        createPersonalAccessTokensTable.up,
+        createPersonalAccessTokensTable.down
+    )
+    migration.add("2026_11_10_140105_create_permissions_table", createPermissionsTable.up, createPermissionsTable.down)
+    migration.add("2026_11_10_140210_create_roles_table", createRolesTable.up, createRolesTable.down)
+    migration.add(
+        "2026_11_10_140330_create_permission_role_table",
+        createPermissionRoleTable.up,
+        createPermissionRoleTable.down
+    )
+    migration.add("2026_11_10_140445_create_role_user_table", createRoleUserTable.up, createRoleUserTable.down)
+    migration.add("2026_11_10_152020_define_permissions", definePermissions.up, definePermissions.down)
+    migration.add("2026_11_12_103000_create_teams_table", createTeamsTable.up, createTeamsTable.down)
+    migration.add("2026_11_12_103115_create_team_members_table", createTeamMembersTable.up, createTeamMembersTable.down)
+    migration.add("2026_11_13_161840_create_invitations_table", createInvitationsTable.up, createInvitationsTable.down)
+    migration.add("2026_11_16_090412_create_goals_table", createGoalsTable.up, createGoalsTable.down)
+    migration.add("2026_11_16_091005_create_boards_table", createBoardsTable.up, createBoardsTable.down)
+    migration.add("2026_11_16_091230_create_board_goal_table", createBoardGoalTable.up, createBoardGoalTable.down)
+    migration.add("2026_11_16_092045_create_sprints_table", createSprintsTable.up, createSprintsTable.down)
+    migration.add(
+        "2026_11_16_093500_create_board_columns_table",
+        createBoardColumnsTable.up,
+        createBoardColumnsTable.down
+    )
+    migration.add("2026_11_17_100230_create_tasks_table", createTasksTable.up, createTasksTable.down)
+    migration.add("2026_11_17_100815_create_task_user_table", createTaskUserTable.up, createTaskUserTable.down)
+    migration.add("2026_11_18_134500_create_tags_table", createTagsTable.up, createTagsTable.down)
+    migration.add("2026_11_18_134620_create_tag_task_table", createTagTaskTable.up, createTagTaskTable.down)
+    migration.add("2026_11_19_111005_create_comments_table", createCommentsTable.up, createCommentsTable.down)
+    migration.add("2026_11_20_145530_create_attachments_table", createAttachmentsTable.up, createAttachmentsTable.down)
+    migration.add("2026_11_20_152210_create_activities_table", createActivitiesTable.up, createActivitiesTable.down)
+    migration.add("2026_11_24_101500_create_webhooks_table", createWebhooksTable.up, createWebhooksTable.down)
+    migration.add(
+        "2026_11_24_101640_create_webhook_deliveries_table",
+        createWebhookDeliveriesTable.up,
+        createWebhookDeliveriesTable.down
+    )
+    migration.add(
+        "2026_11_26_163055_create_notifications_table",
         createNotificationsTable.up,
         createNotificationsTable.down
     )
-    migration.add("2026_12_06_000001_create_users_table", createUsersTable.up, createUsersTable.down)
-    migration.add("2026_12_06_000002_create_permission_tables", createPermissionTables.up, createPermissionTables.down)
-    migration.add("2026_12_06_000003_create_teams_tables", createTeamsTables.up, createTeamsTables.down)
-    migration.add("2026_12_06_000004_create_boards_tables", createBoardsTables.up, createBoardsTables.down)
-    migration.add("2026_12_06_000005_create_tasks_tables", createTasksTables.up, createTasksTables.down)
-    migration.add("2026_12_06_000006_create_webhooks_tables", createWebhooksTables.up, createWebhooksTables.down)
-    migration.add("2026_12_06_000007_define_permissions", definePermissions.up, definePermissions.down)
 }

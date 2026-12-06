@@ -1,0 +1,13 @@
+import "savy/database/schema"
+
+fn up(): void throws Exception {
+    schema.create("permissions", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.string("name").unique()
+        table.string("description").default("")
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("permissions")
+}

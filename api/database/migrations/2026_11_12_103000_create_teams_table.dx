@@ -1,0 +1,16 @@
+import "savy/database/schema"
+
+fn up(): void throws Exception {
+    schema.create("teams", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.string("name")
+        table.string("slug").unique()
+        table.foreignId("owner_id").constrained("users")
+        table.timestamps()
+        table.index(["owner_id"])
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("teams")
+}
