@@ -1,6 +1,8 @@
 # BridgeBoard
 
-Plan a team's work on boards, weeks and goals. BridgeBoard is a small, fast alternative to Jira: the API is one native binary written in [Dex](https://github.com/ensamuel7/dex) with the [Savy](https://github.com/ensamuel7/savy) framework, and the app is React.
+Plan a team's work on boards, weeks and goals. BridgeBoard is a small, fast alternative to Jira, and a showcase for [Savy](https://github.com/ensamuel7/savy), the first web framework built on [Dex](https://github.com/ensamuel7/dex).
+
+Savy uses most of Dex's standard library to give the structure and developer experience of Laravel: routes with gates, controllers, Eloquent-style models, repositories, migrations, queues, events, notifications and broadcasting, with Dex's syntax sugar on top. The API compiles to one native binary; the app is React.
 
 - **Teams and people.** Invitations by email, roles that hold permissions (Owner, Admin, Member and Viewer to start, plus your own), two-factor sign-in with an authenticator app and recovery codes.
 - **Boards.** Kanban columns with WIP limits; every change of status is confirmed and kept in the task's history with an optional note. Each board has its own key (`WEB-12`) and point scale.
@@ -35,10 +37,15 @@ cd .. && pnpm dev               # the app on :5173
 ## Layout
 
 ```
-api/                  the Savy app: routes, controllers, models, migrations
+api/                  the Savy app
+  routes/             every route, with the permission it needs: .can("tasks.update")
+  app/http/           controllers (input, validation, output) and resources (JSON shapes)
+  app/models/         reading: Eloquent-style models and their query scopes
+  app/repositories/   writing: each change with its rules, audit line and event
+  app/services/       reusable pieces: notifications, two-factor
   app/gates/          who may do what, asked by every route's .can()
   app/events/         one file per event, and events.dx: which listeners hear it
-  app/services/       work shared by more than one caller: tasks, teams, boards, goals, notifications
+  database/           one migration per table, and the demo seeder
 web/                  the React app: features/, components/ui/, lib/
 docs/API.md           the HTTP API, live events and webhooks
 Dockerfile            one image: the binary, the built app and the queue worker
