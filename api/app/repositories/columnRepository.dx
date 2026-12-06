@@ -51,7 +51,9 @@ fn delete(column: Column, by: User): void throws Exception {
 fn reorder(board: Board, ids: long[], by: User): Column[] throws Exception {
     DB.transaction(fn(): int {
         for (let i: int = 0; i < ids.len(); i++) {
-            Column.onBoard(board.id).where("id", ids[i]).update({ position: i })
+            Column.onBoard(board.id)
+                .where("id", ids[i])
+                .update({ position: i })
         }
 
         return ids.len()

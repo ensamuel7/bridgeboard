@@ -45,7 +45,10 @@ fn remove(team: Team, userId: long, by: User): void throws Exception {
     let leaving: Member = Member.findInTeam(team.id, userId)
     DB.transaction(fn(): int {
         permission.detach(userId, team.id)
-        return DB.table("team_members").where("team_id", team.id).where("user_id", userId).delete()
+        return DB.table("team_members")
+            .where("team_id", team.id)
+            .where("user_id", userId)
+            .delete()
     })
 
     let channels: string[] = live.channelsOf(team.id)

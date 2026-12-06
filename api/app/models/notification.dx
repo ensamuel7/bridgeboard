@@ -18,7 +18,9 @@ fn query(): builder.Query<Notification> {
 forward query()
 
 fn of(userId: long): builder.Query<Notification> throws Exception {
-    return query().where("notifiable_id", userId).latest()
+    return query()
+        .where("notifiable_id", userId)
+        .latest()
 }
 
 fn unread(userId: long): builder.Query<Notification> throws Exception {

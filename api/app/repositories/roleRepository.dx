@@ -39,7 +39,9 @@ fn update(role: permission.Role, changes: json.Value, grants: string[]?, by: Use
         permission.syncPermissions(role.id, grants)
     }
 
-    permission.roles().where("id", role.id).update(changes)
+    permission.roles()
+        .where("id", role.id)
+        .update(changes)
 
     let saved = permission.findRole(role.id)
     audit.record(

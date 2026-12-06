@@ -9,7 +9,7 @@ struct NotificationResource {
     createdAt: long
 }
 
-fn make(n: Notification.Notification): NotificationResource {
+fn make(n: Notification): NotificationResource {
     return NotificationResource {
         id: n.id,
         type: n.kind,

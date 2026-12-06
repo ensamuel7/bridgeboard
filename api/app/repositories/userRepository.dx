@@ -84,7 +84,9 @@ fn verifyEmail(email: string, verifyToken: string): bool throws Exception {
     let user: User = User.byEmail(email).firstOrFail()
     DB.transaction(fn(): int {
         User.updateOrFail(user.id, { emailVerifiedAt: dates.now() })
-        return DB.table("email_verification_tokens").where("email", email).delete()
+        return DB.table("email_verification_tokens")
+            .where("email", email)
+            .delete()
     })
 
     token.forget(user.id)
@@ -178,7 +180,9 @@ fn resetPassword(email: string, resetToken: string, password: string): bool thro
     DB.transaction(fn(): int {
         User.updateOrFail(user.id, { password: hash.make(password) })
         warden.revokeAll(user.id)
-        return DB.table("password_reset_tokens").where("email", email).delete()
+        return DB.table("password_reset_tokens")
+            .where("email", email)
+            .delete()
     })
 
     token.forget(user.id)

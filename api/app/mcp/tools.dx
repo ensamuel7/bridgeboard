@@ -118,7 +118,10 @@ fn call(me: User, name: string, args: json.Value): json.Value throws Exception {
         case "search_tasks": {
             let teamId: long = membership.authorize(me, "team", idOf(args, "teamId"), "view")
             let pattern: string = search.containing(args["text"].asString())
-            let found: Task[] = Task.inTeam(teamId).where("title ilike", pattern).limit(25).get()
+            let found: Task[] = Task.inTeam(teamId)
+                .where("title ilike", pattern)
+                .limit(25)
+                .get()
             return json.of(resource.collection(found, TaskResource.make))
         }
         case "get_task": {
@@ -171,7 +174,9 @@ private fn moveTask(me: User, args: json.Value): json.Value throws Exception {
     ensureValid(args, tasks.MoveByName {})
     let task: Task = Task.listed().findOrFail(idOf(args, "taskId"))
     let named: string = search.escaped(args["column"].asString())
-    let column: Column = Column.onBoard(task.boardId).where("name ilike", named).firstOrFail()
+    let column: Column = Column.onBoard(task.boardId)
+        .where("name ilike", named)
+        .firstOrFail()
     let position: double = num.toDouble(column.taskCount + 1) * 1024.0
     let note: string = "Moved by an assistant"
     if (args.has("note")) {

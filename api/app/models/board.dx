@@ -54,11 +54,17 @@ fn withColumns(): builder.Query<Board> throws Exception {
 }
 
 fn active(teamId: long): builder.Query<Board> throws Exception {
-    return query().where("team_id", teamId).whereNull("archived_at").orderBy("name")
+    return query()
+        .where("team_id", teamId)
+        .whereNull("archived_at")
+        .orderBy("name")
 }
 
 fn archived(teamId: long): builder.Query<Board> throws Exception {
-    return query().where("team_id", teamId).whereNotNull("archived_at").latest("archived_at")
+    return query()
+        .where("team_id", teamId)
+        .whereNotNull("archived_at")
+        .latest("archived_at")
 }
 
 fn opened(id: long): Board throws Exception {
@@ -69,7 +75,11 @@ fn opened(id: long): Board throws Exception {
 
 // except names the board being changed.
 fn keyTaken(teamId: long, key: string, except: long = 0): bool throws Exception {
-    return query().where("team_id", teamId).where("key", key).where("id !=", except).exists()
+    return query()
+        .where("team_id", teamId)
+        .where("key", key)
+        .where("id !=", except)
+        .exists()
 }
 
 // Takes the next task number for the board in one statement, so two tasks created at once never share a key.
@@ -81,5 +91,7 @@ fn nextNumber(boardId: long): long throws Exception {
 }
 
 fn teamOf(id: long): long throws Exception {
-    return query().select(["id", "team_id"]).findOrFail(id).teamId
+    return query()
+        .select(["id", "team_id"])
+        .findOrFail(id).teamId
 }

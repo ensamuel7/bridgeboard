@@ -31,7 +31,9 @@ fn byEmail(email: string): builder.Query<User> throws Exception {
 }
 
 fn credentials(email: string): Credentials? throws Exception {
-    return DB.model(Credentials {}, "users").where("email", email.trim().toLower()).first()
+    return DB.model(Credentials {}, "users")
+        .where("email", email.trim().toLower())
+        .first()
 }
 
 fn passwordMatches(userId: long, password: string): bool throws Exception {

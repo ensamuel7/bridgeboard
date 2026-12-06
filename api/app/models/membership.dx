@@ -30,7 +30,9 @@ fn query(): builder.Query<Membership> throws Exception {
 forward query()
 
 fn of(user: User): Membership[] throws Exception {
-    let teams: Membership[] = query().where("m.user_id", user.id).get()
+    let teams: Membership[] = query()
+        .where("m.user_id", user.id)
+        .get()
     for (let i: int = 0; i < teams.len(); i++) {
         teams[i].permissions = permission.permissionsOf(user.id, teams[i].id)
     }
@@ -39,7 +41,10 @@ fn of(user: User): Membership[] throws Exception {
 }
 
 fn find(user: User, teamId: long): Membership throws Exception {
-    let team: Membership = query().where("m.user_id", user.id).where("t.id", teamId).firstOrFail()
+    let team: Membership = query()
+        .where("m.user_id", user.id)
+        .where("t.id", teamId)
+        .firstOrFail()
     team.permissions = permission.permissionsOf(user.id, teamId)
     return team
 }

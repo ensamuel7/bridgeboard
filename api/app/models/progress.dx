@@ -1,7 +1,7 @@
-import "savy/database/query"
+import "savy/database/query" as "builder"
 
 // One subquery beside each row rather than a query per row.
-fn of<T>(q: query.Query<T>, tasks: string): query.Query<T> throws Exception {
+fn of<T>(q: builder.Query<T>, tasks: string): builder.Query<T> throws Exception {
     let counted: string = " FROM tasks t WHERE " + tasks + ")"
     return q.selectRaw("(SELECT count(*)" + counted + " as totalTasks")
         .selectRaw("(SELECT count(t.completed_at)" + counted + " as doneTasks")
@@ -11,7 +11,7 @@ fn of<T>(q: query.Query<T>, tasks: string): query.Query<T> throws Exception {
         )
 }
 
-fn none<T>(q: query.Query<T>): query.Query<T> throws Exception {
+fn none<T>(q: builder.Query<T>): builder.Query<T> throws Exception {
     return q.selectRaw("0 as totalTasks")
         .selectRaw("0 as doneTasks")
         .selectRaw("0 as totalPoints")

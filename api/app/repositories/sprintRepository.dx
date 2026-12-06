@@ -55,7 +55,9 @@ fn complete(sprint: Sprint, moveTo: long?, by: User): Sprint throws Exception {
         next = moveTo
     }
 
-    Task.where("sprint_id", sprint.id).whereNull("completed_at").update({ sprintId: next })
+    Task.where("sprint_id", sprint.id)
+        .whereNull("completed_at")
+        .update({ sprintId: next })
     Sprint.where("id", sprint.id).update({ completedAt: dates.now() })
 
     let completed: Sprint = Sprint.withProgress().findOrFail(sprint.id)

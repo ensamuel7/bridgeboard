@@ -29,9 +29,13 @@ fn withProgress(): builder.Query<Sprint> throws Exception {
 }
 
 fn inTeam(teamId: long): builder.Query<Sprint> throws Exception {
-    return withProgress().where("team_id", teamId).orderBy("starts_on")
+    return withProgress()
+        .where("team_id", teamId)
+        .orderBy("starts_on")
 }
 
 fn teamOf(id: long): long throws Exception {
-    return query().select(["id", "team_id"]).findOrFail(id).teamId
+    return query()
+        .select(["id", "team_id"])
+        .findOrFail(id).teamId
 }

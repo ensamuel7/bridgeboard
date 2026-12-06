@@ -41,7 +41,9 @@ fn withProgress(): builder.Query<Goal> throws Exception {
 }
 
 fn inTeam(teamId: long): builder.Query<Goal> throws Exception {
-    return withProgress().where("team_id", teamId).orderByRaw("target_on IS NULL, target_on, id")
+    return withProgress()
+        .where("team_id", teamId)
+        .orderByRaw("target_on IS NULL, target_on, id")
 }
 
 fn endingBetween(teamId: long, from: string, to: string): builder.Query<Goal> throws Exception {
@@ -49,5 +51,7 @@ fn endingBetween(teamId: long, from: string, to: string): builder.Query<Goal> th
 }
 
 fn teamOf(id: long): long throws Exception {
-    return query().select(["id", "team_id"]).findOrFail(id).teamId
+    return query()
+        .select(["id", "team_id"])
+        .findOrFail(id).teamId
 }

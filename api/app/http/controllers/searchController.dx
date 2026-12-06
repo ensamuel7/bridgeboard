@@ -26,19 +26,31 @@ fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
     let like: string = search.containing(q)
     let boards = concurrency.start(fn(): Board[] {
-        return Board.active(teamId).whereAny(["name ilike", "key ilike"], like).limit(5).get()
+        return Board.active(teamId)
+            .whereAny(["name ilike", "key ilike"], like)
+            .limit(5)
+            .get()
     })
     let tasks = concurrency.start(fn(): Task[] {
         return matchingTasks(teamId, q, like)
     })
     let members = concurrency.start(fn(): Member[] {
-        return Member.inTeam(teamId).whereAny(["u.name ilike", "u.email ilike"], like).limit(5).get()
+        return Member.inTeam(teamId)
+            .whereAny(["u.name ilike", "u.email ilike"], like)
+            .limit(5)
+            .get()
     })
     let goals = concurrency.start(fn(): Goal[] {
-        return Goal.inTeam(teamId).where("title ilike", like).limit(5).get()
+        return Goal.inTeam(teamId)
+            .where("title ilike", like)
+            .limit(5)
+            .get()
     })
     let sprints = concurrency.start(fn(): Sprint[] {
-        return Sprint.inTeam(teamId).where("name ilike", like).limit(5).get()
+        return Sprint.inTeam(teamId)
+            .where("name ilike", like)
+            .limit(5)
+            .get()
     })
 
     return response.ok({
@@ -61,5 +73,9 @@ private fn matchingTasks(teamId: long, q: string, like: string): Task[] throws E
         }
     }
 
-    return Task.inTeam(teamId).where("title ilike", like).orderBy("tasks.updated_at", "desc").limit(8).get()
+    return Task.inTeam(teamId)
+        .where("title ilike", like)
+        .orderBy("tasks.updated_at", "desc")
+        .limit(8)
+        .get()
 }

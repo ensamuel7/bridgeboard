@@ -68,7 +68,9 @@ fn delete(goal: Goal, by: User): void throws Exception {
 }
 
 private fn linkBoards(goal: Goal, boardIds: long[]): void throws Exception {
-    DB.table("board_goal").where("goal_id", goal.id).delete()
+    DB.table("board_goal")
+        .where("goal_id", goal.id)
+        .delete()
     foreach (boardIds as id) {
         let board: Board? = Board.find(id)
         response.abortIf(

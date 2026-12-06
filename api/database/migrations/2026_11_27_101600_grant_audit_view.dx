@@ -14,5 +14,7 @@ fn up(): void throws Exception {
 }
 
 fn down(): void throws Exception {
-    permission.permissions().where("name", "audit.view").delete()
+    permission.permissions()
+        .where("name", "audit.view")
+        .delete()
 }

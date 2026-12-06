@@ -27,5 +27,7 @@ fn relations(r: builder.Relations<AuditEntry>): void throws Exception {
 }
 
 fn inTeam(teamId: long): builder.Query<AuditEntry> throws Exception {
-    return query().where("team_id", teamId).orderBy("id", "desc")
+    return query()
+        .where("team_id", teamId)
+        .orderBy("id", "desc")
 }

@@ -44,7 +44,10 @@ fn register(): void {
     })
 
     // .can() checks app/gates/membership.dx against the team the URL names.
-    let api = route.guard(token.user).prefix("/api").middleware(limits()).authorizeWith(membership.check)
+    let api = route.guard(token.user)
+        .prefix("/api")
+        .middleware(limits())
+        .authorizeWith(membership.check)
 
     let me = api.prefix("/me")
     me.get("/", ProfileController.show)
@@ -72,7 +75,9 @@ fn register(): void {
 
     let team = api.prefix("/teams/:team")
     // Each analytics request runs nine queries over up to two years, so it gets a tighter limit.
-    team.middleware([rateLimiter.throttle(20, 60)]).get("/analytics", AnalyticsController.show).can("view")
+    team.middleware([rateLimiter.throttle(20, 60)])
+        .get("/analytics", AnalyticsController.show)
+        .can("view")
     team.get("/", TeamController.show).can("view")
     team.patch("/", TeamController.update).can("team.manage")
     team.delete("/", TeamController.destroy).can("team.manage")

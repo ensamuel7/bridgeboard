@@ -126,7 +126,9 @@ private fn ensureKeyFree(teamId: long, key: string, except: long = 0): void thro
 }
 
 private fn linkGoals(board: Board, goalIds: long[]): void throws Exception {
-    DB.table("board_goal").where("board_id", board.id).delete()
+    DB.table("board_goal")
+        .where("board_id", board.id)
+        .delete()
     foreach (goalIds as id) {
         let goal: Goal? = Goal.find(id)
         response.abortIf(goal == null || goal.teamId != board.teamId, 422, "There is no goal " + id + " in this team.")

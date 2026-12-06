@@ -28,7 +28,7 @@ struct Task {
     teamId: long
     boardKey: string
     boardName: string
-    assignees: Assignee.Assignee[] `db:"-"`
+    assignees: Assignee[] `db:"-"`
     tags: Tag[] `db:"-"`
     comments: Comment[] `db:"-"`
     attachments: Attachment[] `db:"-"`
@@ -78,7 +78,11 @@ fn replayed(boardId: long, clientId: string?, by: User): Task? throws Exception 
         return null
     }
 
-    return listed().where("board_id", boardId).where("created_by", by.id).where("client_id", clientId).first()
+    return listed()
+        .where("board_id", boardId)
+        .where("created_by", by.id)
+        .where("client_id", clientId)
+        .first()
 }
 
 fn forWeek(userId: long, week: dates.Week): builder.Query<Task> throws Exception {
@@ -94,7 +98,9 @@ fn forWeek(userId: long, week: dates.Week): builder.Query<Task> throws Exception
 }
 
 fn dueBetween(teamId: long, from: string, to: string): builder.Query<Task> throws Exception {
-    return inTeam(teamId).whereRaw("tasks.due_on BETWEEN :from AND :to", { from: from, to: to }).orderBy("due_on")
+    return inTeam(teamId)
+        .whereRaw("tasks.due_on BETWEEN :from AND :to", { from: from, to: to })
+        .orderBy("due_on")
 }
 
 fn firstOfEachColumn(boardId: long, perColumn: int): builder.Query<Task> throws Exception {
@@ -114,15 +120,21 @@ fn firstOfEachColumn(boardId: long, perColumn: int): builder.Query<Task> throws 
 }
 
 fn inColumn(columnId: long): builder.Query<Task> throws Exception {
-    return listed().where("column_id", columnId).orderBy("position")
+    return listed()
+        .where("column_id", columnId)
+        .orderBy("position")
 }
 
 fn byKey(teamId: long, key: string, number: long): builder.Query<Task> throws Exception {
-    return inTeam(teamId).where("b.key", key).where("number", number)
+    return inTeam(teamId)
+        .where("b.key", key)
+        .where("number", number)
 }
 
 fn inTeam(teamId: long): builder.Query<Task> throws Exception {
-    return listed().where("b.team_id", teamId).whereNull("b.archived_at")
+    return listed()
+        .where("b.team_id", teamId)
+        .whereNull("b.archived_at")
 }
 
 fn teamOf(id: long): long throws Exception {

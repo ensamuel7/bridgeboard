@@ -37,13 +37,17 @@ fn send(teamId: long, email: string, roleId: long, by: User): Invitation throws 
         ["role_id", "invited_by", "updated_at"]
     )
 
-    let made: Invitation = Invitation.inTeam(teamId).where("i.email", address).firstOrFail()
+    let made: Invitation = Invitation.inTeam(teamId)
+        .where("i.email", address)
+        .firstOrFail()
     audit.record("invitation.sent", team: teamId, subject: made.id, name: made.email, details: made.roleName, by: by)
     return made
 }
 
 fn revoke(invitation: Invitation, by: User): void throws Exception {
-    DB.table("invitations").where("id", invitation.id).delete()
+    DB.table("invitations")
+        .where("id", invitation.id)
+        .delete()
     audit.record("invitation.revoked", team: invitation.teamId, subject: invitation.id, name: invitation.email, by: by)
 }
 
@@ -54,7 +58,9 @@ fn accept(invitation: Invitation, by: User): void throws Exception {
 
     DB.transaction(fn(): int {
         MemberRepository.join(invitation.teamId, by.id, invitation.roleId)
-        return DB.table("invitations").where("id", invitation.id).delete()
+        return DB.table("invitations")
+            .where("id", invitation.id)
+            .delete()
     })
 
     audit.record(
@@ -69,5 +75,8 @@ fn accept(invitation: Invitation, by: User): void throws Exception {
 
 fn decline(token: string, by: User): void throws Exception {
     response.abortIf(by.emailVerifiedAt == null, 403, "Verify your email address before answering invitations.")
-    DB.table("invitations").where("token", token).where("email", by.email).delete()
+    DB.table("invitations")
+        .where("token", token)
+        .where("email", by.email)
+        .delete()
 }

@@ -7,7 +7,9 @@ import "@/app/models/notification" as "Notification"
 import "@/app/models/user" as "User"
 
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let recent: Notification.Notification[] = Notification.of(me.id).limit(50).get()
+    let recent: Notification[] = Notification.of(me.id)
+        .limit(50)
+        .get()
     let unread: long = Notification.unread(me.id).count()
     return response.ok({ unread: unread, items: resource.collection(recent, NotificationResource.make) })
 }

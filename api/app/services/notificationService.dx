@@ -52,5 +52,8 @@ private fn email(message: Message): mail.Message {
 }
 
 private fn escape(s: string): string {
-    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+    return s.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
 }

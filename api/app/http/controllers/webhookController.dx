@@ -41,7 +41,11 @@ fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception 
 }
 
 fn deliveries(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let recent = Webhook.deliveries().where("webhook_id", request.id(req, "webhook")).latest().limit(50).get()
+    let recent = Webhook.deliveries()
+        .where("webhook_id", request.id(req, "webhook"))
+        .latest()
+        .limit(50)
+        .get()
     return response.ok(resource.collection(recent, WebhookResource.delivery))
 }
 

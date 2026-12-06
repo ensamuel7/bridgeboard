@@ -232,7 +232,9 @@ private fn syncAssignees(task: Task, teamId: long, userIds: long[], primaryId: l
         primary = primaryId
     }
 
-    DB.table("task_user").where("task_id", task.id).delete()
+    DB.table("task_user")
+        .where("task_id", task.id)
+        .delete()
     foreach (userIds as userId) {
         response.abortUnless(Member.isMember(teamId, userId), 422, "Everyone assigned must be in the team.")
         DB.table("task_user").upsert(
@@ -243,7 +245,9 @@ private fn syncAssignees(task: Task, teamId: long, userIds: long[], primaryId: l
 }
 
 private fn syncTags(task: Task, teamId: long, tagIds: long[]): void throws Exception {
-    DB.table("tag_task").where("task_id", task.id).delete()
+    DB.table("tag_task")
+        .where("task_id", task.id)
+        .delete()
     foreach (tagIds as tagId) {
         let tag: Tag? = Tag.find(tagId)
         response.abortIf(tag == null || tag.teamId != teamId, 422, "There is no tag " + tagId + " in this team.")
@@ -265,7 +269,9 @@ private fn columnFor(board: Board, columnId: long?): Column throws Exception {
 }
 
 private fn bottomOf(column: Column): double throws Exception {
-    let last: Task? = Task.where("column_id", column.id).orderBy("position", "desc").first()
+    let last: Task? = Task.where("column_id", column.id)
+        .orderBy("position", "desc")
+        .first()
     if (last == null) {
         return 0
     }
