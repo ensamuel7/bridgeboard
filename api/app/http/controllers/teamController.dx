@@ -8,6 +8,7 @@ import "@/app/http/resources/teamResource" as "TeamResource"
 import "@/app/models/team" as "Team"
 import "@/app/models/user" as "User"
 import "@/app/services/teamService" as "TeamService"
+import "@/app/helpers/audit"
 
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let teams = TeamService.of(me)
@@ -37,7 +38,9 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     }
 
     let teamId: long = request.id(req, "team")
+    let before: Team = Team.findOrFail(teamId)
     Team.where("id", "=", "${teamId}").update({ name: input.data.name.trim() })
+    audit.record(teamId, me.id, "team.renamed", "team", teamId, input.data.name.trim(), details: "from " + before.name)
     let team = TeamService.membership(me, teamId)
     return response.ok(TeamResource.make(team))
 }

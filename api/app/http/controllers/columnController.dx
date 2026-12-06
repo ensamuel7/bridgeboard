@@ -13,6 +13,7 @@ import "@/app/models/column" as "Column"
 import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
 import "@/app/events/boardUpdated" as "BoardUpdated"
+import "@/app/helpers/audit"
 
 let editable: string[] = ["name", "color", "isDone", "requiresConfirmation", "wipLimit"]
 
@@ -57,7 +58,9 @@ fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception 
     response.abortIf(holding > 0, 409, "Move this column's tasks out before deleting it.")
 
     Column.where("id", "=", "${column.id}").delete()
-    changed(Board.findOrFail(column.boardId), me)
+    let board: Board = Board.findOrFail(column.boardId)
+    audit.record(board.teamId, me.id, "column.deleted", "column", column.id, column.name, details: board.name)
+    changed(board, me)
     return response.noContent()
 }
 

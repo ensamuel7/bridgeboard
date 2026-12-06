@@ -16,6 +16,10 @@ Dates are `YYYY-MM-DD`; timestamps are `YYYY-MM-DD HH:MM:SS` in UTC.
 
 `GET /api/config` (no token) answers `{ name, liveUrl }`: where the browser connects for live updates.
 
+## Audit log
+
+`GET /teams/:team/audit?page=&action=&user=&from=&to=` (needs `audit.view`, which Owners and Admins hold) answers a page of `{ id, action, subjectType, subjectId, subjectName, details, createdAt, user: { id, name, avatarColor } }`, newest first, 30 a page. The subject's name is kept, so a deleted board or task still reads. Actions: `team.renamed`, `member.joined`, `member.role_changed`, `member.removed`, `invitation.sent`, `invitation.revoked`, `role.created`, `role.updated`, `role.deleted`, `board.created`, `board.status_changed`, `board.archived`, `board.restored`, `column.deleted`, `task.deleted`, `sprint.created`, `sprint.completed`, `sprint.deleted`, `goal.created`, `goal.deleted`, `tag.deleted`, `webhook.created`, `webhook.deleted`.
+
 ## Search
 
 `GET /teams/:team/search?q=` (two characters or more) answers `{ boards, tasks, members, goals, sprints }`, a few of each whose name matches; a task key such as `WEB-12` finds that task.
@@ -77,7 +81,7 @@ Dates are `YYYY-MM-DD`; timestamps are `YYYY-MM-DD HH:MM:SS` in UTC.
 | PATCH | `/roles/:role` | `name?, description?, permissions?` | `Role` |
 | DELETE | `/roles/:role` | | 204 |
 
-Permissions: `team.manage`, `members.manage`, `roles.manage`, `boards.create`, `boards.manage`, `tasks.create`, `tasks.update`, `tasks.move`, `tasks.delete`, `comments.create`, `tags.manage`, `goals.manage`, `sprints.manage`, `webhooks.manage`. A role may hold `*` or `tasks.*`. Every team starts with Owner (`*`), Admin, Member and Viewer; the system roles cannot be deleted.
+Permissions: `team.manage`, `members.manage`, `roles.manage`, `boards.create`, `boards.manage`, `tasks.create`, `tasks.update`, `tasks.move`, `tasks.delete`, `comments.create`, `tags.manage`, `goals.manage`, `sprints.manage`, `webhooks.manage`, `audit.view`. A role may hold `*` or `tasks.*`. Every team starts with Owner (`*`), Admin, Member and Viewer; the system roles cannot be deleted.
 
 ## Boards and columns
 

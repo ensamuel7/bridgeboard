@@ -1,0 +1,26 @@
+import "@/app/models/auditEntry" as "AuditEntry"
+import "@/app/http/resources/userResource" as "UserResource"
+
+struct AuditResource {
+    id: long
+    action: string
+    subjectType: string
+    subjectId: long
+    subjectName: string
+    details: string
+    createdAt: string
+    user: UserResource.Person
+}
+
+fn make(e: AuditEntry): AuditResource {
+    return AuditResource {
+        id: e.id,
+        action: e.action,
+        subjectType: e.subjectType,
+        subjectId: e.subjectId,
+        subjectName: e.subjectName,
+        details: e.details,
+        createdAt: e.createdAt,
+        user: UserResource.person(e.user)
+    }
+}

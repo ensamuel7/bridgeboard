@@ -12,6 +12,7 @@ import "@/app/models/board" as "Board"
 import "@/app/models/user" as "User"
 import "@/app/services/boardService" as "BoardService"
 import "@/app/helpers/dates"
+import "@/app/helpers/audit"
 
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let teamId: long = request.id(req, "team")
@@ -42,6 +43,7 @@ fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     )
 
     let board: Board = BoardService.create(values)
+    audit.record(teamId, me.id, "board.created", "board", board.id, board.name)
     return response.created(BoardResource.make(board))
 }
 
@@ -73,6 +75,18 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     }
 
     let saved: Board = BoardService.update(board, changes, input.data.goalIds, request.has(req, "goalIds"))
+    if (saved.status != board.status) {
+        audit.record(
+            board.teamId,
+            me.id,
+            "board.status_changed",
+            "board",
+            board.id,
+            saved.name,
+            details: board.status + " to " + saved.status
+        )
+    }
+
     return response.ok(BoardResource.make(saved))
 }
 
@@ -82,12 +96,14 @@ fn restore(req: http.HttpRequest, me: User): http.HttpResponse throws Exception 
     Board.where("id", "=", "${boardId}").update({ archivedAt: null })
 
     let board: Board = BoardService.find(boardId)
+    audit.record(board.teamId, me.id, "board.restored", "board", board.id, board.name)
     return response.ok(BoardResource.make(board))
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let archivedAt: string = dates.now()
-    Board.where("id", "=", req.params.get("board")).update({ archivedAt: archivedAt })
+    let board: Board = Board.findOrFail(request.id(req, "board"))
+    Board.where("id", "=", "${board.id}").update({ archivedAt: dates.now() })
+    audit.record(board.teamId, me.id, "board.archived", "board", board.id, board.name)
     return response.noContent()
 }
 

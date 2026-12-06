@@ -4,6 +4,7 @@ import { addDays, parseDate, toIsoDate } from "@/lib/dates";
 import type { Goal, Sprint, Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { clickable } from "@/components/OpenHint";
 
 export type CalendarMode = "month" | "week";
 
@@ -37,9 +38,11 @@ function TaskChip({ task, color, onClick }: { task: Task; color: string; onClick
   return (
     <button
       onClick={onClick}
-      title={`${task.key} ${task.title}`}
+      title={`Open ${task.key}: ${task.title}`}
       className={cn(
-        "flex w-full items-center gap-1.5 truncate rounded-[5px] py-[3px] pr-1.5 pl-1 text-left text-[11.5px] leading-tight transition-colors hover:bg-accent",
+        "flex w-full items-center gap-1.5 truncate rounded-[5px] py-[3px] pr-1.5 pl-1 text-left text-[11.5px] leading-tight hover:bg-accent",
+        clickable,
+        "focus-visible:ring-offset-0",
         task.completedAt && "text-muted-foreground line-through decoration-muted-foreground/40",
       )}
     >
@@ -53,8 +56,8 @@ function GoalMarker({ goal, onClick }: { goal: Goal; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      title={`Goal ends: ${goal.title}`}
-      className="flex w-full items-center gap-1 truncate rounded-[5px] border px-1.5 py-[2px] text-left text-[11px] font-medium transition-colors hover:bg-muted"
+      title={`Open goal: ${goal.title}`}
+      className={cn("flex w-full items-center gap-1 truncate rounded-[5px] border px-1.5 py-[2px] text-left text-[11px] font-medium hover:bg-muted", clickable, "focus-visible:ring-offset-0")}
       style={{ borderColor: `${goal.color}66`, color: goal.color }}
     >
       <Flag className="size-3 shrink-0" style={{ fill: goal.color }} />

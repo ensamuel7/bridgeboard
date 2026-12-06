@@ -18,6 +18,7 @@ fn catalog(): string[] {
         "goals.manage",
         "sprints.manage",
         "webhooks.manage",
+        "audit.view",
         "*",
         "tasks.*",
         "boards.*"
@@ -38,7 +39,8 @@ fn createDefaults(teamId: long): permission.Role throws Exception {
             "tags.manage",
             "goals.manage",
             "sprints.manage",
-            "webhooks.manage"
+            "webhooks.manage",
+            "audit.view"
         ],
         teamId,
         "Runs the team day to day: people, roles, boards and integrations."

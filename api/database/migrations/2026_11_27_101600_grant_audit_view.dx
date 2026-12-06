@@ -1,0 +1,18 @@
+import "savy/auth/permission"
+
+// Teams made before the audit log gain it for their Admins; Owners hold every permission already.
+fn up(): void throws Exception {
+    permission.define(["audit.view"])
+    foreach (permission.roles().where("name", "=", "Admin").get() as admin) {
+        let role = permission.findRole(admin.id)
+        let grants: string[] = role.permissions
+        if (!grants.contains("audit.view")) {
+            grants.push("audit.view")
+            permission.syncPermissions(role.id, grants)
+        }
+    }
+}
+
+fn down(): void throws Exception {
+    permission.permissions().where("name", "=", "audit.view").delete()
+}

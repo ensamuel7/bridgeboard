@@ -9,6 +9,8 @@ import "@/app/http/requests/teams"
 import "@/app/http/resources/roleResource" as "RoleResource"
 import "@/app/models/user" as "User"
 import "@/app/helpers/roles"
+import "@/app/helpers/audit"
+import "savy/support/str" as "Str"
 
 fn permissions(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     return response.ok(permission.permissions().orderBy("name").get())
@@ -34,6 +36,7 @@ fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
         request.id(req, "team"),
         input.data.description
     )
+    audit.record(role.teamId, me.id, "role.created", "role", role.id, role.name)
     return response.created(RoleResource.make(role))
 }
 
@@ -62,6 +65,15 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     }
 
     let saved = permission.findRole(role.id)
+    audit.record(
+        role.teamId,
+        me.id,
+        "role.updated",
+        "role",
+        role.id,
+        saved.name,
+        details: Str.join(saved.permissions, ", ")
+    )
     return response.ok(RoleResource.make(saved))
 }
 
@@ -75,5 +87,6 @@ fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception 
     )
 
     permission.deleteRole(role.id)
+    audit.record(role.teamId, me.id, "role.deleted", "role", role.id, role.name)
     return response.noContent()
 }

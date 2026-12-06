@@ -13,6 +13,7 @@ import "@/app/http/resources/webhookResource" as "WebhookResource"
 import "@/app/jobs/deliverWebhook"
 import "@/app/models/webhook" as "Webhook"
 import "@/app/models/user" as "User"
+import "@/app/helpers/audit"
 
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let hooks: Webhook[] = Webhook.where("team_id", "=", req.params.get("team")).get()
@@ -37,6 +38,7 @@ fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
         isActive: true
     })
 
+    audit.record(hook.teamId, me.id, "webhook.created", "webhook", hook.id, hook.url)
     return response.created(WebhookResource.created(hook, secret))
 }
 
@@ -59,7 +61,9 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    Webhook.where("id", "=", req.params.get("webhook")).delete()
+    let hook: Webhook = Webhook.findOrFail(request.id(req, "webhook"))
+    Webhook.where("id", "=", "${hook.id}").delete()
+    audit.record(hook.teamId, me.id, "webhook.deleted", "webhook", hook.id, hook.url)
     return response.noContent()
 }
 

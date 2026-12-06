@@ -1,0 +1,22 @@
+import "savy/database/schema"
+
+fn up(): void throws Exception {
+    schema.create("audit_logs", fn(table: &schema.Blueprint): void {
+        table.id()
+        table.foreignId("team_id").constrained().cascadeOnDelete()
+        table.foreignId("user_id").constrained().cascadeOnDelete()
+        table.string("action", 40)
+        table.string("subject_type", 20)
+        table.bigInteger("subject_id").default("0")
+        table.string("subject_name").default("")
+        table.text("details").default("")
+        table.timestamp("created_at")
+        table.index(["team_id", "created_at"])
+        table.index(["team_id", "action"])
+        table.index(["user_id"])
+    })
+}
+
+fn down(): void throws Exception {
+    schema.dropIfExists("audit_logs")
+}

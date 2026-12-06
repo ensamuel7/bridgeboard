@@ -1,0 +1,31 @@
+import "savy/database/db" as "DB"
+import "savy/database/query" as "builder"
+import "savy/database/relation"
+import "@/app/models/user" as "User"
+
+struct AuditEntry {
+    id: long
+    teamId: long
+    userId: long
+    action: string
+    subjectType: string
+    subjectId: long
+    subjectName: string
+    details: string
+    createdAt: string
+    user: User? `db:"-"`
+}
+
+fn query(): builder.Query<AuditEntry> {
+    return DB.model(AuditEntry {}, "audit_logs").relations(relations)
+}
+
+forward query()
+
+fn relations(r: builder.Relations<AuditEntry>): void throws Exception {
+    relation.belongsTo(r, "user", User.query(), "user_id")
+}
+
+fn inTeam(teamId: long): builder.Query<AuditEntry> throws Exception {
+    return query().where("team_id", "=", "${teamId}").orderBy("id", "desc")
+}

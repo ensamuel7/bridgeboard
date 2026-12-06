@@ -1,22 +1,20 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
-import { CalendarRange, Check, CheckCircle2, Timer } from "lucide-react";
+import { CalendarRange, CheckCircle2, Timer } from "lucide-react";
 import { api } from "@/lib/api";
 import { addDays, formatShort, parseDate, toIsoDate } from "@/lib/dates";
 import { keys } from "@/lib/keys";
 import type { Board, Sprint, Task, Week } from "@/lib/types";
-import { cn, pluralize, stagger } from "@/lib/utils";
+import { cn, pluralize } from "@/lib/utils";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Tooltip } from "@/components/ui/tooltip";
-import { AvatarStack } from "@/components/AvatarStack";
 import { EmptyState } from "@/components/EmptyState";
 import { Page, PageBody } from "@/components/Page";
 import { PageHeader } from "@/components/PageHeader";
-import { PriorityIcon } from "@/components/PriorityIcon";
 import { PageLoading } from "@/components/Spinner";
 import { ProgressRing, StatCard, StatRow } from "@/components/StatCard";
 import { useBoards } from "@/features/boards/hooks";
+import { TaskRow } from "@/features/tasks/TaskRow";
 import { activeSprint, useSprints } from "@/features/sprints/hooks";
 import { useTeamId } from "@/features/teams/useCurrentTeam";
 
@@ -87,41 +85,6 @@ function dueLabel(task: Task) {
   return <span className={cn("w-14 shrink-0 text-right text-[12px] tabular", late ? "text-rose" : "text-muted-foreground")}>{task.dueOn === today() ? "Today" : formatShort(task.dueOn)}</span>;
 }
 
-function TaskRow({ task, board, grouping, onOpen, index }: { task: Task; board?: Board; grouping: Grouping; onOpen: () => void; index: number }) {
-  const done = !!task.completedAt;
-  const loud = task.priority === "urgent" || task.priority === "high";
-
-  return (
-    <li style={stagger(index)} className="animate-enter">
-      <button onClick={onOpen} className="group flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-muted/60">
-        <span className={cn("flex size-4 shrink-0 items-center justify-center rounded-full border", done ? "border-fern bg-fern text-white" : "border-input")}>
-          {done ? <Check className="size-2.5" strokeWidth={3.5} /> : null}
-        </span>
-        <span className="hidden w-16 shrink-0 text-[12px] tabular text-muted-foreground sm:block">{task.key}</span>
-        <span className={cn("min-w-0 flex-1 truncate text-[13.5px]", done && "text-muted-foreground line-through decoration-muted-foreground/40")}>{task.title}</span>
-        {loud && !done ? (
-          <Tooltip content={`${task.priority === "urgent" ? "Urgent" : "High"} priority`}>
-            <span className="inline-flex">
-              <PriorityIcon priority={task.priority} />
-            </span>
-          </Tooltip>
-        ) : null}
-        {grouping === "day" && board ? (
-          <span className="hidden max-w-36 shrink-0 items-center gap-1.5 truncate text-[12px] text-muted-foreground md:inline-flex">
-            <span className="size-2 shrink-0 rounded-[3px]" style={{ backgroundColor: board.color }} />
-            <span className="truncate">{board.name}</span>
-          </span>
-        ) : null}
-        {grouping === "board" ? dueLabel(task) : null}
-        <span className="w-7 shrink-0 text-right text-[12px] tabular text-muted-foreground">{task.points ?? ""}</span>
-        <span className="hidden w-14 shrink-0 justify-end sm:flex">
-          <AvatarStack people={task.assignees} max={2} />
-        </span>
-      </button>
-    </li>
-  );
-}
-
 function GroupBlock({ group, boards, grouping, onOpen }: { group: Group; boards: Board[]; grouping: Grouping; onOpen: (t: Task) => void }) {
   const points = group.tasks.reduce((n, t) => n + (t.points ?? 0), 0);
   const done = group.tasks.filter((t) => t.completedAt).length;
@@ -142,7 +105,14 @@ function GroupBlock({ group, boards, grouping, onOpen }: { group: Group; boards:
       ) : (
         <ul className="divide-y">
           {group.tasks.map((task, i) => (
-            <TaskRow key={task.id} task={task} index={i} board={boards.find((b) => b.id === task.boardId)} grouping={grouping} onOpen={() => onOpen(task)} />
+            <TaskRow
+              key={task.id}
+              task={task}
+              index={i}
+              board={grouping === "day" ? boards.find((b) => b.id === task.boardId) : undefined}
+              meta={grouping === "board" ? dueLabel(task) : undefined}
+              onOpen={() => onOpen(task)}
+            />
           ))}
         </ul>
       )}

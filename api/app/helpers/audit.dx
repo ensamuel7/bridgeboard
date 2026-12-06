@@ -1,0 +1,22 @@
+import "@/app/models/auditEntry" as "AuditEntry"
+
+// Keeps a line in the team's audit log. The subject's name is copied, so the line still reads after the subject is gone.
+fn record(
+    teamId: long,
+    by: long,
+    action: string,
+    subjectType: string,
+    subjectId: long,
+    subjectName: string,
+    details: string = ""
+): void throws Exception {
+    AuditEntry.create({
+        teamId: teamId,
+        userId: by,
+        action: action,
+        subjectType: subjectType,
+        subjectId: subjectId,
+        subjectName: subjectName,
+        details: details
+    })
+}

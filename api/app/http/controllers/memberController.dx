@@ -11,6 +11,7 @@ import "@/app/models/team" as "Team"
 import "@/app/models/user" as "User"
 import "@/app/helpers/roles"
 import "@/app/services/teamService" as "TeamService"
+import "@/app/helpers/audit"
 
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let members: Member[] = Member.inTeam(request.id(req, "team")).get()
@@ -30,7 +31,18 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     response.abortIf(userId == team.ownerId && role.name != "Owner", 409, "The team's owner keeps the Owner role.")
     response.abortUnless(Member.isMember(team.id, userId), 404)
 
+    let before: Member = Member.inTeam(team.id).where("m.user_id", "=", "${userId}").firstOrFail()
     permission.syncRole(userId, role.id, team.id)
+    audit.record(
+        team.id,
+        me.id,
+        "member.role_changed",
+        "member",
+        userId,
+        before.name,
+        details: before.roleName + " to " + role.name
+    )
+
     let member: Member = Member.inTeam(team.id).where("m.user_id", "=", "${userId}").firstOrFail()
     return response.ok(MemberResource.make(member))
 }
@@ -40,6 +52,8 @@ fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception 
     let userId: long = request.id(req, "user")
     response.abortIf(userId == team.ownerId, 409, "The team's owner cannot leave it. Delete the team instead.")
 
+    let leaving: Member = Member.inTeam(team.id).where("m.user_id", "=", "${userId}").firstOrFail()
     TeamService.leave(team.id, userId)
+    audit.record(team.id, me.id, "member.removed", "member", userId, leaving.name, details: leaving.email)
     return response.noContent()
 }

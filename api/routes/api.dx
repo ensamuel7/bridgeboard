@@ -28,6 +28,7 @@ import "@/app/http/controllers/configController" as "ConfigController"
 import "@/app/http/controllers/passwordResetController" as "PasswordResetController"
 import "@/app/http/controllers/mcpController" as "McpController"
 import "@/app/http/controllers/searchController" as "SearchController"
+import "@/app/http/controllers/auditController" as "AuditController"
 
 fn register(): void {
     route.get("/api/config", ConfigController.show)
@@ -88,6 +89,7 @@ fn register(): void {
     team.get("/calendar", CalendarController.show).can("view")
     team.get("/analytics", AnalyticsController.show).can("view")
     team.get("/search", SearchController.index).can("view")
+    team.get("/audit", AuditController.index).can("audit.view")
     team.get("/sprints", SprintController.index).can("view")
     team.post("/sprints", SprintController.store).can("sprints.manage")
     team.get("/webhooks", WebhookController.index).can("webhooks.manage")

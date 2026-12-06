@@ -21,6 +21,7 @@ import "@/app/events/taskMoved" as "TaskMoved"
 import "@/app/events/taskDeleted" as "TaskDeleted"
 import "@/app/events/taskAssigned" as "TaskAssigned"
 import "@/app/helpers/dates"
+import "@/app/helpers/audit"
 
 fn editable(): string[] {
     return ["title", "description", "priority", "points", "dueOn", "sprintId", "goalId"]
@@ -185,6 +186,14 @@ fn tag(task: Task, tagIds: long[], by: User): Task throws Exception {
 
 fn destroy(task: Task, by: User): void throws Exception {
     Task.where("id", "=", "${task.id}").delete()
+    audit.record(
+        task.teamId,
+        by.id,
+        "task.deleted",
+        "task",
+        task.id,
+        task.boardKey + "-" + task.number + " " + task.title
+    )
     TaskDeleted.dispatch(task, by)
 }
 

@@ -1,0 +1,34 @@
+import "http"
+import "savy/http/request"
+import "savy/http/response"
+import "savy/http/resource"
+import "@/app/http/resources/auditResource" as "AuditResource"
+import "@/app/models/auditEntry" as "AuditEntry"
+import "@/app/models/user" as "User"
+
+// The team's audit log, newest first, 30 lines a page: ?action=board.archived, ?user=, ?from= and ?to= narrow it.
+fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let entries = AuditEntry.inTeam(request.id(req, "team")).with(["user"])
+    let action: string = request.query(req, "action")
+    if (!action.isEmpty()) {
+        entries = entries.where("action", "=", action)
+    }
+
+    let userId: string = request.query(req, "user")
+    if (!userId.isEmpty()) {
+        entries = entries.where("user_id", "=", userId)
+    }
+
+    let from: string = request.query(req, "from")
+    if (!from.isEmpty()) {
+        entries = entries.where("created_at", ">=", from)
+    }
+
+    let to: string = request.query(req, "to")
+    if (!to.isEmpty()) {
+        entries = entries.where("created_at", "<", to + " 23:59:60")
+    }
+
+    let page = entries.paginate(req, 30)
+    return response.ok(resource.paginated(page, AuditResource.make))
+}

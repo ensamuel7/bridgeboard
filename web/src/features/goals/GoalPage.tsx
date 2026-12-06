@@ -16,7 +16,9 @@ import { Page, PageBody } from "@/components/Page";
 import { PermissionGate } from "@/components/PermissionGate";
 import { PageLoading } from "@/components/Spinner";
 import { Section } from "@/components/Section";
-import { TaskCard } from "@/features/tasks/TaskCard";
+import { TaskRow } from "@/features/tasks/TaskRow";
+import { clickable, OpenHint } from "@/components/OpenHint";
+import { cn } from "@/lib/utils";
 import { useBoards } from "@/features/boards/hooks";
 import { useDeleteGoal, useGoal } from "@/features/goals/hooks";
 import { GoalForm } from "@/features/goals/GoalForm";
@@ -68,9 +70,14 @@ export function GoalPage() {
               <ul className="divide-y">
                 {boards.map((b) => (
                   <li key={b.id}>
-                    <Link to={`/boards/${b.id}`} className="flex items-center gap-2 px-4 py-2.5 text-[13px] hover:bg-muted/50">
-                      <span className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-white tabular" style={{ backgroundColor: b.color }}>{b.key}</span>
-                      <span className="font-medium">{b.name}</span>
+                    <Link to={`/boards/${b.id}`} className={cn("flex items-center gap-3 px-4 py-2.5 text-[13px] hover:bg-muted/60", clickable, "focus-visible:ring-inset focus-visible:ring-offset-0")}>
+                      <span className="size-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: b.color }} />
+                      <span className="min-w-0 flex-1 truncate font-medium">{b.name}</span>
+                      <span className="text-[12px] tabular text-muted-foreground">{b.key}</span>
+                      <span className="hidden text-[12px] tabular text-muted-foreground sm:block">
+                        {b.openTasks} open, {b.doneTasks} done
+                      </span>
+                      <OpenHint label="Open board" />
                     </Link>
                   </li>
                 ))}
@@ -81,11 +88,11 @@ export function GoalPage() {
             {tasks.length === 0 ? (
               <p className="px-4 py-3 text-[13px] text-muted-foreground">No tasks yet. Pick this goal on a task to link it.</p>
             ) : (
-              <div className="grid gap-2 p-3 sm:grid-cols-2 lg:grid-cols-3">
-                {tasks.map((t) => (
-                  <TaskCard key={t.id} task={t} done={!!t.completedAt} className="cursor-pointer" onClick={() => navigate(`/boards/${t.boardId}?task=${t.id}`)} />
+              <ul className="divide-y">
+                {tasks.map((t, i) => (
+                  <TaskRow key={t.id} task={t} index={i} board={boards.find((b) => b.id === t.boardId)} onOpen={() => navigate(`/boards/${t.boardId}?task=${t.id}`)} />
                 ))}
-              </div>
+              </ul>
             )}
           </Section>
       </PageBody>

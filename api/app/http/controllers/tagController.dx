@@ -5,6 +5,7 @@ import "savy/validation/validator"
 import "@/app/http/requests/teams"
 import "@/app/models/tag" as "Tag"
 import "@/app/models/user" as "User"
+import "@/app/helpers/audit"
 
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     return response.ok(Tag.inTeam(request.id(req, "team")).get())
@@ -38,6 +39,8 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    Tag.where("id", "=", req.params.get("tag")).delete()
+    let tag: Tag = Tag.findOrFail(request.id(req, "tag"))
+    Tag.where("id", "=", "${tag.id}").delete()
+    audit.record(tag.teamId, me.id, "tag.deleted", "tag", tag.id, tag.name)
     return response.noContent()
 }

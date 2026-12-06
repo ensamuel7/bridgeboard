@@ -13,6 +13,7 @@ import "@/app/events/sprintUpdated" as "SprintUpdated"
 import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
 import "@/app/helpers/dates"
+import "@/app/helpers/audit"
 
 let editable: string[] = ["name", "goal", "startsOn", "endsOn"]
 
@@ -34,6 +35,7 @@ fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let values: json.Value = arr.merge(request.only(req, editable), { teamId: request.id(req, "team") })
     let sprint: Sprint = Sprint.create(values)
     SprintUpdated.dispatch(sprint, me)
+    audit.record(sprint.teamId, me.id, "sprint.created", "sprint", sprint.id, sprint.name)
     return response.created(SprintResource.make(sprint))
 }
 
@@ -76,6 +78,7 @@ fn complete(req: http.HttpRequest, me: User): http.HttpResponse throws Exception
 
     let completed: Sprint = Sprint.findOrFail(sprint.id)
     completed.progress = Sprint.progress(sprint.id)
+    audit.record(sprint.teamId, me.id, "sprint.completed", "sprint", sprint.id, sprint.name)
     SprintUpdated.dispatch(completed, me)
     return response.ok(SprintResource.make(completed))
 }
@@ -83,6 +86,7 @@ fn complete(req: http.HttpRequest, me: User): http.HttpResponse throws Exception
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let sprint: Sprint = Sprint.findOrFail(request.id(req, "sprint"))
     Sprint.where("id", "=", "${sprint.id}").delete()
+    audit.record(sprint.teamId, me.id, "sprint.deleted", "sprint", sprint.id, sprint.name)
     SprintUpdated.dispatch(sprint, me)
     return response.noContent()
 }
