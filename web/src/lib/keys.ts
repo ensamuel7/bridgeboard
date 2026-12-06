@@ -22,6 +22,7 @@ export const keys = {
   activity: (task: Id) => ["task", task, "activity"] as const,
   sprints: (team: Id) => ["team", team, "sprints"] as const,
   analytics: (team: Id, from = "", to = "") => ["team", team, "analytics", from, to] as const,
+  audit: (team: Id, filters: object) => ["team", team, "audit", filters] as const,
   search: (team: Id, q: string) => ["team", team, "search", q] as const,
   archivedBoards: (team: Id) => ["team", team, "boards", "archived"] as const,
   goal: (goal: Id) => ["goal", goal] as const,

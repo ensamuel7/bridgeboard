@@ -1,5 +1,7 @@
 import { session } from "@/lib/session";
 import type {
+  AuditEntry,
+  AuditFilters,
   SearchResults,
   BoardStatus,
   Analytics,
@@ -247,6 +249,15 @@ export const api = {
     removeRole: (role: Id) => del(`/roles/${role}`),
     permissions: () => get<PermissionInfo[]>("/permissions"),
     calendar: (team: Id, from: string, to: string) => get<Calendar>(`/teams/${team}/calendar?from=${from}&to=${to}`),
+    audit: (team: Id, page: number, f: AuditFilters) => {
+      const q = new URLSearchParams({ page: String(page) });
+
+      if (f.action) q.set("action", f.action);
+      if (f.user) q.set("user", String(f.user));
+      if (f.from) q.set("from", f.from);
+      if (f.to) q.set("to", f.to);
+      return get<Page<AuditEntry>>(`/teams/${team}/audit?${q}`);
+    },
     search: (team: Id, q: string) => get<SearchResults>(`/teams/${team}/search?q=${encodeURIComponent(q)}`),
     analytics: (team: Id, range?: { from: string; to: string }) =>
       get<Analytics>(`/teams/${team}/analytics${range ? `?from=${range.from}&to=${range.to}` : ""}`),

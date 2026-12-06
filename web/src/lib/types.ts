@@ -353,3 +353,21 @@ export interface SearchResults {
   goals: Goal[];
   sprints: Sprint[];
 }
+
+export interface AuditEntry {
+  id: Id;
+  action: string;
+  subjectType: string;
+  subjectId: Id;
+  subjectName: string;
+  details: string;
+  createdAt: string;
+  user: Person;
+}
+
+export interface AuditFilters {
+  action?: string;
+  user?: Id;
+  from?: string;
+  to?: string;
+}

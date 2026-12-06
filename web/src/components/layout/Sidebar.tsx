@@ -1,5 +1,5 @@
 import { NavLink, useLocation, useNavigate } from "react-router";
-import { BarChart3, CalendarDays, CalendarRange, Goal, KanbanSquare, LogOut, Menu, Moon, Settings, Sun, Timer, Users } from "lucide-react";
+import { BarChart3, ScrollText, CalendarDays, CalendarRange, Goal, KanbanSquare, LogOut, Menu, Moon, Settings, Sun, Timer, Users } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
@@ -14,6 +14,7 @@ import { useMe } from "@/features/auth/useMe";
 import { useBoards } from "@/features/boards/hooks";
 import { useCurrentTeam, useTeamId } from "@/features/teams/useCurrentTeam";
 import { BrandMark } from "@/components/BrandMark";
+import { PermissionGate } from "@/components/PermissionGate";
 import { TeamSwitcher } from "@/components/layout/TeamSwitcher";
 import { SyncIndicator } from "@/components/layout/SyncIndicator";
 
@@ -121,6 +122,9 @@ function SidebarContent() {
           {nav.map((item) => (
             <NavItem key={item.to} {...item} />
           ))}
+          <PermissionGate permission="audit.view">
+            <NavItem to="/audit" label="Audit log" icon={ScrollText} />
+          </PermissionGate>
         </div>
         <BoardLinks />
       </nav>

@@ -14,7 +14,8 @@ export type Permission =
   | "tags.manage"
   | "goals.manage"
   | "sprints.manage"
-  | "webhooks.manage";
+  | "webhooks.manage"
+  | "audit.view";
 
 export function allows(granted: string[], ability: string): boolean {
   return granted.some((g) => g === "*" || g === ability || (g.endsWith(".*") && ability.startsWith(g.slice(0, -1))));

@@ -12,6 +12,7 @@ import { GoalsPage } from "@/features/goals/GoalsPage";
 import { GoalPage } from "@/features/goals/GoalPage";
 import { SprintsPage } from "@/features/sprints/SprintsPage";
 import { AnalyticsPage } from "@/features/analytics/AnalyticsPage";
+import { AuditPage } from "@/features/audit/AuditPage";
 import { WeekPage } from "@/features/week/WeekPage";
 import { TeamPage } from "@/features/teams/TeamPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
@@ -37,6 +38,7 @@ export const router = createBrowserRouter([
       { path: "/sprints", element: <SprintsPage /> },
       { path: "/goals", element: <GoalsPage /> },
       { path: "/analytics", element: <AnalyticsPage /> },
+      { path: "/audit", element: <AuditPage /> },
       { path: "/goals/:goalId", element: <GoalPage /> },
       { path: "/team", element: <Navigate to="/team/members" replace /> },
       { path: "/team/:tab", element: <TeamPage /> },
