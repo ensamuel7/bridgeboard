@@ -11,9 +11,8 @@ import "@/app/guards/token"
 
 struct Secrets {
     email: string
-    twoFactorSecret: string
-    twoFactorRecoveryCodes: string
-    twoFactorLastStep: long
+    twoFactorSecret: string?
+    twoFactorRecoveryCodes: string?
 }
 
 // Starts two-factor for a user: a new secret, kept encrypted, which signs nothing in until a code from it is confirmed.
@@ -75,12 +74,12 @@ fn verify(userId: long, code: string): bool throws Exception {
         return false
     }
 
-    let stored: Secrets = secrets(userId)
-    if (stored.twoFactorSecret.isEmpty()) {
+    let sealed: string? = secrets(userId).twoFactorSecret
+    if (sealed == null) {
         return false
     }
 
-    let secret: string = crypt.decrypt(stored.twoFactorSecret)
+    let secret: string = crypt.decrypt(sealed)
     let now: long = time.unixNow()
     for (let offset: long = -1; offset <= 1; offset++) {
         let at: long = now + offset * 30
@@ -102,11 +101,12 @@ fn useRecoveryCode(userId: long, code: string): bool throws Exception {
 
     for (let attempt: int = 0; attempt < 3; attempt++) {
         let stored: Secrets = secrets(userId)
-        if (stored.twoFactorRecoveryCodes.isEmpty()) {
+        let sealed: string? = stored.twoFactorRecoveryCodes
+        if (sealed == null) {
             return false
         }
 
-        let codes: string[] = codesOf(crypt.decrypt(stored.twoFactorRecoveryCodes))
+        let codes: string[] = codesOf(crypt.decrypt(sealed))
         if (!codes.contains(given)) {
             return false
         }
@@ -119,7 +119,7 @@ fn useRecoveryCode(userId: long, code: string): bool throws Exception {
         }
 
         let spent: int = users(userId)
-            .where("two_factor_recovery_codes", "=", stored.twoFactorRecoveryCodes)
+            .where("two_factor_recovery_codes", sealed)
             .update({ twoFactorRecoveryCodes: crypt.encrypt(json.encode(left)) })
         if (spent == 1) {
             token.forget(userId)
@@ -132,7 +132,7 @@ fn useRecoveryCode(userId: long, code: string): bool throws Exception {
 
 private fn takeStep(userId: long, step: long): bool throws Exception {
     let taken: int = users(userId)
-        .whereRaw("(two_factor_last_step IS NULL OR two_factor_last_step < ?)", ["${step}"])
+        .whereRaw("(two_factor_last_step IS NULL OR two_factor_last_step < :step)", { step: step })
         .update({ twoFactorLastStep: step })
     return taken == 1
 }
@@ -152,5 +152,5 @@ private fn secrets(userId: long): Secrets throws Exception {
 }
 
 private fn users(userId: long): builder.Table throws Exception {
-    return DB.table("users").where("id", "=", "${userId}")
+    return DB.table("users").where("id", userId)
 }

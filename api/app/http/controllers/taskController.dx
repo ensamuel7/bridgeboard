@@ -9,47 +9,49 @@ import "@/app/models/board" as "Board"
 import "@/app/models/column" as "Column"
 import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
-import "@/app/services/taskService" as "TaskService"
+import "@/app/repositories/taskRepository" as "TaskRepository"
 
-// A task sent again with a clientId already seen, as an offline client replaying its queue does, comes back as it is rather than twice.
+// A task sent again with a clientId already seen, as an offline client replaying its queue does, comes back as it is
+// rather than twice.
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, tasks.SaveTask {})
 
     let board: Board = Board.findOrFail(request.id(req, "board"))
-    let seen: Task? = Task.replayed(board.id, input.clientId, me.id)
+    let seen: Task? = Task.replayed(board.id, input.clientId, me)
     if (seen != null) {
         return response.ok(TaskResource.make(seen))
     }
 
-    let task: Task = TaskService.create(board, input, request.only(req, TaskService.optional()), me)
+    let task: Task = TaskRepository.create(board, newTask(input), me)
     return response.created(TaskResource.make(task))
 }
 
 fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let task: Task = Task.listed().with(["comments.author", "attachments.uploader"]).findOrFail(request.id(req, "task"))
+    let task: Task = Task.detailed().findOrFail(request.id(req, "task"))
     return response.ok(TaskDetailResource.make(task))
 }
 
 fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     validator.validate(req, tasks.EditTask {})
 
-    let task: Task = TaskService.find(request.id(req, "task"))
-    let changes = request.only(req, TaskService.editable())
-    let updated: Task = TaskService.update(task, changes, me)
+    let task: Task = Task.listed().findOrFail(request.id(req, "task"))
+    let changes = request.only(req, TaskRepository.editable())
+    let updated: Task = TaskRepository.update(task, changes, me)
     return response.ok(TaskResource.make(updated))
 }
 
-// A column that asks for confirmation answers 409 until the move says it was confirmed, so a client shows the question first.
+// A column that asks for confirmation answers 409 until the move says it was confirmed, so a client shows the question
+// first.
 fn move(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, tasks.Move {})
 
-    let task: Task = TaskService.find(request.id(req, "task"))
+    let task: Task = Task.listed().findOrFail(request.id(req, "task"))
     let column: Column? = Column.find(input.columnId)
     if (column == null || column.boardId != task.boardId) {
         validator.reject("columnId", "That column is not on this task's board.")
     }
 
-    if (TaskService.needsConfirmation(task, column, input.confirmed)) {
+    if (TaskRepository.needsConfirmation(task, column, input.confirmed)) {
         return response.send(
             409,
             {
@@ -60,28 +62,45 @@ fn move(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
         )
     }
 
-    let moved: Task = TaskService.move(task, column, input.position, input.note, me)
+    let moved: Task = TaskRepository.move(task, column, input.position, input.note, me)
     return response.ok(TaskResource.make(moved))
 }
 
 fn assign(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, tasks.Assign {})
 
-    let task: Task = TaskService.find(request.id(req, "task"))
-    let assigned: Task = TaskService.assign(task, input.userIds, input.primaryId, me)
+    let task: Task = Task.listed().findOrFail(request.id(req, "task"))
+    let assigned: Task = TaskRepository.assign(task, input.userIds, input.primaryId, me)
     return response.ok(TaskResource.make(assigned))
 }
 
 fn tag(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, tasks.Tagging {})
 
-    let task: Task = TaskService.find(request.id(req, "task"))
-    let tagged: Task = TaskService.tag(task, input.tagIds, me)
+    let task: Task = Task.listed().findOrFail(request.id(req, "task"))
+    let tagged: Task = TaskRepository.tag(task, input.tagIds, me)
     return response.ok(TaskResource.make(tagged))
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let task: Task = TaskService.find(request.id(req, "task"))
-    TaskService.delete(task, me)
+    let task: Task = Task.listed().findOrFail(request.id(req, "task"))
+    TaskRepository.delete(task, me)
     return response.noContent()
+}
+
+private fn newTask(input: tasks.SaveTask): TaskRepository.NewTask {
+    return TaskRepository.NewTask {
+        title: input.title,
+        columnId: input.columnId,
+        clientId: input.clientId,
+        description: input.description,
+        priority: input.priority,
+        points: input.points,
+        dueOn: input.dueOn,
+        sprintId: input.sprintId,
+        goalId: input.goalId,
+        assigneeIds: input.assigneeIds,
+        primaryId: input.primaryId,
+        tagIds: input.tagIds
+    }
 }

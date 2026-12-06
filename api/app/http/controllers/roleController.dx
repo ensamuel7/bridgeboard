@@ -7,7 +7,7 @@ import "savy/validation/validator"
 import "@/app/http/requests/teams"
 import "@/app/http/resources/roleResource" as "RoleResource"
 import "@/app/models/user" as "User"
-import "@/app/services/roleService" as "RoleService"
+import "@/app/repositories/roleRepository" as "RoleRepository"
 
 fn permissions(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     return response.ok(permission.permissions().orderBy("name").get())
@@ -21,7 +21,7 @@ fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.SaveRole {})
 
-    let role = RoleService.create(
+    let role = RoleRepository.create(
         request.id(req, "team"),
         name: input.name,
         grants: input.permissions,
@@ -40,12 +40,12 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     }
 
     let role = permission.findRole(request.id(req, "role"))
-    let saved = RoleService.update(role, request.only(req, ["name", "description"]), grants, me)
+    let saved = RoleRepository.update(role, request.only(req, ["name", "description"]), grants, me)
     return response.ok(RoleResource.make(saved))
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let role = permission.findRole(request.id(req, "role"))
-    RoleService.delete(role, me)
+    RoleRepository.delete(role, me)
     return response.noContent()
 }

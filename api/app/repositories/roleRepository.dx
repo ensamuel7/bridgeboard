@@ -19,11 +19,12 @@ fn create(
     roles.ensureGrantable(by.id, teamId, grants)
 
     let role = permission.createRole(name.trim(), grants, teamId, description)
-    audit.record(role.teamId, by.id, "role.created", "role", role.id, role.name)
+    audit.record("role.created", team: role.teamId, subject: role.id, name: role.name, by: by)
     return role
 }
 
-// Owner never changes, so a team can never lock itself out. The other built-in roles can take different permissions but keep their names. Grants left null keep the role's permissions.
+// Owner never changes, so a team can never lock itself out. The other built-in roles can take different permissions
+// but keep their names. Grants left null keep the role's permissions.
 fn update(role: permission.Role, changes: json.Value, grants: string[]?, by: User): permission.Role throws Exception {
     response.abortIf(role.name == "Owner", 409, "The Owner role cannot be changed.")
     roles.ensureNotOwnRole(by.id, role)
@@ -39,19 +40,16 @@ fn update(role: permission.Role, changes: json.Value, grants: string[]?, by: Use
         permission.syncPermissions(role.id, grants)
     }
 
-    if (changes.keys().len() > 0) {
-        permission.roles().where("id", "=", "${role.id}").update(changes)
-    }
+    permission.roles().where("id", role.id).update(changes)
 
     let saved = permission.findRole(role.id)
     audit.record(
-        role.teamId,
-        by.id,
         "role.updated",
-        "role",
-        role.id,
-        saved.name,
-        details: Str.join(saved.permissions, ", ")
+        team: role.teamId,
+        subject: role.id,
+        name: saved.name,
+        details: Str.join(saved.permissions, ", "),
+        by: by
     )
     return saved
 }
@@ -59,11 +57,11 @@ fn update(role: permission.Role, changes: json.Value, grants: string[]?, by: Use
 fn delete(role: permission.Role, by: User): void throws Exception {
     response.abortIf(roles.isSystem(role.name), 409, "Built-in roles cannot be deleted.")
     response.abortIf(
-        DB.table("role_user").where("role_id", "=", "${role.id}").exists(),
+        DB.table("role_user").where("role_id", role.id).exists(),
         409,
         "Give the people with this role another one first."
     )
 
     permission.deleteRole(role.id)
-    audit.record(role.teamId, by.id, "role.deleted", "role", role.id, role.name)
+    audit.record("role.deleted", team: role.teamId, subject: role.id, name: role.name, by: by)
 }

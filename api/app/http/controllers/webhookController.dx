@@ -7,52 +7,52 @@ import "@/app/http/requests/teams"
 import "@/app/http/resources/webhookResource" as "WebhookResource"
 import "@/app/models/webhook" as "Webhook"
 import "@/app/models/user" as "User"
-import "@/app/services/webhookService" as "WebhookService"
+import "@/app/repositories/webhookRepository" as "WebhookRepository"
 
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let hooks: Webhook[] = Webhook.where("team_id", "=", req.params.get("team")).get()
+    let hooks: Webhook[] = Webhook.inTeam(request.id(req, "team")).get()
     return response.ok(resource.collection(hooks, WebhookResource.make))
 }
 
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.SaveWebhook {})
 
-    let made: WebhookService.NewWebhook = WebhookService.create(request.id(req, "team"), input.url, input.events, me)
+    let made: WebhookRepository.Created = WebhookRepository.create(request.id(req, "team"), input.url, input.events, me)
     return response.created(WebhookResource.created(made.hook, made.secret))
 }
 
 fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.EditWebhook {})
 
+    let events: string[]? = null
+    if (request.has(req, "events")) {
+        events = input.events
+    }
+
     let hook: Webhook = Webhook.findOrFail(request.id(req, "webhook"))
-    let saved: Webhook = WebhookService.update(
-        hook,
-        request.only(req, ["url", "isActive"]),
-        input.events,
-        replaceEvents: request.has(req, "events")
-    )
+    let saved: Webhook = WebhookRepository.update(hook, request.only(req, ["url", "isActive"]), events)
     return response.ok(WebhookResource.make(saved))
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let hook: Webhook = Webhook.findOrFail(request.id(req, "webhook"))
-    WebhookService.delete(hook, me)
+    WebhookRepository.delete(hook, me)
     return response.noContent()
 }
 
 fn deliveries(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let recent = Webhook.deliveries().where("webhook_id", "=", req.params.get("webhook")).latest().limit(50).get()
+    let recent = Webhook.deliveries().where("webhook_id", request.id(req, "webhook")).latest().limit(50).get()
     return response.ok(resource.collection(recent, WebhookResource.delivery))
 }
 
 fn ping(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let hook: Webhook = Webhook.findOrFail(request.id(req, "webhook"))
-    let sent: Webhook.Delivery = WebhookService.ping(hook)
+    let sent: Webhook.Delivery = WebhookRepository.ping(hook)
     return response.ok(WebhookResource.delivery(sent))
 }
 
 fn rotateSecret(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let hook: Webhook = Webhook.findOrFail(request.id(req, "webhook"))
-    let rotated: WebhookService.NewWebhook = WebhookService.rotateSecret(hook, me)
+    let rotated: WebhookRepository.Created = WebhookRepository.rotateSecret(hook, me)
     return response.ok(WebhookResource.created(rotated.hook, rotated.secret))
 }

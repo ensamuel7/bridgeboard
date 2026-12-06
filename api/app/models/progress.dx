@@ -1,0 +1,22 @@
+import "savy/database/query"
+
+// The totals a goal's or a sprint's progress is read from, for the tasks the condition picks, as one subquery a total
+// beside each row rather than a query per row. The struct holds them as totalTasks, doneTasks, totalPoints and
+// donePoints.
+fn of<T>(q: query.Query<T>, tasks: string): query.Query<T> throws Exception {
+    let counted: string = " FROM tasks t WHERE " + tasks + ")"
+    return q.selectRaw("(SELECT count(*)" + counted + " as totalTasks")
+        .selectRaw("(SELECT count(t.completed_at)" + counted + " as doneTasks")
+        .selectRaw("(SELECT COALESCE(sum(t.points), 0)" + counted + " as totalPoints")
+        .selectRaw(
+            "(SELECT COALESCE(sum(t.points) FILTER (WHERE t.completed_at IS NOT NULL), 0)" + counted + " as donePoints"
+        )
+}
+
+// The same fields read as zero, for a query that does not ask for progress.
+fn none<T>(q: query.Query<T>): query.Query<T> throws Exception {
+    return q.selectRaw("0 as totalTasks")
+        .selectRaw("0 as doneTasks")
+        .selectRaw("0 as totalPoints")
+        .selectRaw("0 as donePoints")
+}

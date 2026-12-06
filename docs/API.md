@@ -158,7 +158,7 @@ A sprint belongs to the team, across its boards. `status` is `planned` before it
 | GET | `/goals/:goal` | | `Goal` with `boards` and `tasks` |
 | PATCH | `/goals/:goal` | same fields | `Goal` |
 | DELETE | `/goals/:goal` | | 204 |
-| GET | `/teams/:team/calendar?from=&to=` | | `{ tasks: Task[], goals: Goal[] }`: tasks due, and goals ending, in the range |
+| GET | `/teams/:team/calendar?from=&to=` | | `{ tasks: Task[], goals: Goal[] }`: tasks due, and goals ending, in the range (this month by default; 422 for a date that is not real) |
 
 A goal's `status` is `on_track`, `at_risk`, `off_track` or `done`. Its progress counts the tasks linked to it directly and every task on its boards.
 
@@ -211,13 +211,13 @@ Task       { id, boardId, columnId, number, key, title, priority, points, positi
              goalId, completedAt, createdBy, createdAt, updatedAt, commentCount, attachmentCount,
              assignees: { userId, name, avatarColor, isPrimary }[], tags: Tag[] }
 TaskDetail Task & { description, boardName, comments: Comment[], attachments: Attachment[] }   (history: GET /tasks/:task/activity)
-Sprint     { id, teamId, name, goal, startsOn, endsOn, status, completedAt, progress: { totalTasks, doneTasks, totalPoints, donePoints } }
+Sprint     { id, teamId, name, goal, startsOn, endsOn, status, completedAt, progress: Progress }
 Comment    { id, taskId, body, createdAt, author: { id, name, avatarColor } }
 Attachment { id, taskId, name, mime, size, createdAt, uploader: { id, name } }
 Activity   { id, kind, field, before, after, note, createdAt, user: { id, name, avatarColor } }
 Tag        { id, teamId, name, color }
-Goal       { id, teamId, title, description, status, targetOn, color, ownerId, boardIds: number[],
-             progress: { totalTasks, doneTasks, totalPoints, donePoints, percent } }
+Goal       { id, teamId, title, description, status, targetOn, color, ownerId, boardIds: number[], progress: Progress }
+Progress   { totalTasks, doneTasks, totalPoints, donePoints, percent }   (percent of points when the tasks are estimated, else of tasks)
 Webhook    { id, teamId, url, events: string[], isActive, createdAt, secret? }
 Delivery   { id, event, statusCode, durationMs, attempt, error, createdAt }
 Notification { id, type: "TaskAssigned" | "TaskCommented" | "TaskMoved", data: { title, body, taskId, boardId }, readAt, createdAt }

@@ -1,3 +1,4 @@
+import "fmt"
 import "http"
 import "str"
 import "savy/broadcasting/broadcast"
@@ -14,6 +15,7 @@ fn register(): void {
             let board: Board? = Board.find(str.toLong(params[0]))
             return me != null && board != null && Member.isMember(board.teamId, me.id)
         } catch (e: Exception) {
+            fmt.println("  [channels] " + e.message)
             return false
         }
     })
@@ -23,6 +25,7 @@ fn register(): void {
             let me: User? = token.user(req)
             return me != null && Member.isMember(str.toLong(params[0]), me.id)
         } catch (e: Exception) {
+            fmt.println("  [channels] " + e.message)
             return false
         }
     })
@@ -32,6 +35,7 @@ fn register(): void {
             let me: User? = token.user(req)
             return me != null && "${me.id}" == params[0]
         } catch (e: Exception) {
+            fmt.println("  [channels] " + e.message)
             return false
         }
     })

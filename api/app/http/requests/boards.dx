@@ -55,5 +55,5 @@ struct EditSprint {
 }
 
 struct CompleteSprint {
-    moveTo: long `validate:"nullable|integer"`
+    moveTo: long? `validate:"nullable|integer"`
 }

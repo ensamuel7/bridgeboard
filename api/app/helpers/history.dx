@@ -1,14 +1,23 @@
 import "@/app/models/activity" as "Activity"
+import "@/app/models/user" as "User"
 
 // One line of a task's history. Values are kept as text, as they were shown.
 fn record(
     taskId: long,
-    by: long,
     kind: string,
+    by: User,
     field: string = "",
     before: string = "",
     after: string = "",
     note: string = ""
 ): void throws Exception {
-    Activity.create({ taskId: taskId, userId: by, kind: kind, field: field, before: before, after: after, note: note })
+    Activity.create({
+        taskId: taskId,
+        userId: by.id,
+        kind: kind,
+        field: field,
+        before: before,
+        after: after,
+        note: note
+    })
 }

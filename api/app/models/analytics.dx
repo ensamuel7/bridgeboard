@@ -1,3 +1,4 @@
+import "json"
 import "savy/database/db" as "DB"
 
 struct Range {
@@ -36,7 +37,8 @@ struct Load {
     openPoints: long
 }
 
-// How long work took somewhere: tasks finished there in the range, and the average and longest days from created to done.
+// How long work took somewhere: tasks finished there in the range, and the average and longest days from created to
+// done.
 struct Duration {
     label: string
     tasks: long
@@ -57,8 +59,24 @@ struct SlowTask {
 fn totals(r: Range): Totals throws Exception {
     let found: Totals? = DB.selectOne(
         Totals {},
-        "SELECT count(*) FILTER (WHERE t.completed_at IS NULL) AS open_tasks, COALESCE(sum(t.points) FILTER (WHERE t.completed_at IS NULL), 0) AS open_points, count(*) FILTER (WHERE t.completed_at::date BETWEEN ?::date AND ?::date) AS done_tasks, COALESCE(sum(t.points) FILTER (WHERE t.completed_at::date BETWEEN ?::date AND ?::date), 0) AS done_points, count(*) FILTER (WHERE t.created_at::date BETWEEN ?::date AND ?::date) AS created_tasks, count(*) FILTER (WHERE t.completed_at IS NULL AND t.due_on < CURRENT_DATE) AS overdue, COALESCE(avg(EXTRACT(EPOCH FROM t.completed_at - t.created_at) / 86400) FILTER (WHERE t.completed_at::date BETWEEN ?::date AND ?::date), 0) AS cycle_days FROM tasks t JOIN boards b ON b.id = t.board_id WHERE b.team_id = ? AND b.archived_at IS NULL",
-        [r.from, r.to, r.from, r.to, r.from, r.to, r.from, r.to, "${r.teamId}"]
+        `SELECT count(*) FILTER (WHERE t.completed_at IS NULL) AS open_tasks,
+                COALESCE(sum(t.points) FILTER (WHERE t.completed_at IS NULL), 0) AS open_points,
+                count(*) FILTER (WHERE t.completed_at::date BETWEEN :from::date AND :to::date) AS done_tasks,
+                COALESCE(
+                    sum(t.points) FILTER (WHERE t.completed_at::date BETWEEN :from::date AND :to::date),
+                    0
+                ) AS done_points,
+                count(*) FILTER (WHERE t.created_at::date BETWEEN :from::date AND :to::date) AS created_tasks,
+                count(*) FILTER (WHERE t.completed_at IS NULL AND t.due_on < CURRENT_DATE) AS overdue,
+                COALESCE(
+                    avg(EXTRACT(EPOCH FROM t.completed_at - t.created_at) / 86400)
+                        FILTER (WHERE t.completed_at::date BETWEEN :from::date AND :to::date),
+                    0
+                ) AS cycle_days
+         FROM tasks t
+         JOIN boards b ON b.id = t.board_id
+         WHERE b.team_id = :team AND b.archived_at IS NULL`,
+        bindings(r)
     )
 
     if (found == null) {
@@ -81,8 +99,13 @@ fn intake(r: Range): Week[] throws Exception {
 fn openByPriority(r: Range): Bucket[] throws Exception {
     return DB.select(
         Bucket {},
-        "SELECT t.priority AS label, count(*) AS tasks, COALESCE(sum(t.points), 0) AS points FROM tasks t JOIN boards b ON b.id = t.board_id WHERE b.team_id = ? AND b.archived_at IS NULL AND t.completed_at IS NULL GROUP BY t.priority ORDER BY CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END",
-        ["${r.teamId}"]
+        `SELECT t.priority AS label, count(*) AS tasks, COALESCE(sum(t.points), 0) AS points
+         FROM tasks t
+         JOIN boards b ON b.id = t.board_id
+         WHERE b.team_id = :team AND b.archived_at IS NULL AND t.completed_at IS NULL
+         GROUP BY t.priority
+         ORDER BY CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END`,
+        bindings(r)
     )
 }
 
@@ -90,8 +113,18 @@ fn openByPriority(r: Range): Bucket[] throws Exception {
 fn workload(r: Range): Load[] throws Exception {
     return DB.select(
         Load {},
-        "SELECT u.id AS user_id, u.name, u.avatar_color, count(t.id) AS open_tasks, COALESCE(sum(t.points), 0) AS open_points FROM team_members m JOIN users u ON u.id = m.user_id LEFT JOIN task_user tu ON tu.user_id = u.id LEFT JOIN tasks t ON t.id = tu.task_id AND t.completed_at IS NULL AND t.board_id IN (SELECT id FROM boards WHERE team_id = ? AND archived_at IS NULL) WHERE m.team_id = ? GROUP BY u.id, u.name, u.avatar_color ORDER BY open_points DESC, u.name",
-        ["${r.teamId}", "${r.teamId}"]
+        `SELECT u.id AS user_id, u.name, u.avatar_color, count(t.id) AS open_tasks,
+                COALESCE(sum(t.points), 0) AS open_points
+         FROM team_members m
+         JOIN users u ON u.id = m.user_id
+         LEFT JOIN task_user tu ON tu.user_id = u.id
+         LEFT JOIN tasks t ON t.id = tu.task_id
+              AND t.completed_at IS NULL
+              AND t.board_id IN (SELECT id FROM boards WHERE team_id = :team AND archived_at IS NULL)
+         WHERE m.team_id = :team
+         GROUP BY u.id, u.name, u.avatar_color
+         ORDER BY open_points DESC, u.name`,
+        bindings(r)
     )
 }
 
@@ -99,8 +132,15 @@ fn workload(r: Range): Load[] throws Exception {
 fn byBoard(r: Range): Duration[] throws Exception {
     return DB.select(
         Duration {},
-        "SELECT b.name AS label, count(t.id) AS tasks, COALESCE(sum(t.points), 0) AS points, COALESCE(avg(EXTRACT(EPOCH FROM t.completed_at - t.created_at) / 86400), 0) AS average_days, COALESCE(max(EXTRACT(EPOCH FROM t.completed_at - t.created_at) / 86400), 0) AS longest_days FROM boards b LEFT JOIN tasks t ON t.board_id = b.id AND t.completed_at::date BETWEEN ?::date AND ?::date WHERE b.team_id = ? AND b.archived_at IS NULL GROUP BY b.id, b.name ORDER BY average_days DESC",
-        [r.from, r.to, "${r.teamId}"]
+        `SELECT b.name AS label, count(t.id) AS tasks, COALESCE(sum(t.points), 0) AS points,
+                COALESCE(avg(EXTRACT(EPOCH FROM t.completed_at - t.created_at) / 86400), 0) AS average_days,
+                COALESCE(max(EXTRACT(EPOCH FROM t.completed_at - t.created_at) / 86400), 0) AS longest_days
+         FROM boards b
+         LEFT JOIN tasks t ON t.board_id = b.id AND t.completed_at::date BETWEEN :from::date AND :to::date
+         WHERE b.team_id = :team AND b.archived_at IS NULL
+         GROUP BY b.id, b.name
+         ORDER BY average_days DESC`,
+        bindings(r)
     )
 }
 
@@ -108,18 +148,47 @@ fn byBoard(r: Range): Duration[] throws Exception {
 fn bySprint(r: Range): Duration[] throws Exception {
     return DB.select(
         Duration {},
-        "SELECT s.name AS label, count(t.id) FILTER (WHERE t.completed_at IS NOT NULL) AS tasks, COALESCE(sum(t.points) FILTER (WHERE t.completed_at IS NOT NULL), 0) AS points, COALESCE(avg(EXTRACT(EPOCH FROM t.completed_at - t.created_at) / 86400), 0) AS average_days, COALESCE(max(EXTRACT(EPOCH FROM t.completed_at - t.created_at) / 86400), 0) AS longest_days FROM sprints s LEFT JOIN tasks t ON t.sprint_id = s.id WHERE s.team_id = ? AND s.starts_on <= ?::date AND s.ends_on >= ?::date GROUP BY s.id, s.name, s.starts_on ORDER BY s.starts_on",
-        ["${r.teamId}", r.to, r.from]
+        `SELECT s.name AS label,
+                count(t.id) FILTER (WHERE t.completed_at IS NOT NULL) AS tasks,
+                COALESCE(sum(t.points) FILTER (WHERE t.completed_at IS NOT NULL), 0) AS points,
+                COALESCE(avg(EXTRACT(EPOCH FROM t.completed_at - t.created_at) / 86400), 0) AS average_days,
+                COALESCE(max(EXTRACT(EPOCH FROM t.completed_at - t.created_at) / 86400), 0) AS longest_days
+         FROM sprints s
+         LEFT JOIN tasks t ON t.sprint_id = s.id
+         WHERE s.team_id = :team AND s.starts_on <= :to::date AND s.ends_on >= :from::date
+         GROUP BY s.id, s.name, s.starts_on
+         ORDER BY s.starts_on`,
+        bindings(r)
     )
 }
 
-// Where tasks wait: the average days spent in each column, from the history of moves. A task's time in a column runs from
-// when it arrived, by a move or by being created there, to when it moved on, or to now if it is still there.
+// Where tasks wait: the average days spent in each column, from the history of moves. A task's time in a column runs
+// from when it arrived, by a move or by being created there, to when it moved on, or to now if it is still there.
 fn timeInColumn(r: Range): Duration[] throws Exception {
     return DB.select(
         Duration {},
-        "WITH moves AS (SELECT a.task_id, a.before AS left_column, a.after AS entered, a.created_at AS at FROM activities a JOIN tasks t ON t.id = a.task_id JOIN boards b ON b.id = t.board_id WHERE b.team_id = ? AND a.kind = 'moved' AND a.field = 'column'), stays AS (SELECT m.task_id, m.left_column AS label, COALESCE(lag(m.at) OVER (PARTITION BY m.task_id ORDER BY m.at), t.created_at) AS arrived, m.at AS departed FROM moves m JOIN tasks t ON t.id = m.task_id) SELECT label, count(*) AS tasks, 0 AS points, avg(EXTRACT(EPOCH FROM departed - arrived) / 86400) AS average_days, max(EXTRACT(EPOCH FROM departed - arrived) / 86400) AS longest_days FROM stays WHERE departed::date BETWEEN ?::date AND ?::date GROUP BY label ORDER BY average_days DESC",
-        ["${r.teamId}", r.from, r.to]
+        `WITH moves AS (
+             SELECT a.task_id, a.before AS left_column, a.after AS entered, a.created_at AS at
+             FROM activities a
+             JOIN tasks t ON t.id = a.task_id
+             JOIN boards b ON b.id = t.board_id
+             WHERE b.team_id = :team AND a.kind = 'moved' AND a.field = 'column'
+         ),
+         stays AS (
+             SELECT m.task_id, m.left_column AS label,
+                    COALESCE(lag(m.at) OVER (PARTITION BY m.task_id ORDER BY m.at), t.created_at) AS arrived,
+                    m.at AS departed
+             FROM moves m
+             JOIN tasks t ON t.id = m.task_id
+         )
+         SELECT label, count(*) AS tasks, 0 AS points,
+                avg(EXTRACT(EPOCH FROM departed - arrived) / 86400) AS average_days,
+                max(EXTRACT(EPOCH FROM departed - arrived) / 86400) AS longest_days
+         FROM stays
+         WHERE departed::date BETWEEN :from::date AND :to::date
+         GROUP BY label
+         ORDER BY average_days DESC`,
+        bindings(r)
     )
 }
 
@@ -127,17 +196,34 @@ fn timeInColumn(r: Range): Duration[] throws Exception {
 fn slowest(r: Range): SlowTask[] throws Exception {
     return DB.select(
         SlowTask {},
-        "SELECT t.id, b.key || '-' || t.number AS key, t.title, b.name AS board, EXTRACT(EPOCH FROM t.completed_at - t.created_at) / 86400 AS days FROM tasks t JOIN boards b ON b.id = t.board_id WHERE b.team_id = ? AND t.completed_at::date BETWEEN ?::date AND ?::date ORDER BY days DESC LIMIT 10",
-        ["${r.teamId}", r.from, r.to]
+        `SELECT t.id, b.key || '-' || t.number AS key, t.title, b.name AS board,
+                EXTRACT(EPOCH FROM t.completed_at - t.created_at) / 86400 AS days
+         FROM tasks t
+         JOIN boards b ON b.id = t.board_id
+         WHERE b.team_id = :team AND t.completed_at::date BETWEEN :from::date AND :to::date
+         ORDER BY days DESC
+         LIMIT 10`,
+        bindings(r)
     )
 }
 
+// The column is one of the two the callers name, never input, so it is safe to write into the query.
 private fn weekly(r: Range, column: string): Week[] throws Exception {
-    return DB.select(
-        Week {},
-        "SELECT to_char(w.week, 'YYYY-MM-DD') AS week, count(t.id) AS tasks, COALESCE(sum(t.points), 0) AS points FROM generate_series(date_trunc('week', ?::date), date_trunc('week', ?::date), interval '1 week') AS w(week) LEFT JOIN tasks t ON date_trunc('week', t." +
-        column +
-        ") = w.week AND t.board_id IN (SELECT id FROM boards WHERE team_id = ?) GROUP BY w.week ORDER BY w.week",
-        [r.from, r.to, "${r.teamId}"]
-    )
+    let sql: string =
+        `SELECT to_char(w.week, 'YYYY-MM-DD') AS week, count(t.id) AS tasks, COALESCE(sum(t.points), 0) AS points
+         FROM generate_series(
+                  date_trunc('week', :from::date),
+                  date_trunc('week', :to::date),
+                  interval '1 week'
+              ) AS w(week)
+         LEFT JOIN tasks t ON date_trunc('week', t.COLUMN) = w.week
+              AND t.board_id IN (SELECT id FROM boards WHERE team_id = :team)
+         GROUP BY w.week
+         ORDER BY w.week`
+    let counted: string = sql.replace("COLUMN", column)
+    return DB.select(Week {}, counted, bindings(r))
+}
+
+private fn bindings(r: Range): json.Value {
+    return { team: r.teamId, from: r.from, to: r.to }
 }

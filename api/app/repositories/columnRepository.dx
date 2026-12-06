@@ -15,43 +15,50 @@ fn editable(): string[] {
 
 // A new column goes after the board's last one.
 fn create(board: Board, name: string, fields: json.Value, by: User): Column throws Exception {
-    let values: json.Value =
-        arr.merge(fields, { boardId: board.id, name: name.trim(), position: Column.onBoard(board.id).count() })
+    let position: long = Column.onBoard(board.id).count()
+    let values: json.Value = arr.merge(fields, { boardId: board.id, name: name.trim(), position: position })
 
     let made: Column = Column.create(values)
-    BoardUpdated.dispatch(board, by.id)
+    BoardUpdated.dispatch(board, by)
     return made
 }
 
 fn update(column: Column, changes: json.Value, by: User): Column throws Exception {
-    Column.where("id", "=", "${column.id}").update(changes)
+    let saved: Column = Column.updateOrFail(column.id, changes)
 
     let board: Board = Board.findOrFail(column.boardId)
-    BoardUpdated.dispatch(board, by.id)
-    return Column.findOrFail(column.id)
+    BoardUpdated.dispatch(board, by)
+    return saved
 }
 
 fn delete(column: Column, by: User): void throws Exception {
-    let holding: long = Task.where("column_id", "=", "${column.id}").count()
+    let holding: long = Task.where("column_id", column.id).count()
     response.abortIf(holding > 0, 409, "Move this column's tasks out before deleting it.")
 
-    Column.where("id", "=", "${column.id}").delete()
+    Column.deleteOrFail(column.id)
 
     let board: Board = Board.findOrFail(column.boardId)
-    audit.record(board.teamId, by.id, "column.deleted", "column", column.id, column.name, details: board.name)
-    BoardUpdated.dispatch(board, by.id)
+    audit.record(
+        "column.deleted",
+        team: board.teamId,
+        subject: column.id,
+        name: column.name,
+        details: board.name,
+        by: by
+    )
+    BoardUpdated.dispatch(board, by)
 }
 
 // The columns take the order of the ids given.
 fn reorder(board: Board, ids: long[], by: User): Column[] throws Exception {
     DB.transaction(fn(): int {
         for (let i: int = 0; i < ids.len(); i++) {
-            Column.onBoard(board.id).where("id", "=", "${ids[i]}").update({ position: i })
+            Column.onBoard(board.id).where("id", ids[i]).update({ position: i })
         }
 
         return ids.len()
     })
 
-    BoardUpdated.dispatch(board, by.id)
+    BoardUpdated.dispatch(board, by)
     return Column.onBoard(board.id).get()
 }

@@ -4,9 +4,9 @@ import "savy/http/response"
 import "savy/http/resource"
 import "@/app/http/resources/goalResource" as "GoalResource"
 import "@/app/http/resources/taskResource" as "TaskResource"
+import "@/app/models/goal" as "Goal"
 import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
-import "@/app/services/goalService" as "GoalService"
 import "@/app/helpers/dates"
 
 // Tasks due, and goals ending, between two dates: this month unless the request names others.
@@ -14,9 +14,12 @@ fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let teamId: long = request.id(req, "team")
     let from: string = request.query(req, "from", dates.monthStart())
     let to: string = request.query(req, "to", dates.monthEnd())
+    response.abortUnless(dates.isDay(from) && dates.isDay(to), 422, "from and to are dates written YYYY-MM-DD.")
 
+    let tasks: Task[] = Task.dueBetween(teamId, from, to).get()
+    let goals: Goal[] = Goal.endingBetween(teamId, from, to).get()
     return response.ok({
-        tasks: resource.collection(Task.dueBetween(teamId, from, to).get(), TaskResource.make),
-        goals: resource.collection(GoalService.endingBetween(teamId, from, to), GoalResource.make)
+        tasks: resource.collection(tasks, TaskResource.make),
+        goals: resource.collection(goals, GoalResource.make)
     })
 }

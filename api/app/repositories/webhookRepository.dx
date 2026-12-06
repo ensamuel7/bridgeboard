@@ -11,17 +11,18 @@ import "@/app/models/user" as "User"
 import "@/app/helpers/audit"
 import "@/app/helpers/outbound"
 
-// A new webhook with its secret in the clear, which is shown this once.
-struct NewWebhook {
+// A webhook with its secret in the clear, which is shown this once.
+struct Created {
     hook: Webhook
     secret: string
 }
 
 // The secret is kept encrypted, so it can still sign deliveries.
-fn create(teamId: long, url: string, events: string[], by: User): NewWebhook throws Exception {
+fn create(teamId: long, url: string, events: string[], by: User): Created throws Exception {
     ensureEvents(events)
     ensureReachable(url)
-    let secret: string = "whsec_" + crypto.randomHex(24)
+
+    let secret: string = newSecret()
     let hook: Webhook = Webhook.create({
         teamId: teamId,
         createdBy: by.id,
@@ -31,54 +32,56 @@ fn create(teamId: long, url: string, events: string[], by: User): NewWebhook thr
         isActive: true
     })
 
-    audit.record(hook.teamId, by.id, "webhook.created", "webhook", hook.id, hook.url)
-    return NewWebhook { hook: hook, secret: secret }
+    audit.record("webhook.created", team: hook.teamId, subject: hook.id, name: hook.url, by: by)
+    return Created { hook: hook, secret: secret }
 }
 
-// The events given replace the webhook's own only when replaceEvents is set.
-fn update(hook: Webhook, changes: json.Value, events: string[], replaceEvents: bool): Webhook throws Exception {
+// Changes the fields given; events, when given, replace the webhook's own.
+fn update(hook: Webhook, changes: json.Value, events: string[]?): Webhook throws Exception {
     let values: json.Value = changes
     if (changes.has("url")) {
         ensureReachable(changes["url"].asString())
     }
 
-    if (replaceEvents) {
+    if (events != null) {
         ensureEvents(events)
         values = arr.merge(values, { events: json.encode(events) })
     }
 
-    Webhook.where("id", "=", "${hook.id}").update(values)
-    return Webhook.findOrFail(hook.id)
+    return Webhook.updateOrFail(hook.id, values)
 }
 
 // A new secret replaces the old one at once, for a secret that leaked; shown this once, as when the webhook was made.
-fn rotateSecret(hook: Webhook, by: User): NewWebhook throws Exception {
-    let secret: string = "whsec_" + crypto.randomHex(24)
-    Webhook.where("id", "=", "${hook.id}").update({ secret: crypt.encrypt(secret) })
-    audit.record(hook.teamId, by.id, "webhook.secret_rotated", "webhook", hook.id, hook.url)
-
-    let saved: Webhook = Webhook.findOrFail(hook.id)
-    return NewWebhook { hook: saved, secret: secret }
+fn rotateSecret(hook: Webhook, by: User): Created throws Exception {
+    let secret: string = newSecret()
+    let saved: Webhook = Webhook.updateOrFail(hook.id, { secret: crypt.encrypt(secret) })
+    audit.record("webhook.secret_rotated", team: hook.teamId, subject: hook.id, name: hook.url, by: by)
+    return Created { hook: saved, secret: secret }
 }
 
 fn delete(hook: Webhook, by: User): void throws Exception {
-    Webhook.where("id", "=", "${hook.id}").delete()
-    audit.record(hook.teamId, by.id, "webhook.deleted", "webhook", hook.id, hook.url)
+    Webhook.deleteOrFail(hook.id)
+    audit.record("webhook.deleted", team: hook.teamId, subject: hook.id, name: hook.url, by: by)
 }
 
 // Sent now rather than queued, so whoever is setting it up sees at once whether their endpoint answers.
 fn ping(hook: Webhook): Webhook.Delivery throws Exception {
     let uuid: string = Str.uuid()
-    let delivery = Webhook.deliveries().create({
+    let payload: json.Value = { id: uuid, event: "ping", teamId: hook.teamId, data: { webhookId: hook.id } }
+    let delivery: Webhook.Delivery = Webhook.deliveries().create({
         webhookId: hook.id,
         uuid: uuid,
         event: "ping",
-        payload: json.encode({ id: uuid, event: "ping", teamId: hook.teamId, data: { webhookId: hook.id } }),
+        payload: json.encode(payload),
         attempt: 0
     })
 
     deliverWebhook.send(hook, delivery)
     return Webhook.deliveries().findOrFail(delivery.id)
+}
+
+private fn newSecret(): string {
+    return "whsec_" + crypto.randomHex(24)
 }
 
 // A webhook calls only addresses on the internet, never this server's own network.

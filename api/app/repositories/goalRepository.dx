@@ -1,0 +1,82 @@
+import "json"
+import "savy/http/response"
+import "savy/support/arr"
+import "savy/database/db" as "DB"
+import "@/app/models/board" as "Board"
+import "@/app/models/goal" as "Goal"
+import "@/app/models/user" as "User"
+import "@/app/events/goalUpdated" as "GoalUpdated"
+import "@/app/helpers/audit"
+
+struct NewGoal {
+    teamId: long
+    title: string
+    description: string
+    status: string
+    targetOn: string?
+    color: string
+    boardIds: long[]
+}
+
+// The goal is owned by whoever sets it. An empty status or colour keeps the default.
+fn create(goal: NewGoal, by: User): Goal throws Exception {
+    let values: json.Value = {
+        teamId: goal.teamId,
+        ownerId: by.id,
+        title: goal.title.trim(),
+        description: goal.description,
+        targetOn: goal.targetOn
+    }
+
+    if (!goal.status.isEmpty()) {
+        values = arr.merge(values, { status: goal.status })
+    }
+
+    if (!goal.color.isEmpty()) {
+        values = arr.merge(values, { color: goal.color })
+    }
+
+    let made: Goal = DB.transaction(fn(): Goal {
+        let created: Goal = Goal.create(values)
+        linkBoards(created, goal.boardIds)
+        return created
+    })
+
+    let saved: Goal = Goal.withProgress().findOrFail(made.id)
+    audit.record("goal.created", team: saved.teamId, subject: saved.id, name: saved.title, by: by)
+    GoalUpdated.dispatch(saved, by)
+    return saved
+}
+
+// Changes the fields given; boardIds, when given, replace the goal's boards.
+fn update(goal: Goal, changes: json.Value, boardIds: long[]?, by: User): Goal throws Exception {
+    DB.transaction(fn(): int {
+        if (boardIds != null) {
+            linkBoards(goal, boardIds)
+        }
+
+        return Goal.where("id", goal.id).update(changes)
+    })
+
+    let saved: Goal = Goal.withProgress().findOrFail(goal.id)
+    GoalUpdated.dispatch(saved, by)
+    return saved
+}
+
+fn delete(goal: Goal, by: User): void throws Exception {
+    Goal.deleteOrFail(goal.id)
+    audit.record("goal.deleted", team: goal.teamId, subject: goal.id, name: goal.title, by: by)
+}
+
+private fn linkBoards(goal: Goal, boardIds: long[]): void throws Exception {
+    DB.table("board_goal").where("goal_id", goal.id).delete()
+    foreach (boardIds as id) {
+        let board: Board? = Board.find(id)
+        response.abortIf(
+            board == null || board.teamId != goal.teamId,
+            422,
+            "There is no board " + id + " in this team."
+        )
+        DB.table("board_goal").upsert({ boardId: id, goalId: goal.id }, ["board_id", "goal_id"])
+    }
+}

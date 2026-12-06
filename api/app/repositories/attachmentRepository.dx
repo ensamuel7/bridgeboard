@@ -1,0 +1,57 @@
+import "savy/filesystem/storage"
+import "savy/http/response"
+import "savy/support/str" as "Str"
+import "savy/database/db" as "DB"
+import "@/app/models/attachment" as "Attachment"
+import "@/app/models/task" as "Task"
+import "@/app/models/user" as "User"
+import "@/app/helpers/history"
+import "@/app/events/taskUpdated" as "TaskUpdated"
+
+struct NewAttachment {
+    name: string
+    mime: string
+    contents: string
+}
+
+// The file is kept under a random name, so a name the uploader chose never reaches the disk's paths. It is written
+// first and taken away again if its row cannot be, so no file is left that nothing points to.
+fn attach(task: Task, file: NewAttachment, by: User): Attachment throws Exception {
+    let path: string = "attachments/${task.id}/" + Str.uuid()
+    response.abortUnless(storage.put(path, file.contents), 500, "The file could not be saved.")
+
+    let stored: Attachment = Attachment {}
+    try {
+        stored = DB.transaction(fn(): Attachment {
+            let made: Attachment = Attachment.create({
+                taskId: task.id,
+                userId: by.id,
+                name: file.name,
+                path: path,
+                mime: file.mime,
+                size: file.contents.len()
+            })
+
+            history.record(task.id, kind: "attached", field: "attachment", after: file.name, by: by)
+            return made
+        })
+    } catch (e: Exception) {
+        storage.delete(path)
+        throw e
+    }
+
+    changed(task.id, by)
+    stored.uploader = by
+    return stored
+}
+
+fn delete(attachment: Attachment, by: User): void throws Exception {
+    Attachment.deleteOrFail(attachment.id)
+    storage.delete(attachment.path)
+    changed(attachment.taskId, by)
+}
+
+private fn changed(taskId: long, by: User): void throws Exception {
+    let task: Task = Task.listed().findOrFail(taskId)
+    TaskUpdated.dispatch(task, by)
+}

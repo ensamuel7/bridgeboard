@@ -37,7 +37,7 @@ struct SaveGoal {
     title: string `validate:"required|string|max:200"`
     description: string `validate:"nullable|string|max:5000"`
     status: string `validate:"nullable|in:on_track,at_risk,off_track,done"`
-    targetOn: string `validate:"nullable|date"`
+    targetOn: string? `validate:"nullable|date"`
     color: string `validate:"nullable|string|max:16"`
     boardIds: long[] `validate:"nullable|array"`
 }

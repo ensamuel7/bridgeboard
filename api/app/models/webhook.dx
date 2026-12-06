@@ -39,9 +39,13 @@ fn deliveries(): builder.Query<Delivery> {
     return DB.model(Delivery {}, "webhook_deliveries")
 }
 
+fn inTeam(teamId: long): builder.Query<Webhook> throws Exception {
+    return query().where("team_id", teamId)
+}
+
 fn listening(teamId: long, event: string): Webhook[] throws Exception {
     let listeners: Webhook[] = []
-    foreach (query().where("team_id", "=", "${teamId}").where("is_active", "=", "1").get() as h) {
+    foreach (inTeam(teamId).where("is_active", true).get() as h) {
         if (h.listensTo(event)) {
             listeners.push(h)
         }

@@ -3,28 +3,21 @@ import "savy/notifications/notify"
 import "savy/http/response"
 import "savy/http/resource"
 import "@/app/http/resources/notificationResource" as "NotificationResource"
+import "@/app/models/notification" as "Notification"
 import "@/app/models/user" as "User"
 
+// The newest fifty, and how many are unread in all.
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let all: notify.Stored[] = notify.all(me.id)
-    let recent: notify.Stored[] = []
-    for (let i: int = 0; i < all.len() && i < 50; i++) {
-        recent.push(all[i])
-    }
-
-    return response.ok({
-        unread: notify.unread(me.id).len(),
-        items: resource.collection(recent, NotificationResource.make)
-    })
+    let recent: Notification.Notification[] = Notification.of(me.id).limit(50).get()
+    let unread: long = Notification.unread(me.id).count()
+    return response.ok({ unread: unread, items: resource.collection(recent, NotificationResource.make) })
 }
 
 // Only the user's own notifications can be marked: the id is checked against theirs.
 fn read(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let id: string = req.params.get("notification")
-    foreach (notify.unread(me.id) as n) {
-        if (n.id == id) {
-            notify.markAsRead(id)
-        }
+    if (Notification.unread(me.id).where("id", id).exists()) {
+        notify.markAsRead(id)
     }
 
     return response.noContent()

@@ -1,13 +1,12 @@
-import "json"
 import "savy/events/event"
 import "@/app/events/payload"
 import "@/app/models/board" as "Board"
+import "@/app/models/user" as "User"
 
 fn name(): string {
     return "board.updated"
 }
 
-fn dispatch(board: Board, actorId: long): void throws Exception {
-    let nothing: json.Value = json.decode("{}")
-    event.dispatch(name(), payload.of(name(), board.teamId, board.id, actorId, nothing))
+fn dispatch(board: Board, by: User): void throws Exception {
+    event.dispatch(name(), payload.of(name(), team: board.teamId, board: board.id, data: {}, by: by))
 }

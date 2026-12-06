@@ -1,0 +1,26 @@
+import "fmt"
+import "json"
+import "savy/broadcasting/broadcast"
+
+// Everyone looking at the board sees the change at once, over LiveThing.
+fn toBoard(e: json.Value): void {
+    send("private-boards.", e["boardId"].asLong(), e)
+}
+
+// Everyone in the team sees changes that are not on one board, such as goals, sprints and the list of boards.
+fn toTeam(e: json.Value): void {
+    send("private-teams.", e["teamId"].asLong(), e)
+}
+
+// A live update that cannot be sent is not worth failing the change for: the next load shows it.
+private fn send(channel: string, id: long, e: json.Value): void {
+    if (id == 0) {
+        return
+    }
+
+    try {
+        broadcast.event(channel + id, e["event"].asString(), { actorId: e["actorId"].asLong(), data: e["data"] })
+    } catch (err: Exception) {
+        fmt.println("  [live] " + err.message)
+    }
+}

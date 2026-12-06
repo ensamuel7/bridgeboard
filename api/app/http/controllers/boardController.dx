@@ -9,7 +9,7 @@ import "@/app/http/requests/boards"
 import "@/app/http/resources/boardResource" as "BoardResource"
 import "@/app/models/board" as "Board"
 import "@/app/models/user" as "User"
-import "@/app/services/boardService" as "BoardService"
+import "@/app/repositories/boardRepository" as "BoardRepository"
 
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let teamId: long = request.id(req, "team")
@@ -25,23 +25,23 @@ fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, boards.SaveBoard {})
 
-    let teamId: long = request.id(req, "team")
-    let key: string = input.key.toUpper()
-    if (BoardService.keyTaken(teamId, key)) {
-        validator.reject("key", "Another board in this team uses " + key + ".")
+    let board: BoardRepository.NewBoard = BoardRepository.NewBoard {
+        teamId: request.id(req, "team"),
+        key: input.key,
+        name: input.name,
+        description: input.description,
+        color: input.color,
+        pointScale: scaleOf(input.pointScale),
+        weeklyCapacity: input.weeklyCapacity,
+        allowCustomPoints: input.allowCustomPoints
     }
 
-    let values: json.Value = arr.merge(
-        request.only(req, ["description", "color", "weeklyCapacity", "allowCustomPoints"]),
-        { teamId: teamId, key: key, name: input.name.trim(), pointScale: scaleOf(req, input.pointScale) }
-    )
-
-    let board: Board = BoardService.create(values, me)
-    return response.created(BoardResource.make(board))
+    let made: Board = BoardRepository.create(board, me)
+    return response.created(BoardResource.make(made))
 }
 
 fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let board: Board = BoardService.load(request.id(req, "board"))
+    let board: Board = Board.opened(request.id(req, "board"))
     return response.ok(BoardResource.make(board))
 }
 
@@ -50,39 +50,35 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
     let board: Board = Board.findOrFail(request.id(req, "board"))
     let changes: json.Value =
-        request.only(req, ["name", "description", "color", "weeklyCapacity", "allowCustomPoints", "status"])
-    if (request.has(req, "key")) {
-        let key: string = input.key.toUpper()
-        if (BoardService.keyTaken(board.teamId, key, board.id)) {
-            validator.reject("key", "Another board in this team uses " + key + ".")
-        }
-
-        changes = arr.merge(changes, { key: key })
-    }
-
+        request.only(req, ["name", "key", "description", "color", "weeklyCapacity", "allowCustomPoints", "status"])
     if (request.has(req, "pointScale")) {
-        changes = arr.merge(changes, { pointScale: scaleOf(req, input.pointScale) })
+        changes = arr.merge(changes, { pointScale: scaleOf(input.pointScale) })
     }
 
-    let saved: Board = BoardService.update(board, changes, input.goalIds, request.has(req, "goalIds"), me)
+    let goalIds: long[]? = null
+    if (request.has(req, "goalIds")) {
+        goalIds = input.goalIds
+    }
+
+    let saved: Board = BoardRepository.update(board, changes, goalIds, me)
     return response.ok(BoardResource.make(saved))
 }
 
 fn restore(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let board: Board = Board.findOrFail(request.id(req, "board"))
-    let restored: Board = BoardService.restore(board, me)
+    let restored: Board = BoardRepository.restore(board, me)
     return response.ok(BoardResource.make(restored))
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let board: Board = Board.findOrFail(request.id(req, "board"))
-    BoardService.archive(board, me)
+    BoardRepository.archive(board, me)
     return response.noContent()
 }
 
 // Fibonacci up to 13 unless the board says otherwise.
-private fn scaleOf(req: http.HttpRequest, scale: int[]): string {
-    if (!request.has(req, "pointScale") || scale.len() == 0) {
+private fn scaleOf(scale: int[]): string {
+    if (scale.len() == 0) {
         return "[1,2,3,5,8,13]"
     }
 

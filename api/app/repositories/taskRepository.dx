@@ -1,12 +1,8 @@
 import "json"
-import "num"
-import "time"
 import "savy/http/response"
-import "savy/support/arr"
 import "savy/support/str" as "Str"
 import "savy/database/db" as "DB"
 import "savy/validation/validator"
-import "@/app/http/requests/tasks"
 import "@/app/models/board" as "Board"
 import "@/app/models/column" as "Column"
 import "@/app/models/goal" as "Goal"
@@ -24,97 +20,105 @@ import "@/app/events/taskAssigned" as "TaskAssigned"
 import "@/app/helpers/dates"
 import "@/app/helpers/audit"
 
+// A task to make. Optional fields left null are null in the database; an empty priority is medium.
+struct NewTask {
+    title: string
+    columnId: long?
+    clientId: string?
+    description: string
+    priority: string
+    points: int?
+    dueOn: string?
+    sprintId: long?
+    goalId: long?
+    assigneeIds: long[]
+    primaryId: long?
+    tagIds: long[]
+}
+
 fn editable(): string[] {
     return ["title", "description", "priority", "points", "dueOn", "sprintId", "goalId"]
 }
 
-// What a new task may be given beyond its title. Each is null in the database unless sent.
-fn optional(): string[] {
-    return ["description", "priority", "points", "dueOn", "sprintId", "goalId", "clientId"]
-}
+// A new task goes to the bottom of its column, the board's first unless one is named, and takes the board's next
+// number. One made straight into a done column is completed.
+fn create(board: Board, task: NewTask, by: User): Task throws Exception {
+    let column: Column = columnFor(board, task.columnId)
+    ensurePoints(board, json.of(task.points))
+    ensureGoal(board.teamId, json.of(task.goalId))
+    ensureSprint(board.teamId, json.of(task.sprintId))
 
-fn find(taskId: long): Task throws Exception {
-    return Task.listed().findOrFail(taskId)
-}
+    let priority: string = task.priority
+    if (priority.isEmpty()) {
+        priority = "medium"
+    }
 
-// A new task goes to the bottom of its column, the board's first unless one is named, and takes the board's next number.
-fn create(board: Board, input: tasks.SaveTask, sent: json.Value, by: User): Task throws Exception {
-    let column: Column = columnFor(board, input.columnId)
-    ensurePoints(board, input.points)
-    ensureGoal(board.teamId, input.goalId)
-    ensureSprint(board.teamId, input.sprintId)
+    let completedAt: string? = null
+    if (column.isDone) {
+        completedAt = dates.now()
+    }
 
-    let values: json.Value = arr.merge(
-        sent,
-        {
+    let position: double = bottomOf(column) + 1024
+    let made: Task = DB.transaction(fn(): Task {
+        let number: long = Board.nextNumber(board.id)
+        let created: Task = Task.create({
             boardId: board.id,
             columnId: column.id,
+            number: number,
             createdBy: by.id,
-            title: input.title.trim(),
-            position: bottomOf(column) + 1024
-        }
-    )
+            title: task.title.trim(),
+            description: task.description,
+            priority: priority,
+            points: task.points,
+            dueOn: task.dueOn,
+            sprintId: task.sprintId,
+            goalId: task.goalId,
+            clientId: task.clientId,
+            position: position,
+            completedAt: completedAt
+        })
 
-    if (column.isDone) {
-        values = arr.merge(values, { completedAt: dates.now() })
-    }
-
-    let made: Task = DB.transaction(fn(): Task {
-        let task: Task = Task.create(arr.merge(values, { number: Board.nextNumber(board.id) }))
-        history.record(task.id, by: by.id, kind: "created")
-        if (input.assigneeIds.len() > 0) {
-            syncAssignees(task, board.teamId, input.assigneeIds, input.primaryId)
-        }
-
-        if (input.tagIds.len() > 0) {
-            syncTags(task, board.teamId, input.tagIds)
+        history.record(created.id, kind: "created", by: by)
+        if (task.assigneeIds.len() > 0) {
+            syncAssignees(created, board.teamId, task.assigneeIds, task.primaryId)
         }
 
-        return task
+        if (task.tagIds.len() > 0) {
+            syncTags(created, board.teamId, task.tagIds)
+        }
+
+        return created
     })
 
-    let created: Task = find(made.id)
-    TaskCreated.dispatch(created, by)
-    if (input.assigneeIds.len() > 0) {
-        TaskAssigned.dispatch(created, by)
+    let saved: Task = Task.listed().findOrFail(made.id)
+    TaskCreated.dispatch(saved, by)
+    if (task.assigneeIds.len() > 0) {
+        TaskAssigned.dispatch(saved, by)
     }
 
-    return created
+    return saved
 }
 
 // Changes the fields given, and writes a line of history for each one whose value changed.
 fn update(task: Task, changes: json.Value, by: User): Task throws Exception {
     let board: Board = Board.findOrFail(task.boardId)
-    if (changes.has("points")) {
-        ensurePoints(board, changes["points"].asInt())
-    }
-
-    if (changes.has("goalId")) {
-        ensureGoal(board.teamId, changes["goalId"].asLong())
-    }
-
-    if (changes.has("sprintId")) {
-        ensureSprint(board.teamId, changes["sprintId"].asLong())
-    }
+    ensurePoints(board, changes["points"])
+    ensureGoal(board.teamId, changes["goalId"])
+    ensureSprint(board.teamId, changes["sprintId"])
 
     DB.transaction(fn(): int {
         foreach (editable() as field) {
-            if (changes.has(field) && shownBefore(task, field) != shown(changes[field])) {
-                history.record(
-                    task.id,
-                    by: by.id,
-                    kind: "updated",
-                    field: field,
-                    before: shownBefore(task, field),
-                    after: shown(changes[field])
-                )
+            let before: string = shownBefore(task, field)
+            let after: string = shown(changes[field])
+            if (changes.has(field) && before != after) {
+                history.record(task.id, kind: "updated", field: field, before: before, after: after, by: by)
             }
         }
 
-        return Task.where("id", "=", "${task.id}").update(changes)
+        return Task.where("id", task.id).update(changes)
     })
 
-    let updated: Task = find(task.id)
+    let updated: Task = Task.listed().findOrFail(task.id)
     TaskUpdated.dispatch(updated, by)
     return updated
 }
@@ -132,24 +136,24 @@ fn move(task: Task, column: Column, position: double, note: string, by: User): T
             let from: Column = Column.findOrFail(task.columnId)
             history.record(
                 task.id,
-                by: by.id,
                 kind: "moved",
                 field: "column",
                 before: from.name,
                 after: column.name,
-                note: note
+                note: note,
+                by: by
             )
         }
 
-        return Task.where("id", "=", "${task.id}").update(placement(column, position, task.completedAt))
+        return Task.where("id", task.id).update(placement(column, position, task.completedAt))
     })
 
-    let moved: Task = find(task.id)
+    let moved: Task = Task.listed().findOrFail(task.id)
     TaskMoved.dispatch(moved, by)
     return moved
 }
 
-fn assign(task: Task, userIds: long[], primaryId: long, by: User): Task throws Exception {
+fn assign(task: Task, userIds: long[], primaryId: long?, by: User): Task throws Exception {
     if (sameOwners(task, userIds, primaryId)) {
         return task
     }
@@ -158,16 +162,16 @@ fn assign(task: Task, userIds: long[], primaryId: long, by: User): Task throws E
         syncAssignees(task, task.teamId, userIds, primaryId)
         history.record(
             task.id,
-            by: by.id,
             kind: "assigned",
             field: "assignees",
             before: namesOf(ownerIds(task)),
-            after: namesOf(userIds)
+            after: namesOf(userIds),
+            by: by
         )
         return userIds.len()
     })
 
-    let assigned: Task = find(task.id)
+    let assigned: Task = Task.listed().findOrFail(task.id)
     TaskUpdated.dispatch(assigned, by)
     TaskAssigned.dispatch(assigned, by)
     return assigned
@@ -176,36 +180,35 @@ fn assign(task: Task, userIds: long[], primaryId: long, by: User): Task throws E
 fn tag(task: Task, tagIds: long[], by: User): Task throws Exception {
     DB.transaction(fn(): int {
         syncTags(task, task.teamId, tagIds)
-        history.record(task.id, by: by.id, kind: "tagged", field: "tags", after: tagNames(tagIds))
+        history.record(task.id, kind: "tagged", field: "tags", after: tagNames(tagIds), by: by)
         return tagIds.len()
     })
 
-    let updated: Task = find(task.id)
+    let updated: Task = Task.listed().findOrFail(task.id)
     TaskUpdated.dispatch(updated, by)
     return updated
 }
 
 fn delete(task: Task, by: User): void throws Exception {
-    Task.where("id", "=", "${task.id}").delete()
+    Task.deleteOrFail(task.id)
     audit.record(
-        task.teamId,
-        by.id,
         "task.deleted",
-        "task",
-        task.id,
-        task.boardKey + "-" + task.number + " " + task.title
+        team: task.teamId,
+        subject: task.id,
+        name: task.boardKey + "-" + task.number + " " + task.title,
+        by: by
     )
     TaskDeleted.dispatch(task, by)
 }
 
 // Saving the owners a task already has, in any order, changes nothing and records nothing.
-private fn sameOwners(task: Task, userIds: long[], primaryId: long): bool {
+private fn sameOwners(task: Task, userIds: long[], primaryId: long?): bool {
     if (task.assignees.len() != userIds.len()) {
         return false
     }
 
     foreach (task.assignees as a) {
-        if (!userIds.contains(a.userId) || (a.isPrimary && primaryId != 0 && a.userId != primaryId)) {
+        if (!userIds.contains(a.userId) || (a.isPrimary && primaryId != null && a.userId != primaryId)) {
             return false
         }
     }
@@ -222,14 +225,18 @@ private fn ownerIds(task: Task): long[] {
     return ids
 }
 
-// Everyone given must be in the team. With no primary named, the first owns the task.
-private fn syncAssignees(task: Task, teamId: long, userIds: long[], primaryId: long): void throws Exception {
-    let primary: long = primaryId
-    if (!userIds.contains(primary) && userIds.len() > 0) {
+// Everyone given must be in the team. With no primary named, or one not among them, the first owns the task.
+private fn syncAssignees(task: Task, teamId: long, userIds: long[], primaryId: long?): void throws Exception {
+    let primary: long = 0
+    if (userIds.len() > 0) {
         primary = userIds[0]
     }
 
-    DB.table("task_user").where("task_id", "=", "${task.id}").delete()
+    if (primaryId != null && userIds.contains(primaryId)) {
+        primary = primaryId
+    }
+
+    DB.table("task_user").where("task_id", task.id).delete()
     foreach (userIds as userId) {
         response.abortUnless(Member.isMember(teamId, userId), 422, "Everyone assigned must be in the team.")
         DB.table("task_user").upsert(
@@ -240,7 +247,7 @@ private fn syncAssignees(task: Task, teamId: long, userIds: long[], primaryId: l
 }
 
 private fn syncTags(task: Task, teamId: long, tagIds: long[]): void throws Exception {
-    DB.table("tag_task").where("task_id", "=", "${task.id}").delete()
+    DB.table("tag_task").where("task_id", task.id).delete()
     foreach (tagIds as tagId) {
         let tag: Tag? = Tag.find(tagId)
         response.abortIf(tag == null || tag.teamId != teamId, 422, "There is no tag " + tagId + " in this team.")
@@ -248,8 +255,8 @@ private fn syncTags(task: Task, teamId: long, tagIds: long[]): void throws Excep
     }
 }
 
-private fn columnFor(board: Board, columnId: long): Column throws Exception {
-    if (columnId == 0) {
+private fn columnFor(board: Board, columnId: long?): Column throws Exception {
+    if (columnId == null || columnId == 0) {
         return Column.onBoard(board.id).firstOrFail()
     }
 
@@ -262,7 +269,7 @@ private fn columnFor(board: Board, columnId: long): Column throws Exception {
 }
 
 private fn bottomOf(column: Column): double throws Exception {
-    let last: Task? = Task.where("column_id", "=", "${column.id}").orderBy("position", "desc").first()
+    let last: Task? = Task.where("column_id", column.id).orderBy("position", "desc").first()
     if (last == null) {
         return 0
     }
@@ -270,14 +277,15 @@ private fn bottomOf(column: Column): double throws Exception {
     return last.position
 }
 
-private fn ensurePoints(board: Board, points: int): void throws Exception {
-    if (points == 0 || board.allowCustomPoints) {
+// Each check takes the value as sent, null or absent when there is nothing to check.
+private fn ensurePoints(board: Board, points: json.Value): void throws Exception {
+    if (points.asInt() == 0 || board.allowCustomPoints) {
         return
     }
 
     let scale: json.Value = json.decode(board.pointScale)
     for (let i: int = 0; i < scale.len(); i++) {
-        if (scale[i].asInt() == points) {
+        if (scale[i].asInt() == points.asInt()) {
             return
         }
     }
@@ -285,33 +293,37 @@ private fn ensurePoints(board: Board, points: int): void throws Exception {
     response.abort(422, "Points on " + board.name + " are one of " + board.pointScale + ".")
 }
 
-private fn ensureSprint(teamId: long, sprintId: long): void throws Exception {
-    if (sprintId != 0) {
-        let sprint: Sprint? = Sprint.find(sprintId)
-        if (sprint == null || sprint.teamId != teamId) {
-            validator.reject("sprintId", "There is no such sprint in this team.")
-        }
+private fn ensureSprint(teamId: long, sprintId: json.Value): void throws Exception {
+    if (sprintId.asLong() == 0) {
+        return
+    }
+
+    let sprint: Sprint? = Sprint.find(sprintId.asLong())
+    if (sprint == null || sprint.teamId != teamId) {
+        validator.reject("sprintId", "There is no such sprint in this team.")
     }
 }
 
-private fn ensureGoal(teamId: long, goalId: long): void throws Exception {
-    if (goalId != 0) {
-        let goal: Goal? = Goal.find(goalId)
-        if (goal == null || goal.teamId != teamId) {
-            validator.reject("goalId", "There is no such goal in this team.")
-        }
+private fn ensureGoal(teamId: long, goalId: json.Value): void throws Exception {
+    if (goalId.asLong() == 0) {
+        return
+    }
+
+    let goal: Goal? = Goal.find(goalId.asLong())
+    if (goal == null || goal.teamId != teamId) {
+        validator.reject("goalId", "There is no such goal in this team.")
     }
 }
 
 // Moving into a done column completes a task, keeping when it was first completed; moving out reopens it.
-private fn placement(column: Column, position: double, completedAt: string): json.Value {
+private fn placement(column: Column, position: double, completedAt: string?): json.Value {
     if (!column.isDone) {
         return { columnId: column.id, position: position, completedAt: null }
     }
 
-    let stamp: string = completedAt
-    if (stamp.isEmpty()) {
-        stamp = dates.now()
+    let stamp: string = dates.now()
+    if (completedAt != null) {
+        stamp = completedAt
     }
 
     return { columnId: column.id, position: position, completedAt: stamp }
@@ -329,22 +341,23 @@ private fn shownBefore(task: Task, field: string): string {
             return task.priority
         }
         case "points": {
-            return shownNumber(num.toLong(task.points))
+            return shown(json.of(task.points))
         }
         case "dueOn": {
-            return task.dueOn
+            return shown(json.of(task.dueOn))
         }
         case "sprintId": {
-            return shownNumber(task.sprintId)
+            return shown(json.of(task.sprintId))
         }
         case "goalId": {
-            return shownNumber(task.goalId)
+            return shown(json.of(task.goalId))
         }
     }
 
     return ""
 }
 
+// A value as history shows it: nothing for null or zero, so clearing a field reads as emptying it.
 private fn shown(v: json.Value): string {
     if (v.isNull()) {
         return ""
@@ -355,14 +368,6 @@ private fn shown(v: json.Value): string {
     }
 
     return v.asString()
-}
-
-private fn shownNumber(n: long): string {
-    if (n == 0) {
-        return ""
-    }
-
-    return "${n}"
 }
 
 private fn namesOf(userIds: long[]): string throws Exception {

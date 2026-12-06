@@ -1,5 +1,5 @@
 import "json"
-import "savy/notifications/notify"
+import "@/app/models/notification" as "Notification"
 
 struct NotificationResource {
     id: string
@@ -9,6 +9,12 @@ struct NotificationResource {
     createdAt: long
 }
 
-fn make(n: notify.Stored): NotificationResource {
-    return NotificationResource { id: n.id, type: n.kind, data: n.data, readAt: n.readAt, createdAt: n.createdAt }
+fn make(n: Notification.Notification): NotificationResource {
+    return NotificationResource {
+        id: n.id,
+        type: n.kind,
+        data: json.decode(n.data),
+        readAt: n.readAt,
+        createdAt: n.createdAt
+    }
 }

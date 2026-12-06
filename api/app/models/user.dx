@@ -8,9 +8,16 @@ struct User {
     email: string
     avatarColor: string
     notifyByEmail: bool
-    twoFactorConfirmedAt: string
-    emailVerifiedAt: string
+    twoFactorConfirmedAt: string?
+    emailVerifiedAt: string?
     createdAt: string
+}
+
+// What signing in checks. The hash stays out of User, so it can never reach a response.
+struct Credentials {
+    id: long
+    password: string
+    twoFactorConfirmedAt: string?
 }
 
 fn query(): builder.Query<User> {
@@ -20,15 +27,14 @@ fn query(): builder.Query<User> {
 forward query()
 
 fn byEmail(email: string): builder.Query<User> throws Exception {
-    return query().where("email", "=", email.trim().toLower())
+    return query().where("email", email.trim().toLower())
 }
 
-struct Password {
-    id: long
-    password: string
+fn credentials(email: string): Credentials? throws Exception {
+    return DB.model(Credentials {}, "users").where("email", email.trim().toLower()).first()
 }
 
-// The hash stays out of User, so it can never reach a response.
 fn passwordMatches(userId: long, password: string): bool throws Exception {
-    return hash.check(password, DB.model(Password {}, "users").findOrFail(userId).password)
+    let stored: Credentials = DB.model(Credentials {}, "users").findOrFail(userId)
+    return hash.check(password, stored.password)
 }

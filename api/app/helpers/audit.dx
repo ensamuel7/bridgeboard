@@ -1,22 +1,24 @@
 import "@/app/models/auditEntry" as "AuditEntry"
+import "@/app/models/user" as "User"
 
-// Keeps a line in the team's audit log. The subject's name is copied, so the line still reads after the subject is gone.
+// Keeps a line in the team's audit log. The subject's type is the action's first word, board for board.created, and
+// its name is copied, so the line still reads after the subject is gone.
 fn record(
-    teamId: long,
-    by: long,
     action: string,
-    subjectType: string,
-    subjectId: long,
-    subjectName: string,
+    team: long,
+    subject: long,
+    name: string,
+    by: User,
     details: string = ""
 ): void throws Exception {
+    let subjectType: string = action.substring(0, action.indexOf("."))
     AuditEntry.create({
-        teamId: teamId,
-        userId: by,
+        teamId: team,
+        userId: by.id,
         action: action,
         subjectType: subjectType,
-        subjectId: subjectId,
-        subjectName: subjectName,
+        subjectId: subject,
+        subjectName: name,
         details: details
     })
 }

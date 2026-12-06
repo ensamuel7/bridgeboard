@@ -14,12 +14,11 @@ import "@/app/http/resources/taskResource" as "TaskResource"
 import "@/app/http/resources/teamResource" as "TeamResource"
 import "@/app/models/board" as "Board"
 import "@/app/models/column" as "Column"
+import "@/app/models/membership" as "Membership"
 import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
-import "@/app/services/boardService" as "BoardService"
-import "@/app/services/commentService" as "CommentService"
-import "@/app/services/taskService" as "TaskService"
-import "@/app/services/teamService" as "TeamService"
+import "@/app/repositories/commentRepository" as "CommentRepository"
+import "@/app/repositories/taskRepository" as "TaskRepository"
 
 // What an assistant can do in BridgeBoard, each tool with the input it takes as JSON Schema.
 fn list(): json.Value {
@@ -104,29 +103,29 @@ fn list(): json.Value {
 fn call(me: User, name: string, args: json.Value): json.Value throws Exception {
     switch (name) {
         case "list_teams": {
-            return shown(resource.collection(TeamService.of(me), TeamResource.make))
+            let teams: Membership[] = Membership.of(me)
+            return json.of(resource.collection(teams, TeamResource.make))
         }
         case "list_boards": {
             let teamId: long = membership.authorize(me, "team", idOf(args, "teamId"), "view")
-            return shown(resource.collection(Board.active(teamId).get(), BoardResource.make))
+            let boards: Board[] = Board.active(teamId).get()
+            return json.of(resource.collection(boards, BoardResource.make))
         }
         case "get_board": {
             membership.authorize(me, "board", idOf(args, "boardId"), "view")
-            let board: Board = BoardService.load(idOf(args, "boardId"))
-            return shown(BoardResource.make(board))
+            let board: Board = Board.opened(idOf(args, "boardId"))
+            return json.of(BoardResource.make(board))
         }
         case "search_tasks": {
             let teamId: long = membership.authorize(me, "team", idOf(args, "teamId"), "view")
             let pattern: string = search.containing(args["text"].asString())
-            let found: Task[] = Task.inTeam(teamId).where("title", "ilike", pattern).limit(25).get()
-            return shown(resource.collection(found, TaskResource.make))
+            let found: Task[] = Task.inTeam(teamId).where("title ilike", pattern).limit(25).get()
+            return json.of(resource.collection(found, TaskResource.make))
         }
         case "get_task": {
             membership.authorize(me, "task", idOf(args, "taskId"), "view")
-            let task: Task = Task.listed()
-                .with(["comments.author", "attachments.uploader"])
-                .findOrFail(idOf(args, "taskId"))
-            return shown(TaskDetailResource.make(task))
+            let task: Task = Task.detailed().findOrFail(idOf(args, "taskId"))
+            return json.of(TaskDetailResource.make(task))
         }
         case "create_task": {
             return createTask(me, args)
@@ -134,9 +133,9 @@ fn call(me: User, name: string, args: json.Value): json.Value throws Exception {
         case "update_task": {
             membership.authorize(me, "task", idOf(args, "taskId"), "tasks.update")
             ensureValid(args, tasks.EditTask {})
-            let task: Task = TaskService.find(idOf(args, "taskId"))
-            let updated: Task = TaskService.update(task, arr.only(args, TaskService.editable()), me)
-            return shown(TaskResource.make(updated))
+            let task: Task = Task.listed().findOrFail(idOf(args, "taskId"))
+            let updated: Task = TaskRepository.update(task, arr.only(args, TaskRepository.editable()), me)
+            return json.of(TaskResource.make(updated))
         }
         case "move_task": {
             return moveTask(me, args)
@@ -145,17 +144,13 @@ fn call(me: User, name: string, args: json.Value): json.Value throws Exception {
             membership.authorize(me, "task", idOf(args, "taskId"), "comments.create")
             ensureValid(args, tasks.SaveComment {})
             let task: Task = Task.findOrFail(idOf(args, "taskId"))
-            let comment = CommentService.post(task, args["body"].asString(), me)
-            return shown(TaskDetailResource.comment(comment))
+            let comment = CommentRepository.post(task, args["body"].asString(), me)
+            return json.of(TaskDetailResource.comment(comment))
         }
         case "my_week": {
-            let offset: int = 0
-            if (args["week"].asString() == "next") {
-                offset = 1
-            }
-
-            let w: dates.Week = dates.week(offset)
-            return shown(resource.collection(Task.forWeek(me.id, w.start, w.end).get(), TaskResource.make))
+            let w: dates.Week = dates.weekNamed(args["week"].asString())
+            let tasks: Task[] = Task.forWeek(me.id, w).get()
+            return json.of(resource.collection(tasks, TaskResource.make))
         }
     }
 
@@ -166,26 +161,26 @@ private fn createTask(me: User, args: json.Value): json.Value throws Exception {
     membership.authorize(me, "board", idOf(args, "boardId"), "tasks.create")
     ensureValid(args, tasks.SaveTask {})
     let board: Board = Board.findOrFail(idOf(args, "boardId"))
-    let input: tasks.SaveTask = json.decode(json.encode(arr.only(args, ["title", "points"])))
-    let task: Task =
-        TaskService.create(board, input, arr.only(args, ["description", "priority", "points", "dueOn"]), me)
-    return shown(TaskResource.make(task))
+    let given: json.Value = arr.only(args, ["title", "description", "priority", "points", "dueOn"])
+    let input: TaskRepository.NewTask = json.decode(given)
+    let task: Task = TaskRepository.create(board, input, me)
+    return json.of(TaskResource.make(task))
 }
 
 private fn moveTask(me: User, args: json.Value): json.Value throws Exception {
     membership.authorize(me, "task", idOf(args, "taskId"), "tasks.move")
     ensureValid(args, tasks.MoveByName {})
-    let task: Task = TaskService.find(idOf(args, "taskId"))
+    let task: Task = Task.listed().findOrFail(idOf(args, "taskId"))
     let named: string = search.escaped(args["column"].asString())
-    let column: Column = Column.onBoard(task.boardId).where("name", "ilike", named).firstOrFail()
+    let column: Column = Column.onBoard(task.boardId).where("name ilike", named).firstOrFail()
     let position: double = num.toDouble(column.taskCount + 1) * 1024.0
     let note: string = "Moved by an assistant"
     if (args.has("note")) {
         note = args["note"].asString()
     }
 
-    let moved: Task = TaskService.move(task, column, position, note, me)
-    return shown(TaskResource.make(moved))
+    let moved: Task = TaskRepository.move(task, column, position, note, me)
+    return json.of(TaskResource.make(moved))
 }
 
 // A tool's arguments meet the same rules as the API's request for that change, refused with the first rule broken.
@@ -199,11 +194,6 @@ private fn ensureValid<T>(args: json.Value, sample: T): void throws Exception {
 private fn idOf(args: json.Value, key: string): long throws Exception {
     response.abortUnless(args.has(key), 422, key + " is required.")
     return args[key].asLong()
-}
-
-private fn shown<T>(value: T): json.Value {
-    let out: json.Value = json.decode(json.encode(value))
-    return out
 }
 
 private fn tool(name: string, description: string, properties: json.Value, required: string[]): json.Value {

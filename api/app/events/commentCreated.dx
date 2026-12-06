@@ -11,6 +11,6 @@ fn name(): string {
 }
 
 fn dispatch(task: Task, comment: Comment, by: User): void throws Exception {
-    let shown: json.Value = json.decode(json.encode(TaskDetailResource.comment(comment)))
-    event.dispatch(name(), payload.of(name(), task.teamId, task.boardId, by.id, shown))
+    let shown: json.Value = json.of(TaskDetailResource.comment(comment))
+    event.dispatch(name(), payload.of(name(), team: task.teamId, board: task.boardId, data: shown, by: by))
 }

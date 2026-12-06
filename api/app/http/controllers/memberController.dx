@@ -8,7 +8,7 @@ import "@/app/http/resources/memberResource" as "MemberResource"
 import "@/app/models/member" as "Member"
 import "@/app/models/team" as "Team"
 import "@/app/models/user" as "User"
-import "@/app/services/memberService" as "MemberService"
+import "@/app/repositories/memberRepository" as "MemberRepository"
 
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let members: Member[] = Member.inTeam(request.id(req, "team")).get()
@@ -19,12 +19,13 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.ChangeRole {})
 
     let team: Team = Team.findOrFail(request.id(req, "team"))
-    let member: Member = MemberService.changeRole(team, userId: request.id(req, "user"), roleId: input.roleId, by: me)
+    let member: Member =
+        MemberRepository.changeRole(team, userId: request.id(req, "user"), roleId: input.roleId, by: me)
     return response.ok(MemberResource.make(member))
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let team: Team = Team.findOrFail(request.id(req, "team"))
-    MemberService.remove(team, request.id(req, "user"), me)
+    MemberRepository.remove(team, request.id(req, "user"), me)
     return response.noContent()
 }

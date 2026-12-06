@@ -1,3 +1,4 @@
+import "fmt"
 import "savy/auth/warden"
 import "savy/scheduling/schedule"
 
@@ -5,6 +6,8 @@ fn register(): void {
     schedule.call(fn(): void {
         try {
             warden.pruneExpired()
-        } catch (e: Exception) {}
+        } catch (e: Exception) {
+            fmt.println("  [schedule] Pruning expired tokens failed: " + e.message)
+        }
     }).daily().name("prune-expired-tokens")
 }

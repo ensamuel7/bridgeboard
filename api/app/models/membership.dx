@@ -1,5 +1,7 @@
+import "savy/auth/permission"
 import "savy/database/db" as "DB"
 import "savy/database/query" as "builder"
+import "@/app/models/user" as "User"
 
 // A team as one of its members sees it: the role they hold there, and what that role lets them do.
 struct Membership {
@@ -28,6 +30,18 @@ fn query(): builder.Query<Membership> throws Exception {
 
 forward query()
 
-fn of(userId: long): builder.Query<Membership> throws Exception {
-    return query().where("m.user_id", "=", "${userId}")
+// The teams a user is in, each with their role there and what it lets them do.
+fn of(user: User): Membership[] throws Exception {
+    let teams: Membership[] = query().where("m.user_id", user.id).get()
+    for (let i: int = 0; i < teams.len(); i++) {
+        teams[i].permissions = permission.permissionsOf(user.id, teams[i].id)
+    }
+
+    return teams
+}
+
+fn find(user: User, teamId: long): Membership throws Exception {
+    let team: Membership = query().where("m.user_id", user.id).where("t.id", teamId).firstOrFail()
+    team.permissions = permission.permissionsOf(user.id, teamId)
+    return team
 }

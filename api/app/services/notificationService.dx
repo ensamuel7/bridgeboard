@@ -12,7 +12,8 @@ struct Message {
     boardId: long
 }
 
-// Tells a user something on every channel they get: always in the app and live in an open browser, and by email when they have it on. Nobody is told about their own change.
+// Tells a user something on every channel they get: always in the app and live in an open browser, and by email when
+// they have it on. Nobody is told about their own change.
 fn send(userId: long, message: Message, actorId: long): void throws Exception {
     if (userId == actorId) {
         return

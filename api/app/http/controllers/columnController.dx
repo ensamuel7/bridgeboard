@@ -9,7 +9,7 @@ import "@/app/models/board" as "Board"
 import "@/app/models/column" as "Column"
 import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
-import "@/app/services/columnService" as "ColumnService"
+import "@/app/repositories/columnRepository" as "ColumnRepository"
 
 // A column's tasks fifty at a time, in board order: ?page=2 for the next fifty.
 fn tasks(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
@@ -21,7 +21,7 @@ fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, boards.SaveColumn {})
 
     let board: Board = Board.findOrFail(request.id(req, "board"))
-    let made: Column = ColumnService.create(board, input.name, request.only(req, ColumnService.editable()), me)
+    let made: Column = ColumnRepository.create(board, input.name, request.only(req, ColumnRepository.editable()), me)
     return response.created(made)
 }
 
@@ -29,13 +29,13 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     validator.validate(req, boards.EditColumn {})
 
     let column: Column = Column.findOrFail(request.id(req, "column"))
-    let saved: Column = ColumnService.update(column, request.only(req, ColumnService.editable()), me)
+    let saved: Column = ColumnRepository.update(column, request.only(req, ColumnRepository.editable()), me)
     return response.ok(saved)
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let column: Column = Column.findOrFail(request.id(req, "column"))
-    ColumnService.delete(column, me)
+    ColumnRepository.delete(column, me)
     return response.noContent()
 }
 
@@ -43,6 +43,6 @@ fn reorder(req: http.HttpRequest, me: User): http.HttpResponse throws Exception 
     let input = validator.validate(req, boards.Order {})
 
     let board: Board = Board.findOrFail(request.id(req, "board"))
-    let columns: Column[] = ColumnService.reorder(board, input.ids, me)
+    let columns: Column[] = ColumnRepository.reorder(board, input.ids, me)
     return response.ok(columns)
 }

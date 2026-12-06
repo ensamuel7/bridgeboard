@@ -1,8 +1,6 @@
 import "file"
 import "fmt"
-import "json"
 import "savy/auth/permission"
-import "@/app/http/requests/tasks"
 import "@/app/models/board" as "Board"
 import "@/app/models/column" as "Column"
 import "@/app/models/sprint" as "Sprint"
@@ -10,16 +8,16 @@ import "@/app/models/tag" as "Tag"
 import "@/app/models/task" as "Task"
 import "@/app/models/team" as "Team"
 import "@/app/models/user" as "User"
-import "@/app/services/attachmentService" as "AttachmentService"
-import "@/app/services/boardService" as "BoardService"
-import "@/app/services/commentService" as "CommentService"
-import "@/app/services/goalService" as "GoalService"
-import "@/app/services/memberService" as "MemberService"
-import "@/app/services/sprintService" as "SprintService"
-import "@/app/services/tagService" as "TagService"
-import "@/app/services/taskService" as "TaskService"
-import "@/app/services/teamService" as "TeamService"
-import "@/app/services/userService" as "UserService"
+import "@/app/repositories/attachmentRepository" as "AttachmentRepository"
+import "@/app/repositories/boardRepository" as "BoardRepository"
+import "@/app/repositories/commentRepository" as "CommentRepository"
+import "@/app/repositories/goalRepository" as "GoalRepository"
+import "@/app/repositories/memberRepository" as "MemberRepository"
+import "@/app/repositories/sprintRepository" as "SprintRepository"
+import "@/app/repositories/tagRepository" as "TagRepository"
+import "@/app/repositories/taskRepository" as "TaskRepository"
+import "@/app/repositories/teamRepository" as "TeamRepository"
+import "@/app/repositories/userRepository" as "UserRepository"
 import "@/app/helpers/dates"
 
 struct Seed {
@@ -35,76 +33,57 @@ struct Seed {
     comments: string[]
 }
 
-// A team with a few people, two boards, goals and work spread over this week and next, so the demo has something to show. Everyone's password is "bridgeboard".
+// A team with a few people, two boards, goals and work spread over this week and next, so the demo has something to
+// show. Everyone's password is "bridgeboard".
 fn run(): void throws Exception {
     let ada: User = person("Ada Lovelace", "demo@bridgeboard.app", "#6366f1")
     let grace: User = person("Grace Hopper", "grace@bridgeboard.app", "#10b981")
     let linus: User = person("Linus Pauling", "linus@bridgeboard.app", "#f59e0b")
 
-    let team: Team = TeamService.create("Acme Product", ada)
+    let team: Team = TeamRepository.create("Acme Product", ada)
     let roles: permission.Role[] = permission.rolesFor(team.id)
-    MemberService.join(team.id, grace.id, roleNamed(roles, "Admin"))
-    MemberService.join(team.id, linus.id, roleNamed(roles, "Member"))
+    MemberRepository.join(team.id, grace.id, roleNamed(roles, "Admin"))
+    MemberRepository.join(team.id, linus.id, roleNamed(roles, "Member"))
 
     let tags: Tag[] = [
-        TagService.create(team.id, name: "frontend", color: "#0ea5e9"),
-        TagService.create(team.id, name: "backend", color: "#8b5cf6"),
-        TagService.create(team.id, name: "bug", color: "#ef4444"),
-        TagService.create(team.id, name: "design", color: "#ec4899")
+        TagRepository.create(team.id, name: "frontend", color: "#0ea5e9"),
+        TagRepository.create(team.id, name: "backend", color: "#8b5cf6"),
+        TagRepository.create(team.id, name: "bug", color: "#ef4444"),
+        TagRepository.create(team.id, name: "design", color: "#ec4899")
     ]
 
     let sprints: Sprint[] = [
-        SprintService.create(
-            {
-                teamId: team.id,
-                name: "Sprint 12",
-                goal: "Kanban and offline ready for the beta.",
-                startsOn: dates.week(0).start,
-                endsOn: dates.week(0).end
-            },
-            ada
-        ),
-        SprintService.create(
-            {
-                teamId: team.id,
-                name: "Sprint 13",
-                goal: "Polish and onboarding.",
-                startsOn: dates.week(1).start,
-                endsOn: dates.week(1).end
-            },
-            ada
-        )
+        sprint(team.id, "Sprint 12", "Kanban and offline ready for the beta.", dates.week(), ada),
+        sprint(team.id, "Sprint 13", "Polish and onboarding.", dates.week(ahead: 1), ada)
     ]
 
     let web: Board = board(team.id, "WEB", "Web app", "#6366f1", ada)
     let api: Board = board(team.id, "API", "Platform API", "#14b8a6", ada)
     let people: User[] = [ada, grace, linus]
 
-    GoalService.create(
-        {
+    GoalRepository.create(
+        GoalRepository.NewGoal {
             teamId: team.id,
-            ownerId: ada.id,
             title: "Launch the public beta",
             description: "Everything a first customer needs, polished.",
             status: "on_track",
-            targetOn: dates.week(4).end,
-            color: "#6366f1"
+            targetOn: dates.week(ahead: 4).end,
+            color: "#6366f1",
+            boardIds: [web.id]
         },
-        [web.id],
         ada
     )
 
-    GoalService.create(
-        {
+    GoalRepository.create(
+        GoalRepository.NewGoal {
             teamId: team.id,
-            ownerId: grace.id,
             title: "API v1 stable",
             description: "Versioned, documented, and covered by webhooks.",
             status: "at_risk",
-            targetOn: dates.week(6).end,
-            color: "#14b8a6"
+            targetOn: dates.week(ahead: 6).end,
+            color: "#14b8a6",
+            boardIds: [api.id]
         },
-        [api.id],
         grace
     )
 
@@ -245,7 +224,7 @@ fn run(): void throws Exception {
 }
 
 private fn person(name: string, email: string, color: string): User throws Exception {
-    return UserService.register(name, email, password: "bridgeboard", avatarColor: color, verified: true)
+    return UserRepository.register(name, email, password: "bridgeboard", avatarColor: color, verified: true)
 }
 
 private fn roleNamed(roles: permission.Role[], name: string): long {
@@ -259,10 +238,25 @@ private fn roleNamed(roles: permission.Role[], name: string): long {
 }
 
 private fn board(teamId: long, key: string, name: string, color: string, by: User): Board throws Exception {
-    return BoardService.create(
-        { teamId: teamId, key: key, name: name, color: color, pointScale: "[1,2,3,5,8,13]", weeklyCapacity: 20 },
-        by
-    )
+    let board: BoardRepository.NewBoard = BoardRepository.NewBoard {
+        teamId: teamId,
+        key: key,
+        name: name,
+        description: "",
+        color: color,
+        pointScale: "[1,2,3,5,8,13]",
+        weeklyCapacity: 20,
+        allowCustomPoints: false
+    }
+
+    return BoardRepository.create(board, by)
+}
+
+private fn sprint(teamId: long, name: string, goal: string, week: dates.Week, by: User): Sprint throws Exception {
+    let sprint: SprintRepository.NewSprint =
+        SprintRepository.NewSprint { teamId: teamId, name: name, goal: goal, startsOn: week.start, endsOn: week.end }
+
+    return SprintRepository.create(sprint, by)
 }
 
 private fn plant(
@@ -275,33 +269,34 @@ private fn plant(
 ): void throws Exception {
     let columns: Column[] = Column.onBoard(board.id).get()
     foreach (work as w) {
-        let input: tasks.SaveTask = tasks.SaveTask {
+        let owner: User = people[w.assignee]
+        let input: TaskRepository.NewTask = TaskRepository.NewTask {
             title: w.title,
             columnId: columns[w.column].id,
-            points: w.points,
-            assigneeIds: [people[w.assignee].id],
-            primaryId: people[w.assignee].id,
-            tagIds: [tags[w.tag].id],
-            sprintId: sprints[w.week].id
-        }
-
-        let sent: json.Value = {
             description: w.description,
             priority: w.priority,
             points: w.points,
+            dueOn: dates.week(ahead: w.week).end,
             sprintId: sprints[w.week].id,
-            dueOn: dates.week(w.week).end
+            assigneeIds: [owner.id],
+            primaryId: owner.id,
+            tagIds: [tags[w.tag].id]
         }
 
-        let task: Task = TaskService.create(board, input, sent, by)
+        let task: Task = TaskRepository.create(board, input, by)
         if (!w.image.isEmpty()) {
-            let image: string = file.readBytes("database/seeders/files/" + w.image)
-            AttachmentService.attach(task, name: w.image, mime: "image/png", contents: image, by: by)
+            let image: AttachmentRepository.NewAttachment = AttachmentRepository.NewAttachment {
+                name: w.image,
+                mime: "image/png",
+                contents: file.readBytes("database/seeders/files/" + w.image)
+            }
+
+            AttachmentRepository.attach(task, image, by)
         }
 
         for (let i: int = 0; i < w.comments.len(); i++) {
             let author: User = people[(w.assignee + i + 1) % people.len()]
-            CommentService.post(task, w.comments[i], author)
+            CommentRepository.post(task, w.comments[i], author)
         }
     }
 }

@@ -6,7 +6,6 @@ import "@/app/models/activity" as "Activity"
 import "@/app/models/tag" as "Tag"
 import "@/app/http/resources/taskResource" as "TaskResource"
 import "@/app/http/resources/userResource" as "UserResource"
-import "@/app/helpers/optional"
 
 struct CommentResource {
     id: long
@@ -58,7 +57,7 @@ struct TaskDetailResource {
     updatedAt: string
     commentCount: int
     attachmentCount: int
-    assignees: TaskResource.AssigneeResource[]
+    assignees: TaskResource.Assignee[]
     tags: Tag[]
     comments: CommentResource[]
     attachments: AttachmentResource[]
@@ -75,12 +74,12 @@ fn make(t: Task): TaskDetailResource {
         title: t.title,
         description: t.description,
         priority: t.priority,
-        points: optional.number(t.points),
+        points: t.points,
         position: t.position,
-        dueOn: optional.text(t.dueOn),
-        goalId: optional.key(t.goalId),
-        sprintId: optional.key(t.sprintId),
-        completedAt: optional.text(t.completedAt),
+        dueOn: t.dueOn,
+        goalId: t.goalId,
+        sprintId: t.sprintId,
+        completedAt: t.completedAt,
         createdBy: t.createdBy,
         createdAt: t.createdAt,
         updatedAt: t.updatedAt,

@@ -28,9 +28,9 @@ fn query(): builder.Query<Invitation> throws Exception {
 forward query()
 
 fn forEmail(email: string): builder.Query<Invitation> throws Exception {
-    return query().where("i.email", "=", email.toLower())
+    return query().where("i.email", email.toLower())
 }
 
 fn inTeam(teamId: long): builder.Query<Invitation> throws Exception {
-    return query().where("i.team_id", "=", "${teamId}")
+    return query().where("i.team_id", teamId)
 }

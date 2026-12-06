@@ -1,7 +1,5 @@
 import "crypto"
 import "json"
-import "num"
-import "time"
 import "savy/auth/warden"
 import "savy/broadcasting/broadcast"
 import "savy/cache/rateLimiter"
@@ -10,7 +8,6 @@ import "savy/hashing/hash"
 import "savy/http/client" as "Http"
 import "savy/http/response"
 import "savy/mail/mail"
-import "savy/support/arr"
 import "savy/support/str" as "Str"
 import "savy/validation/validator"
 import "savy/database/db" as "DB"
@@ -25,7 +22,8 @@ struct ResetToken {
 }
 
 // Without a colour given, the address picks one, so a user keeps theirs. Addresses are kept lower-case, so one taken in
-// any case is taken. A new account is sent a link to verify its address, unless made verified, as the demo's people are.
+// any case is taken. A new account is sent a link to verify its address, unless made verified, as the demo's people
+// are.
 fn register(
     name: string,
     email: string,
@@ -44,12 +42,18 @@ fn register(
         color = palette[address.len() % palette.len()]
     }
 
-    let values: json.Value = { name: name.trim(), email: address, password: hash.make(password), avatarColor: color }
+    let verifiedAt: string? = null
     if (verified) {
-        values = arr.merge(values, { emailVerifiedAt: dates.now() })
+        verifiedAt = dates.now()
     }
 
-    let user: User = User.create(values)
+    let user: User = User.create({
+        name: name.trim(),
+        email: address,
+        password: hash.make(password),
+        avatarColor: color,
+        emailVerifiedAt: verifiedAt
+    })
     if (!verified) {
         sendVerification(user)
     }
@@ -71,19 +75,21 @@ fn sendVerification(user: User): void throws Exception {
 
 // Marks the address verified and uses up the link. False when the link is invalid or older than a day.
 fn verifyEmail(email: string, verifyToken: string): bool throws Exception {
-    let aDayAgo: string = time.format(time.unixNow() - num.toLong(86400), "%Y-%m-%d %H:%M:%S")
     let stored: ResetToken? = DB.model(ResetToken {}, "email_verification_tokens")
-        .where("email", "=", email)
-        .where("created_at", ">", aDayAgo)
+        .where("email", email)
+        .where("created_at >", dates.ago(86400))
         .first()
     if (stored == null || !crypto.secureEquals(stored.token, crypto.sha256Hex(verifyToken))) {
         return false
     }
 
     let user: User = User.byEmail(email).firstOrFail()
-    User.where("id", "=", "${user.id}").update({ emailVerifiedAt: dates.now() })
+    DB.transaction(fn(): int {
+        User.updateOrFail(user.id, { emailVerifiedAt: dates.now() })
+        return DB.table("email_verification_tokens").where("email", email).delete()
+    })
+
     token.forget(user.id)
-    DB.table("email_verification_tokens").where("email", "=", email).delete()
     return true
 }
 
@@ -107,14 +113,14 @@ fn passwordConfirmed(user: User, password: string): bool throws Exception {
 }
 
 fn update(user: User, changes: json.Value): User throws Exception {
-    User.where("id", "=", "${user.id}").update(changes)
+    let saved: User = User.updateOrFail(user.id, changes)
     token.forget(user.id)
-    return User.findOrFail(user.id)
+    return saved
 }
 
 // Signs the account out everywhere but the session changing it, live connections included.
 fn changePassword(user: User, password: string, keepTokenId: long): void throws Exception {
-    User.where("id", "=", "${user.id}").update({ password: hash.make(password) })
+    User.updateOrFail(user.id, { password: hash.make(password) })
     token.forget(user.id)
 
     let revoked: long[] = warden.revokeAllExcept(user.id, keep: keepTokenId)
@@ -167,27 +173,30 @@ fn sendPasswordReset(user: User): void throws Exception {
     mail.queue(resetMail(user, plain))
 }
 
-// Sets the new password, signs the account out everywhere, and uses up the link. False when the link is invalid or expired.
+// Sets the new password, signs the account out everywhere, and uses up the link, all or none of it. False when the
+// link is invalid or expired.
 fn resetPassword(email: string, resetToken: string, password: string): bool throws Exception {
     if (!validReset(email, resetToken)) {
         return false
     }
 
     let user: User = User.byEmail(email).firstOrFail()
-    User.where("id", "=", "${user.id}").update({ password: hash.make(password) })
+    DB.transaction(fn(): int {
+        User.updateOrFail(user.id, { password: hash.make(password) })
+        warden.revokeAll(user.id)
+        return DB.table("password_reset_tokens").where("email", email).delete()
+    })
+
     token.forget(user.id)
-    warden.revokeAll(user.id)
     broadcast.disconnectUser(user.id)
-    DB.table("password_reset_tokens").where("email", "=", email).delete()
     return true
 }
 
 // A link works for an hour.
 private fn validReset(email: string, resetToken: string): bool throws Exception {
-    let anHourAgo: string = time.format(time.unixNow() - num.toLong(3600), "%Y-%m-%d %H:%M:%S")
     let stored: ResetToken? = DB.model(ResetToken {}, "password_reset_tokens")
-        .where("email", "=", email)
-        .where("created_at", ">", anHourAgo)
+        .where("email", email)
+        .where("created_at >", dates.ago(3600))
         .first()
 
     return stored != null && crypto.secureEquals(stored.token, crypto.sha256Hex(resetToken))

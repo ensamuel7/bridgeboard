@@ -1,6 +1,4 @@
-import "json"
 import "savy/http/response"
-import "savy/support/arr"
 import "@/app/events/commentCreated" as "CommentCreated"
 import "@/app/events/taskUpdated" as "TaskUpdated"
 import "@/app/helpers/history"
@@ -9,23 +7,19 @@ import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
 
 // Posts a comment, records it in the task's history and tells the board, the webhooks and the task's owners.
-fn post(task: Task, body: string, by: User, clientId: string = ""): Comment throws Exception {
-    let values: json.Value = { taskId: task.id, userId: by.id, body: body.trim() }
-    if (!clientId.isEmpty()) {
-        values = arr.merge(values, { clientId: clientId })
-    }
-
-    let comment: Comment = Comment.create(values)
+fn post(task: Task, body: string, by: User, clientId: string? = null): Comment throws Exception {
+    let comment: Comment = Comment.create({ taskId: task.id, userId: by.id, body: body.trim(), clientId: clientId })
     comment.author = by
-    history.record(task.id, by: by.id, kind: "commented")
+    history.record(task.id, kind: "commented", by: by)
 
+    let updated: Task = Task.listed().findOrFail(task.id)
     CommentCreated.dispatch(task, comment, by)
-    TaskUpdated.dispatch(Task.listed().findOrFail(task.id), by)
+    TaskUpdated.dispatch(updated, by)
     return comment
 }
 
 // Only whoever wrote a comment can take it back.
 fn delete(comment: Comment, by: User): void throws Exception {
     response.abortIf(comment.userId != by.id, 403, "Only its author can delete a comment.")
-    Comment.where("id", "=", "${comment.id}").delete()
+    Comment.deleteOrFail(comment.id)
 }

@@ -7,13 +7,26 @@ struct Week {
     end: string
 }
 
+const DAY: long = 86400
+
 // A timestamp column's value for this moment, as the database stores it.
 fn now(): string {
-    return time.format(time.unixNow(), "%Y-%m-%d %H:%M:%S")
+    return stamp(time.unixNow())
+}
+
+// A timestamp column's value for the moment this many seconds ago.
+fn ago(seconds: int): string {
+    let at: long = time.unixNow() - num.toLong(seconds)
+    return stamp(at)
 }
 
 fn today(): string {
     return day(time.unixNow())
+}
+
+fn daysAgo(days: int): string {
+    let at: long = time.unixNow() - num.toLong(days) * DAY
+    return day(at)
 }
 
 fn day(at: long): string {
@@ -21,12 +34,20 @@ fn day(at: long): string {
 }
 
 // The Monday-to-Sunday week: this one for 0, next for 1.
-fn week(offset: int): Week {
-    let dayLength: long = num.toLong(86400)
+fn week(ahead: int = 0): Week {
     let now: long = time.unixNow()
     let weekday: long = str.toLong(time.format(now, "%u"))
-    let monday: long = now - (weekday - 1) * dayLength + num.toLong(offset) * 7 * dayLength
-    return Week { start: day(monday), end: day(monday + 6 * dayLength) }
+    let monday: long = now - (weekday - 1) * DAY + num.toLong(ahead) * 7 * DAY
+    return Week { start: day(monday), end: day(monday + 6 * DAY) }
+}
+
+// The week a client names: "next", or this one for anything else.
+fn weekNamed(which: string): Week {
+    if (which == "next") {
+        return week(ahead: 1)
+    }
+
+    return week()
 }
 
 fn monthStart(): string {
@@ -34,8 +55,11 @@ fn monthStart(): string {
 }
 
 fn monthEnd(): string {
-    let month: long = num.toLong(31 * 86400)
-    return time.format(time.unixNow() + month, "%Y-%m-01")
+    let now: long = time.unixNow()
+    let year: int = str.toInt(time.format(now, "%Y"))
+    let month: int = str.toInt(time.format(now, "%m"))
+    let last: int = monthLength(year, month)
+    return time.format(now, "%Y-%m-") + "${last}"
 }
 
 // Whether one YYYY-MM-DD date comes before another; written that way, the dates order as numbers.
@@ -58,22 +82,30 @@ fn isDay(text: string): bool {
     let year: int = str.toInt(text.substring(0, 4))
     let month: int = str.toInt(text.substring(5, 7))
     let date: int = str.toInt(text.substring(8, 10))
-    let lengths: int[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
     if (month < 1 || month > 12 || date < 1) {
         return false
     }
 
-    let most: int = lengths[month - 1]
-    if (month == 2 && year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) {
-        most = 29
-    }
-
-    return date <= most
+    return date <= monthLength(year, month)
 }
 
 // Whole days from one YYYY-MM-DD date to another, negative when to comes first.
 fn daysBetween(from: string, to: string): long {
     return dayNumber(to) - dayNumber(from)
+}
+
+private fn stamp(at: long): string {
+    return time.format(at, "%Y-%m-%d %H:%M:%S")
+}
+
+private fn monthLength(year: int, month: int): int {
+    let lengths: int[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    let leap: bool = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+    if (month == 2 && leap) {
+        return 29
+    }
+
+    return lengths[month - 1]
 }
 
 // Days since 0000-03-01 in the proleptic Gregorian calendar, so dates subtract.

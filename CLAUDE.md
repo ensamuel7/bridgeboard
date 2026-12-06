@@ -3,17 +3,20 @@
 Monorepo: `api/` (Savy app in Dex) and `web/` (React 19 + Vite + Tailwind 4, shadcn-style components on Radix). `docs/API.md` is the contract both sides build against; change it first.
 
 ## Conventions the owner asked for
-- Models: struct, `fn query()`, `forward query()`, relationships; called as `Task.findOrFail(id)`, `Task.where(...)`. Name complex queries in the model (`Task.forWeek`, `Task.dueBetween`) instead of raw SQL in controllers. Models only read; no side effects.
+- Models (`app/models/`) are the reads: struct, `fn query()`, `forward query()`, relationships, and named scopes for the queries the app asks for (`Task.forWeek`, `Board.active`, `Goal.withProgress()`, `Membership.of(user)`), called as `Task.findOrFail(id)`, `Task.where("board_id", boardId)`. Raw SQL lives here, never in controllers, with `:name` bindings and long queries as backtick strings laid out as SQL. A nullable column is an optional field (`dueOn: string?`). Models have no side effects.
 - Authorization lives on routes: `api.patch("/tasks/:task", ...).can("tasks.update")`, answered by `app/gates/membership.dx`. Controllers never check permissions.
-- Services (`app/services/`, imported as `XService`) do every write: perform it, record it with `audit.record`, announce the event, so the API, the MCP tools and the seeders all do the same. Domain rules about the data (`response.abort...`) live there too. Names read as verbs with the acting user last: `ColumnService.delete(column, by)`, `BoardService.archive(board, by)`.
-- Controllers are HTTP only: validate, read route ids, call one service function (or a model read for a GET), shape with a resource, respond. Single-use helpers are private functions at the bottom of their controller.
+- Repositories (`app/repositories/`, imported as `XRepository`) are the writes: each performs the write with the rules about the data (`response.abort...`, `validator.reject`), records it with `audit.record`, and dispatches the event, so the API, the MCP tools and the seeder all do the same. They take their own input structs (`TaskRepository.NewTask`), never a request struct, and the acting user last: `ColumnRepository.delete(column, by)`, `BoardRepository.archive(board, by)`.
+- Services (`app/services/`, imported as `XService`) are reusable black boxes with no knowledge of a request: `NotificationService` (who hears about what, on which channels), `TwoFactorService` (secrets, codes, recovery codes).
+- Controllers are input, validate, repository or service, output: validate the request struct, read route ids with `request.id(req, "task")`, map the input to the repository's struct, call one repository function (or a model read for a GET), shape with a resource, respond. Single-use helpers are private functions at the bottom of their controller.
+- The actor is `by: User`, written last, everywhere: repositories, events (`BoardUpdated.dispatch(board, by)`), `history.record(task.id, kind: "moved", ..., by: by)` and `audit.record("board.created", team: board.teamId, subject: board.id, name: board.name, by: by)`, whose subject type is the action's first word.
 - Resources are pure shape mapping with no queries; load relationships first (`with([...])`) or set them (`comment.author = me`).
 - One step per line: get the data, then return it. Never `response.created(R.make(Service.create(...)))`.
 - Events live in `app/events/`, one file per event with `name()` and `dispatch(...)`; `app/events/events.dx` maps each to its listeners, as `app/jobs/jobs.dx` does for jobs.
 - Routes are one `register()` read top to bottom, sections as prefixes (`let task = api.prefix("/tasks/:task")`).
-- Helpers live in `app/helpers/`, one name per job across the app: `dates.now()` for a timestamp, `dates.today()`, `dates.week(n)`, `optional.text()` for empty-to-null. Search before adding one; never a second helper doing the same thing under another name. Framework strings go through Savy's `Str`.
+- Helpers live in `app/helpers/`, one name per job across the app: `dates.now()` and `dates.ago(seconds)` for timestamps, `dates.today()`, `dates.daysAgo(n)`, `dates.week(ahead: n)`, `dates.weekNamed("next")`, `dates.isDay(text)`. Search before adding one; never a second helper doing the same thing under another name. Framework strings go through Savy's `Str`.
 - No app middleware unless the app needs its own: Savy's defaults already add the security headers, and throttling is on the routes.
-- Named arguments where values would be ambiguous (`history.record(task.id, by: me.id, kind: "moved", ...)`).
+- Named arguments where values would be ambiguous (`Task.firstOfEachColumn(board.id, perColumn: 50)`). Structs and constants at the top of a file. Multi-step writes go in `DB.transaction`.
+- `json.of(value)` makes a `json.Value` of anything; `{}` is the empty object.
 - No mention of Laravel in code or comments. No file-header comments.
 - Web: side sheets rather than modals; every change of a task's column opens the confirmation sheet.
 

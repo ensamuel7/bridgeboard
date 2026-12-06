@@ -1,39 +1,39 @@
 import "http"
-import "json"
 import "savy/http/request"
 import "savy/http/response"
 import "savy/http/resource"
-import "savy/support/arr"
 import "savy/validation/validator"
 import "@/app/http/requests/boards"
 import "@/app/http/resources/sprintResource" as "SprintResource"
 import "@/app/models/sprint" as "Sprint"
 import "@/app/models/user" as "User"
-import "@/app/services/sprintService" as "SprintService"
-import "@/app/helpers/dates"
+import "@/app/repositories/sprintRepository" as "SprintRepository"
 
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let sprints: Sprint[] = SprintService.inTeam(request.id(req, "team"))
+    let sprints: Sprint[] = Sprint.inTeam(request.id(req, "team")).get()
     return response.ok(resource.collection(sprints, SprintResource.make))
 }
 
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, boards.SaveSprint {})
 
-    if (dates.before(input.endsOn, input.startsOn)) {
-        validator.reject("endsOn", "A sprint ends after it starts.")
+    let sprint: SprintRepository.NewSprint = SprintRepository.NewSprint {
+        teamId: request.id(req, "team"),
+        name: input.name,
+        goal: input.goal,
+        startsOn: input.startsOn,
+        endsOn: input.endsOn
     }
 
-    let values: json.Value = arr.merge(request.only(req, SprintService.editable()), { teamId: request.id(req, "team") })
-    let sprint: Sprint = SprintService.create(values, me)
-    return response.created(SprintResource.make(sprint))
+    let made: Sprint = SprintRepository.create(sprint, me)
+    return response.created(SprintResource.make(made))
 }
 
 fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     validator.validate(req, boards.EditSprint {})
 
     let sprint: Sprint = Sprint.findOrFail(request.id(req, "sprint"))
-    let saved: Sprint = SprintService.update(sprint, request.only(req, SprintService.editable()), me)
+    let saved: Sprint = SprintRepository.update(sprint, request.only(req, SprintRepository.editable()), me)
     return response.ok(SprintResource.make(saved))
 }
 
@@ -41,12 +41,12 @@ fn complete(req: http.HttpRequest, me: User): http.HttpResponse throws Exception
     let input = validator.validate(req, boards.CompleteSprint {})
 
     let sprint: Sprint = Sprint.findOrFail(request.id(req, "sprint"))
-    let completed: Sprint = SprintService.complete(sprint, input.moveTo, me)
+    let completed: Sprint = SprintRepository.complete(sprint, input.moveTo, me)
     return response.ok(SprintResource.make(completed))
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let sprint: Sprint = Sprint.findOrFail(request.id(req, "sprint"))
-    SprintService.delete(sprint, me)
+    SprintRepository.delete(sprint, me)
     return response.noContent()
 }

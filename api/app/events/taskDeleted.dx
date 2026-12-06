@@ -1,3 +1,4 @@
+import "json"
 import "savy/events/event"
 import "@/app/events/payload"
 import "@/app/models/task" as "Task"
@@ -8,5 +9,6 @@ fn name(): string {
 }
 
 fn dispatch(task: Task, by: User): void throws Exception {
-    event.dispatch(name(), payload.of(name(), task.teamId, task.boardId, by.id, { id: task.id, boardId: task.boardId }))
+    let shown: json.Value = { id: task.id, boardId: task.boardId }
+    event.dispatch(name(), payload.of(name(), team: task.teamId, board: task.boardId, data: shown, by: by))
 }

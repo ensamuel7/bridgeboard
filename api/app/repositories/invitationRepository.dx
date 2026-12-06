@@ -5,16 +5,18 @@ import "savy/database/db" as "DB"
 import "@/app/models/invitation" as "Invitation"
 import "@/app/models/member" as "Member"
 import "@/app/models/user" as "User"
-import "@/app/services/memberService" as "MemberService"
+import "@/app/repositories/memberRepository" as "MemberRepository"
 import "@/app/helpers/audit"
 import "@/app/helpers/dates"
 import "@/app/helpers/roles"
 
-// Inviting the same address again changes the role. The person sees it once they sign in with that address, whether they have an account yet or not.
+// Inviting the same address again changes the role. The person sees it once they sign in with that address, whether
+// they have an account yet or not.
 fn send(teamId: long, email: string, roleId: long, by: User): Invitation throws Exception {
     let address: string = email.trim().toLower()
     let role: permission.Role = roles.roleOf(teamId, roleId)
     roles.ensureCanGive(by.id, teamId, role)
+
     let existing: User? = User.byEmail(address).first()
     response.abortIf(
         existing != null && Member.isMember(teamId, existing.id),
@@ -36,31 +38,38 @@ fn send(teamId: long, email: string, roleId: long, by: User): Invitation throws 
         ["role_id", "invited_by", "updated_at"]
     )
 
-    let made: Invitation = Invitation.inTeam(teamId).where("i.email", "=", address).firstOrFail()
-    audit.record(teamId, by.id, "invitation.sent", "invitation", made.id, made.email, details: made.roleName)
+    let made: Invitation = Invitation.inTeam(teamId).where("i.email", address).firstOrFail()
+    audit.record("invitation.sent", team: teamId, subject: made.id, name: made.email, details: made.roleName, by: by)
     return made
 }
 
 fn revoke(invitation: Invitation, by: User): void throws Exception {
-    DB.table("invitations").where("id", "=", "${invitation.id}").delete()
-    audit.record(invitation.teamId, by.id, "invitation.revoked", "invitation", invitation.id, invitation.email)
+    DB.table("invitations").where("id", invitation.id).delete()
+    audit.record("invitation.revoked", team: invitation.teamId, subject: invitation.id, name: invitation.email, by: by)
 }
 
 // Only someone who has proved they own the address, by the link emailed when they signed up, can take its invitations.
 fn accept(invitation: Invitation, by: User): void throws Exception {
     response.abortIf(invitation.email != by.email, 403, "This invitation was sent to another address.")
-    response.abortIf(by.emailVerifiedAt.isEmpty(), 403, "Verify your email address before joining a team.")
+    response.abortIf(by.emailVerifiedAt == null, 403, "Verify your email address before joining a team.")
 
     DB.transaction(fn(): int {
-        MemberService.join(invitation.teamId, by.id, invitation.roleId)
-        return DB.table("invitations").where("id", "=", "${invitation.id}").delete()
+        MemberRepository.join(invitation.teamId, by.id, invitation.roleId)
+        return DB.table("invitations").where("id", invitation.id).delete()
     })
 
-    audit.record(invitation.teamId, by.id, "member.joined", "member", by.id, by.name, details: invitation.roleName)
+    audit.record(
+        "member.joined",
+        team: invitation.teamId,
+        subject: by.id,
+        name: by.name,
+        details: invitation.roleName,
+        by: by
+    )
 }
 
 // Only an invitation sent to the user's own, verified address can be declined by them.
 fn decline(token: string, by: User): void throws Exception {
-    response.abortIf(by.emailVerifiedAt.isEmpty(), 403, "Verify your email address before answering invitations.")
-    DB.table("invitations").where("token", "=", token).where("email", "=", by.email).delete()
+    response.abortIf(by.emailVerifiedAt == null, 403, "Verify your email address before answering invitations.")
+    DB.table("invitations").where("token", token).where("email", by.email).delete()
 }

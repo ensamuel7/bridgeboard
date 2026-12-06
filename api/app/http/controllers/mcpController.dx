@@ -25,8 +25,7 @@ fn handle(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
             )
         }
         case "ping": {
-            let nothing: json.Value = json.decode("{}")
-            return answer(message, nothing)
+            return answer(message, {})
         }
         case "tools/list": {
             return answer(message, { tools: tools.list() })

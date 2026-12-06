@@ -43,7 +43,8 @@ fn register(): void {
         route.post("/verify-email", AuthController.verifyEmail)
     })
 
-    // Every route below needs a signed-in user. .can() asks app/gates/membership.dx whether they may do that in the team the URL is about.
+    // Every route below needs a signed-in user. .can() asks app/gates/membership.dx whether they may do that in the
+    // team the URL is about.
     let api = route.guard(token.user).prefix("/api").middleware(limits()).authorizeWith(membership.check)
 
     let me = api.prefix("/me")
@@ -153,7 +154,7 @@ fn register(): void {
 }
 
 // Requests a minute for each token; APP_RATE_LIMIT=0 turns the limit off.
-fn limits(): route.Middleware[] {
+private fn limits(): route.Middleware[] {
     let perMinute: int = config.integer("app.rate_limit", 240)
     let around: route.Middleware[] = []
     if (perMinute > 0) {

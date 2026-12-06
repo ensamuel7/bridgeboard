@@ -5,25 +5,26 @@ import "savy/http/resource"
 import "savy/validation/validator"
 import "@/app/http/requests/teams"
 import "@/app/http/resources/teamResource" as "TeamResource"
+import "@/app/models/membership" as "Membership"
 import "@/app/models/team" as "Team"
 import "@/app/models/user" as "User"
-import "@/app/services/teamService" as "TeamService"
+import "@/app/repositories/teamRepository" as "TeamRepository"
 
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let teams = TeamService.of(me)
+    let teams: Membership[] = Membership.of(me)
     return response.ok(resource.collection(teams, TeamResource.make))
 }
 
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.SaveTeam {})
 
-    let team: Team = TeamService.create(input.name, me)
-    let made = TeamService.membership(me, team.id)
+    let team: Team = TeamRepository.create(input.name, me)
+    let made: Membership = Membership.find(me, team.id)
     return response.created(TeamResource.make(made))
 }
 
 fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let team = TeamService.membership(me, request.id(req, "team"))
+    let team: Membership = Membership.find(me, request.id(req, "team"))
     return response.ok(TeamResource.make(team))
 }
 
@@ -31,14 +32,14 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.SaveTeam {})
 
     let team: Team = Team.findOrFail(request.id(req, "team"))
-    TeamService.rename(team, input.name, me)
+    TeamRepository.rename(team, input.name, me)
 
-    let renamed = TeamService.membership(me, team.id)
+    let renamed: Membership = Membership.find(me, team.id)
     return response.ok(TeamResource.make(renamed))
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let team: Team = Team.findOrFail(request.id(req, "team"))
-    TeamService.delete(team)
+    TeamRepository.delete(team)
     return response.noContent()
 }

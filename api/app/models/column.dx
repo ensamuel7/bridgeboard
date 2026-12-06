@@ -27,7 +27,7 @@ fn query(): builder.Query<Column> throws Exception {
 forward query()
 
 fn onBoard(boardId: long): builder.Query<Column> throws Exception {
-    return query().where("board_id", "=", "${boardId}")
+    return query().where("board_id", boardId)
 }
 
 fn teamOf(id: long): long throws Exception {

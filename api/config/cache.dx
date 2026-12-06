@@ -2,8 +2,7 @@ import "savy/config/config"
 import "savy/support/env"
 
 fn load(): void {
-    // array keeps values in memory, database in the cache table, redis on a
-    // Redis server.
+    // array keeps values in memory, database in the cache table, redis on a Redis server.
     config.set("cache.default", env.get("CACHE_STORE", "database"))
     config.set("cache.prefix", env.get("CACHE_PREFIX", "savy_cache_"))
 

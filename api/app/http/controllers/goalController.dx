@@ -1,49 +1,57 @@
 import "http"
-import "json"
 import "savy/http/request"
 import "savy/http/response"
 import "savy/http/resource"
-import "savy/support/arr"
 import "savy/validation/validator"
 import "@/app/http/requests/teams"
 import "@/app/http/resources/goalResource" as "GoalResource"
 import "@/app/models/goal" as "Goal"
 import "@/app/models/user" as "User"
-import "@/app/services/goalService" as "GoalService"
-
-let editable: string[] = ["title", "description", "status", "targetOn", "color"]
+import "@/app/repositories/goalRepository" as "GoalRepository"
 
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let goals: Goal[] = GoalService.inTeam(request.id(req, "team"))
+    let goals: Goal[] = Goal.inTeam(request.id(req, "team")).get()
     return response.ok(resource.collection(goals, GoalResource.make))
 }
 
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.SaveGoal {})
 
-    let teamId: long = request.id(req, "team")
-    let values: json.Value =
-        arr.merge(request.only(req, editable), { teamId: teamId, ownerId: me.id, title: input.title.trim() })
-    let goal: Goal = GoalService.create(values, input.boardIds, me)
-    return response.created(GoalResource.make(goal))
+    let goal: GoalRepository.NewGoal = GoalRepository.NewGoal {
+        teamId: request.id(req, "team"),
+        title: input.title,
+        description: input.description,
+        status: input.status,
+        targetOn: input.targetOn,
+        color: input.color,
+        boardIds: input.boardIds
+    }
+
+    let made: Goal = GoalRepository.create(goal, me)
+    return response.created(GoalResource.make(made))
 }
 
 fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let goal: Goal = GoalService.find(request.id(req, "goal"))
+    let goal: Goal = Goal.withProgress().findOrFail(request.id(req, "goal"))
     return response.ok(GoalResource.make(goal))
 }
 
 fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.EditGoal {})
 
+    let boardIds: long[]? = null
+    if (request.has(req, "boardIds")) {
+        boardIds = input.boardIds
+    }
+
     let goal: Goal = Goal.findOrFail(request.id(req, "goal"))
-    let saved: Goal =
-        GoalService.update(goal, request.only(req, editable), input.boardIds, request.has(req, "boardIds"), me)
+    let changes = request.only(req, ["title", "description", "status", "targetOn", "color"])
+    let saved: Goal = GoalRepository.update(goal, changes, boardIds, me)
     return response.ok(GoalResource.make(saved))
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let goal: Goal = Goal.findOrFail(request.id(req, "goal"))
-    GoalService.delete(goal, me)
+    GoalRepository.delete(goal, me)
     return response.noContent()
 }

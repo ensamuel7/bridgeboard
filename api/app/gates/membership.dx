@@ -30,7 +30,8 @@ fn check(req: http.HttpRequest, me: User, ability: string): void throws Exceptio
 }
 
 // Whether the user may do the ability to a record, answering with its team. Being in a team is holding a role there, so
-// someone with no permissions in it is not a member and is told the record does not exist. "view" needs membership alone.
+// someone with no permissions in it is not a member and is told the record does not exist. "view" needs membership
+// alone.
 fn authorize(me: User, kind: string, id: long, ability: string): long throws Exception {
     let teamId: long = rememberedTeamOf(kind, id)
     let granted: string[] = permission.permissionsOf(me.id, teamId)

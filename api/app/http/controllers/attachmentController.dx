@@ -7,7 +7,7 @@ import "@/app/http/resources/taskDetailResource" as "TaskDetailResource"
 import "@/app/models/attachment" as "Attachment"
 import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
-import "@/app/services/attachmentService" as "AttachmentService"
+import "@/app/repositories/attachmentRepository" as "AttachmentRepository"
 
 // The file is the request's body.
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
@@ -19,8 +19,10 @@ fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     response.abortIf(upload.size() > 20 * 1024 * 1024, 413, "Files can be up to 20 MB.")
 
     let task: Task = Task.findOrFail(request.id(req, "task"))
-    let stored: Attachment =
-        AttachmentService.attach(task, name: upload.name, mime: upload.contentType, contents: upload.contents, by: me)
+    let file: AttachmentRepository.NewAttachment =
+        AttachmentRepository.NewAttachment { name: upload.name, mime: upload.contentType, contents: upload.contents }
+
+    let stored: Attachment = AttachmentRepository.attach(task, file, me)
     return response.created(TaskDetailResource.attachment(stored))
 }
 
@@ -31,6 +33,6 @@ fn download(req: http.HttpRequest, me: User): http.HttpResponse throws Exception
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let a: Attachment = Attachment.findOrFail(request.id(req, "attachment"))
-    AttachmentService.delete(a, me)
+    AttachmentRepository.delete(a, me)
     return response.noContent()
 }

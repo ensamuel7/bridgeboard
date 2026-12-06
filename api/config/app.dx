@@ -15,7 +15,8 @@ fn load(): void {
     // The proxies in front of the app (addresses or CIDR blocks, comma separated), whose X-Forwarded-For and
     // X-Forwarded-Proto are believed. Empty believes nobody: each request is from the address it connects from.
     config.set("app.trusted_proxies", env.get("TRUSTED_PROXIES"))
-    // Webhooks may only call addresses on the internet unless this is true, for a receiver on this machine in development.
+    // Webhooks may only call addresses on the internet unless this is true, for a receiver on this machine in
+    // development.
     config.set("webhooks.allow_private", env.get("WEBHOOKS_ALLOW_PRIVATE", "false"))
     // Requests a minute each token, or address, may make to the API.
     config.set("app.rate_limit", env.get("APP_RATE_LIMIT", "240"))

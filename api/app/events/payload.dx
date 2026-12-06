@@ -3,12 +3,13 @@ import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
 import "@/app/http/resources/taskResource" as "TaskResource"
 
-// What every event carries: where it happened, who did it, and the record as the API shows it.
-fn of(name: string, teamId: long, boardId: long, actorId: long, data: json.Value): json.Value {
-    return { event: name, teamId: teamId, boardId: boardId, actorId: actorId, data: data }
+// What every event carries: where it happened, who did it, and the record as the API shows it. A change that is not on
+// one board leaves board out.
+fn of(name: string, team: long, data: json.Value, by: User, board: long = 0): json.Value {
+    return { event: name, teamId: team, boardId: board, actorId: by.id, data: data }
 }
 
 fn task(name: string, task: Task, by: User): json.Value {
-    let shown: json.Value = json.decode(json.encode(TaskResource.make(task)))
-    return of(name, task.teamId, task.boardId, by.id, shown)
+    let shown: json.Value = json.of(TaskResource.make(task))
+    return of(name, team: task.teamId, board: task.boardId, data: shown, by: by)
 }

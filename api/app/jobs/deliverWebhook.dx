@@ -32,7 +32,7 @@ fn send(hook: Webhook, delivery: Webhook.Delivery): int throws Exception {
         .send("POST", hook.url, delivery.payload)
 
     Webhook.deliveries()
-        .where("id", "=", "${delivery.id}")
+        .where("id", delivery.id)
         .update({
             statusCode: res.status,
             durationMs: (time.nowNs() - started) / 1000000,

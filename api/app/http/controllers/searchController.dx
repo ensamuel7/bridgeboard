@@ -28,19 +28,19 @@ fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
     let like: string = search.containing(q)
     let boards = concurrency.start(fn(): Board[] {
-        return Board.active(teamId).whereAny(["name", "key"], "ilike", like).limit(5).get()
+        return Board.active(teamId).whereAny(["name ilike", "key ilike"], like).limit(5).get()
     })
     let tasks = concurrency.start(fn(): Task[] {
         return matchingTasks(teamId, q, like)
     })
     let members = concurrency.start(fn(): Member[] {
-        return Member.inTeam(teamId).whereAny(["u.name", "u.email"], "ilike", like).limit(5).get()
+        return Member.inTeam(teamId).whereAny(["u.name ilike", "u.email ilike"], like).limit(5).get()
     })
     let goals = concurrency.start(fn(): Goal[] {
-        return Goal.inTeam(teamId).where("title", "ilike", like).limit(5).get()
+        return Goal.inTeam(teamId).where("title ilike", like).limit(5).get()
     })
     let sprints = concurrency.start(fn(): Sprint[] {
-        return Sprint.inTeam(teamId).where("name", "ilike", like).limit(5).get()
+        return Sprint.inTeam(teamId).where("name ilike", like).limit(5).get()
     })
 
     return response.ok({
@@ -57,15 +57,12 @@ private fn matchingTasks(teamId: long, q: string, like: string): Task[] throws E
     let dash: int = q.indexOf("-")
     if (dash > 0 && q.substring(dash + 1, q.len()).isNumeric()) {
         let key: string = q.substring(0, dash).toUpper()
-        let number: string = q.substring(dash + 1, q.len())
-        let exact: Task[] = Task.inTeam(teamId)
-            .whereRaw("tasks.board_id IN (SELECT id FROM boards WHERE key = ?)", [key])
-            .where("number", "=", number)
-            .get()
+        let number: long = str.toLong(q.substring(dash + 1, q.len()))
+        let exact: Task[] = Task.byKey(teamId, key, number).get()
         if (exact.len() > 0) {
             return exact
         }
     }
 
-    return Task.inTeam(teamId).where("title", "ilike", like).orderBy("updated_at", "desc").limit(8).get()
+    return Task.inTeam(teamId).where("title ilike", like).orderBy("tasks.updated_at", "desc").limit(8).get()
 }

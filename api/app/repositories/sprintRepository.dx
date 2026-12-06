@@ -1,0 +1,71 @@
+import "json"
+import "savy/http/response"
+import "savy/validation/validator"
+import "@/app/models/sprint" as "Sprint"
+import "@/app/models/task" as "Task"
+import "@/app/models/user" as "User"
+import "@/app/events/sprintUpdated" as "SprintUpdated"
+import "@/app/helpers/audit"
+import "@/app/helpers/dates"
+
+struct NewSprint {
+    teamId: long
+    name: string
+    goal: string
+    startsOn: string
+    endsOn: string
+}
+
+fn editable(): string[] {
+    return ["name", "goal", "startsOn", "endsOn"]
+}
+
+fn create(sprint: NewSprint, by: User): Sprint throws Exception {
+    if (dates.before(sprint.endsOn, sprint.startsOn)) {
+        validator.reject("endsOn", "A sprint ends after it starts.")
+    }
+
+    let made: Sprint = Sprint.create({
+        teamId: sprint.teamId,
+        name: sprint.name.trim(),
+        goal: sprint.goal,
+        startsOn: sprint.startsOn,
+        endsOn: sprint.endsOn
+    })
+
+    audit.record("sprint.created", team: made.teamId, subject: made.id, name: made.name, by: by)
+    SprintUpdated.dispatch(made, by)
+    return made
+}
+
+fn update(sprint: Sprint, changes: json.Value, by: User): Sprint throws Exception {
+    Sprint.where("id", sprint.id).update(changes)
+
+    let saved: Sprint = Sprint.withProgress().findOrFail(sprint.id)
+    SprintUpdated.dispatch(saved, by)
+    return saved
+}
+
+// Ends a sprint. Its unfinished tasks go to the sprint named, or back to the backlog when moveTo is null or 0.
+fn complete(sprint: Sprint, moveTo: long?, by: User): Sprint throws Exception {
+    let next: long? = null
+    if (moveTo != null && moveTo != 0) {
+        let target: Sprint? = Sprint.find(moveTo)
+        response.abortIf(target == null || target.teamId != sprint.teamId, 422, "There is no such sprint in this team.")
+        next = moveTo
+    }
+
+    Task.where("sprint_id", sprint.id).whereNull("completed_at").update({ sprintId: next })
+    Sprint.where("id", sprint.id).update({ completedAt: dates.now() })
+
+    let completed: Sprint = Sprint.withProgress().findOrFail(sprint.id)
+    audit.record("sprint.completed", team: sprint.teamId, subject: sprint.id, name: sprint.name, by: by)
+    SprintUpdated.dispatch(completed, by)
+    return completed
+}
+
+fn delete(sprint: Sprint, by: User): void throws Exception {
+    Sprint.deleteOrFail(sprint.id)
+    audit.record("sprint.deleted", team: sprint.teamId, subject: sprint.id, name: sprint.name, by: by)
+    SprintUpdated.dispatch(sprint, by)
+}

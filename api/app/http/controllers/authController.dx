@@ -8,18 +8,11 @@ import "savy/hashing/hash"
 import "savy/http/response"
 import "savy/support/str" as "Str"
 import "savy/validation/validator"
-import "savy/database/db" as "DB"
 import "@/app/http/requests/auth"
 import "@/app/http/resources/userResource" as "UserResource"
 import "@/app/models/user" as "User"
-import "@/app/services/twoFactorService" as "TwoFactor"
-import "@/app/services/userService" as "UserService"
-
-struct Credentials {
-    id: long
-    password: string
-    twoFactorConfirmedAt: string
-}
+import "@/app/repositories/userRepository" as "UserRepository"
+import "@/app/services/twoFactorService" as "TwoFactorService"
 
 // Stands in for a password hash when no account has the address, so a wrong address takes as long as a wrong password.
 const DUMMY_HASH: string =
@@ -28,7 +21,7 @@ const DUMMY_HASH: string =
 fn register(req: http.HttpRequest): http.HttpResponse throws Exception {
     let input = validator.validate(req, auth.Register {})
 
-    let user: User = UserService.register(input.name, input.email, password: input.password)
+    let user: User = UserRepository.register(input.name, input.email, password: input.password)
 
     return response.created(signIn(user))
 }
@@ -37,13 +30,14 @@ fn register(req: http.HttpRequest): http.HttpResponse throws Exception {
 fn login(req: http.HttpRequest): http.HttpResponse throws Exception {
     let input = validator.validate(req, auth.Login {})
 
-    let found: Credentials? = attempt(input.email.trim().toLower(), input.password)
+    let email: string = input.email.trim().toLower()
+    let found: User.Credentials? = attempt(email, input.password)
     if (found == null) {
         validator.reject("email", "These credentials do not match our records.")
     }
 
-    if (found.twoFactorConfirmedAt.isEmpty()) {
-        rateLimiter.clear("login:" + input.email.trim().toLower())
+    if (found.twoFactorConfirmedAt == null) {
+        rateLimiter.clear("login:" + email)
         return response.ok(signIn(User.findOrFail(found.id)))
     }
 
@@ -65,7 +59,8 @@ fn twoFactorChallenge(req: http.HttpRequest): http.HttpResponse throws Exception
         "Too many wrong codes. Try again in " + rateLimiter.availableIn(tries) + " seconds."
     )
 
-    let passed: bool = TwoFactor.verify(user.id, input.code) || TwoFactor.useRecoveryCode(user.id, input.recoveryCode)
+    let passed: bool =
+        TwoFactorService.verify(user.id, input.code) || TwoFactorService.useRecoveryCode(user.id, input.recoveryCode)
     if (!passed) {
         rateLimiter.hit(tries, 900)
         validator.reject("code", "That code is not right.")
@@ -80,7 +75,7 @@ fn twoFactorChallenge(req: http.HttpRequest): http.HttpResponse throws Exception
 fn logout(req: http.HttpRequest): http.HttpResponse throws Exception {
     let t: warden.Token? = warden.getToken(req)
     if (t != null) {
-        UserService.signOut(t)
+        UserRepository.signOut(t)
     }
 
     return response.noContent()
@@ -89,7 +84,7 @@ fn logout(req: http.HttpRequest): http.HttpResponse throws Exception {
 fn verifyEmail(req: http.HttpRequest): http.HttpResponse throws Exception {
     let input = validator.validate(req, auth.VerifyEmail {})
 
-    let verified: bool = UserService.verifyEmail(input.email.trim().toLower(), verifyToken: input.token)
+    let verified: bool = UserRepository.verifyEmail(input.email.trim().toLower(), verifyToken: input.token)
     if (!verified) {
         validator.reject("token", "This verification link is invalid or has expired. Ask for a new one.")
     }
@@ -99,13 +94,13 @@ fn verifyEmail(req: http.HttpRequest): http.HttpResponse throws Exception {
 
 // Five wrong tries a minute for an address, then a wait. A right password does not reset the count while a second
 // factor is still to come; the code does.
-private fn attempt(email: string, password: string): Credentials? throws Exception {
+private fn attempt(email: string, password: string): User.Credentials? throws Exception {
     let key: string = "login:" + email
     if (!rateLimiter.attempt(key, 5, 60)) {
         response.abort(429, "Too many sign-in attempts. Try again in " + rateLimiter.availableIn(key) + " seconds.")
     }
 
-    let found: Credentials? = DB.model(Credentials {}, "users").where("email", "=", email).first()
+    let found: User.Credentials? = User.credentials(email)
     if (found == null) {
         hash.check(password, DUMMY_HASH)
         return null
@@ -131,6 +126,6 @@ private fn challenged(challenge: string): long throws Exception {
 }
 
 private fn signIn(user: User): json.Value throws Exception {
-    let issued: warden.NewToken = UserService.startSession(user)
+    let issued: warden.NewToken = UserRepository.startSession(user)
     return { token: issued.plainText, user: UserResource.make(user) }
 }

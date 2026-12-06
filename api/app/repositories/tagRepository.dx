@@ -1,0 +1,24 @@
+import "json"
+import "savy/validation/validator"
+import "@/app/models/tag" as "Tag"
+import "@/app/models/user" as "User"
+import "@/app/helpers/audit"
+
+// A tag's name is its own in the team.
+fn create(teamId: long, name: string, color: string): Tag throws Exception {
+    let named: string = name.trim()
+    if (Tag.inTeam(teamId).where("name", named).exists()) {
+        validator.reject("name", "This team already has that tag.")
+    }
+
+    return Tag.create({ teamId: teamId, name: named, color: color })
+}
+
+fn update(tag: Tag, changes: json.Value): Tag throws Exception {
+    return Tag.updateOrFail(tag.id, changes)
+}
+
+fn delete(tag: Tag, by: User): void throws Exception {
+    Tag.deleteOrFail(tag.id)
+    audit.record("tag.deleted", team: tag.teamId, subject: tag.id, name: tag.name, by: by)
+}

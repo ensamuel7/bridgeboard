@@ -1,0 +1,27 @@
+import "num"
+
+struct ProgressResource {
+    totalTasks: long
+    doneTasks: long
+    totalPoints: long
+    donePoints: long
+    percent: int
+}
+
+// Points measure progress when the tasks are estimated, task counts when they are not.
+fn make(totalTasks: long, doneTasks: long, totalPoints: long, donePoints: long): ProgressResource {
+    let percent: long = 0
+    if (totalPoints > 0) {
+        percent = donePoints * 100 / totalPoints
+    } else if (totalTasks > 0) {
+        percent = doneTasks * 100 / totalTasks
+    }
+
+    return ProgressResource {
+        totalTasks: totalTasks,
+        doneTasks: doneTasks,
+        totalPoints: totalPoints,
+        donePoints: donePoints,
+        percent: num.toInt(percent)
+    }
+}

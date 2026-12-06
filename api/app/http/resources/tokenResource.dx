@@ -1,0 +1,21 @@
+import "savy/auth/warden"
+
+struct TokenResource {
+    id: long
+    name: string
+    abilities: string[]
+    lastUsedAt: long
+    expiresAt: long
+    createdAt: long
+}
+
+fn make(t: warden.Token): TokenResource {
+    return TokenResource {
+        id: t.id,
+        name: t.name,
+        abilities: t.abilities,
+        lastUsedAt: t.lastUsedAt,
+        expiresAt: t.expiresAt,
+        createdAt: t.createdAt
+    }
+}

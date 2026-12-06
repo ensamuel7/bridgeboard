@@ -40,7 +40,7 @@ fn taskAssigned(e: json.Value): void throws Exception {
 
 private fn owners(taskId: long): long[] throws Exception {
     let ids: long[] = []
-    foreach (Assignee.where("a.task_id", "=", "${taskId}").get() as a) {
+    foreach (Assignee.where("a.task_id", taskId).get() as a) {
         ids.push(a.userId)
     }
 

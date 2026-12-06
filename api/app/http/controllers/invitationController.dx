@@ -7,9 +7,9 @@ import "@/app/http/requests/teams"
 import "@/app/http/resources/memberResource" as "MemberResource"
 import "@/app/http/resources/teamResource" as "TeamResource"
 import "@/app/models/invitation" as "Invitation"
+import "@/app/models/membership" as "Membership"
 import "@/app/models/user" as "User"
-import "@/app/services/invitationService" as "InvitationService"
-import "@/app/services/teamService" as "TeamService"
+import "@/app/repositories/invitationRepository" as "InvitationRepository"
 
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let invitations: Invitation[] = Invitation.inTeam(request.id(req, "team")).get()
@@ -19,27 +19,27 @@ fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.Invite {})
 
-    let made: Invitation = InvitationService.send(request.id(req, "team"), input.email, roleId: input.roleId, by: me)
+    let made: Invitation = InvitationRepository.send(request.id(req, "team"), input.email, roleId: input.roleId, by: me)
     return response.created(MemberResource.invitation(made))
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let invitation: Invitation = Invitation.inTeam(request.id(req, "team"))
-        .where("i.id", "=", req.params.get("invitation"))
+        .where("i.id", request.id(req, "invitation"))
         .firstOrFail()
-    InvitationService.revoke(invitation, me)
+    InvitationRepository.revoke(invitation, me)
     return response.noContent()
 }
 
 fn decline(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    InvitationService.decline(req.params.get("token"), me)
+    InvitationRepository.decline(req.params.get("token"), me)
     return response.noContent()
 }
 
 fn accept(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let invitation: Invitation = Invitation.where("i.token", "=", req.params.get("token")).firstOrFail()
-    InvitationService.accept(invitation, me)
+    let invitation: Invitation = Invitation.where("i.token", req.params.get("token")).firstOrFail()
+    InvitationRepository.accept(invitation, me)
 
-    let joined = TeamService.membership(me, invitation.teamId)
+    let joined: Membership = Membership.find(me, invitation.teamId)
     return response.ok(TeamResource.make(joined))
 }

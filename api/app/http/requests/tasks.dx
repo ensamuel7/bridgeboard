@@ -1,15 +1,15 @@
 struct SaveTask {
     title: string `validate:"required|string|max:255"`
-    columnId: long `validate:"nullable|integer"`
-    clientId: string `validate:"nullable|string|max:36"`
+    columnId: long? `validate:"nullable|integer"`
+    clientId: string? `validate:"nullable|string|max:36"`
     description: string `validate:"nullable|string|max:20000"`
     priority: string `validate:"nullable|in:low,medium,high,urgent"`
-    points: int `validate:"nullable|integer|min:0|max:1000"`
-    dueOn: string `validate:"nullable|date"`
-    sprintId: long `validate:"nullable|integer"`
-    goalId: long `validate:"nullable|integer"`
+    points: int? `validate:"nullable|integer|min:0|max:1000"`
+    dueOn: string? `validate:"nullable|date"`
+    sprintId: long? `validate:"nullable|integer"`
+    goalId: long? `validate:"nullable|integer"`
     assigneeIds: long[] `validate:"nullable|array"`
-    primaryId: long `validate:"nullable|integer"`
+    primaryId: long? `validate:"nullable|integer"`
     tagIds: long[] `validate:"nullable|array"`
 }
 
@@ -38,7 +38,7 @@ struct MoveByName {
 
 struct Assign {
     userIds: long[] `validate:"required|array"`
-    primaryId: long `validate:"nullable|integer"`
+    primaryId: long? `validate:"nullable|integer"`
 }
 
 struct Tagging {
@@ -47,5 +47,5 @@ struct Tagging {
 
 struct SaveComment {
     body: string `validate:"required|string|max:10000"`
-    clientId: string `validate:"nullable|string|max:36"`
+    clientId: string? `validate:"nullable|string|max:36"`
 }

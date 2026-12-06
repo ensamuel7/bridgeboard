@@ -2,32 +2,25 @@ import "http"
 import "savy/auth/warden"
 import "savy/http/request"
 import "savy/http/response"
+import "savy/http/resource"
 import "savy/validation/validator"
 import "@/app/http/requests/auth"
+import "@/app/http/resources/tokenResource" as "TokenResource"
 import "@/app/models/user" as "User"
-import "@/app/services/twoFactorService" as "TwoFactor"
-import "@/app/services/userService" as "UserService"
-
-struct TokenResource {
-    id: long
-    name: string
-    abilities: string[]
-    lastUsedAt: long
-    expiresAt: long
-    createdAt: long
-}
+import "@/app/repositories/userRepository" as "UserRepository"
+import "@/app/services/twoFactorService" as "TwoFactorService"
 
 fn enableTwoFactor(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    response.abortIf(!me.twoFactorConfirmedAt.isEmpty(), 409, "Two-factor authentication is already on.")
+    response.abortIf(me.twoFactorConfirmedAt != null, 409, "Two-factor authentication is already on.")
 
-    let secret: string = TwoFactor.begin(me.id)
-    return response.ok({ secret: secret, otpauthUrl: TwoFactor.otpauthUrl(me.email, secret) })
+    let secret: string = TwoFactorService.begin(me.id)
+    return response.ok({ secret: secret, otpauthUrl: TwoFactorService.otpauthUrl(me.email, secret) })
 }
 
 fn confirmTwoFactor(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, auth.Code {})
 
-    let codes: string[] = TwoFactor.confirm(me.id, input.code)
+    let codes: string[] = TwoFactorService.confirm(me.id, input.code)
     if (codes.len() == 0) {
         validator.reject("code", "That code is not right.")
     }
@@ -39,28 +32,29 @@ fn confirmTwoFactor(req: http.HttpRequest, me: User): http.HttpResponse throws E
 fn disableTwoFactor(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, auth.DisableTwoFactor {})
 
-    if (!UserService.passwordConfirmed(me, input.password)) {
+    if (!UserRepository.passwordConfirmed(me, input.password)) {
         validator.reject("password", "That password is not right.")
     }
 
-    if (!TwoFactor.verify(me.id, input.code)) {
+    if (!TwoFactorService.verify(me.id, input.code)) {
         validator.reject("code", "That code is not right.")
     }
 
-    TwoFactor.disable(me.id)
+    TwoFactorService.disable(me.id)
     return response.noContent()
 }
 
-// Personal tokens for scripts and integrations; the browser's own sign-ins, which carry the session ability, are not listed.
+// Personal tokens for scripts and integrations; the browser's own sign-ins, which carry the session ability, are not
+// listed.
 fn tokens(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let shown: TokenResource[] = []
+    let personal: warden.Token[] = []
     foreach (warden.getTokens(me.id) as t) {
         if (!t.abilities.contains("session")) {
-            shown.push(token(t))
+            personal.push(t)
         }
     }
 
-    return response.ok(shown)
+    return response.ok(resource.collection(personal, TokenResource.make))
 }
 
 fn createToken(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
@@ -70,31 +64,20 @@ fn createToken(req: http.HttpRequest, me: User): http.HttpResponse throws Except
         validator.reject("name", "That name is kept for browser sign-ins. Choose another.")
     }
 
-    let issued: warden.NewToken = UserService.createToken(
+    let issued: warden.NewToken = UserRepository.createToken(
         me,
         input.name,
         canWrite: input.abilities.contains("write"),
         expiresInDays: input.expiresInDays
     )
-    return response.created({ token: token(issued.token), plainText: issued.plainText })
+    return response.created({ token: TokenResource.make(issued.token), plainText: issued.plainText })
 }
 
 fn revokeToken(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let revoked: bool = UserService.revokeToken(me, request.id(req, "id"))
+    let revoked: bool = UserRepository.revokeToken(me, request.id(req, "id"))
     if (!revoked) {
         return response.notFound()
     }
 
     return response.noContent()
-}
-
-private fn token(t: warden.Token): TokenResource {
-    return TokenResource {
-        id: t.id,
-        name: t.name,
-        abilities: t.abilities,
-        lastUsedAt: t.lastUsedAt,
-        expiresAt: t.expiresAt,
-        createdAt: t.createdAt
-    }
 }

@@ -24,8 +24,8 @@ fn make(u: User): UserResource {
         email: u.email,
         avatarColor: u.avatarColor,
         notifyByEmail: u.notifyByEmail,
-        twoFactorEnabled: !u.twoFactorConfirmedAt.isEmpty(),
-        emailVerified: !u.emailVerifiedAt.isEmpty(),
+        twoFactorEnabled: u.twoFactorConfirmedAt != null,
+        emailVerified: u.emailVerifiedAt != null,
         createdAt: u.createdAt
     }
 }

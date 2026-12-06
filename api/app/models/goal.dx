@@ -2,6 +2,7 @@ import "savy/database/db" as "DB"
 import "savy/database/query" as "builder"
 import "savy/database/relation"
 import "@/app/models/board" as "Board"
+import "@/app/models/progress"
 
 struct Goal {
     id: long
@@ -11,21 +12,18 @@ struct Goal {
     description: string
     status: string
     color: string
-    targetOn: string
+    targetOn: string?
     createdAt: string
     boards: Board[] `db:"-"`
-    progress: Progress `db:"-"`
-}
-
-struct Progress {
     totalTasks: long
     doneTasks: long
     totalPoints: long
     donePoints: long
 }
 
-fn query(): builder.Query<Goal> {
-    return DB.model(Goal {}).relations(relations)
+fn query(): builder.Query<Goal> throws Exception {
+    let goals: builder.Query<Goal> = DB.model(Goal {}).relations(relations)
+    return progress.none(goals)
 }
 
 forward query()
@@ -34,23 +32,20 @@ fn relations(r: builder.Relations<Goal>): void throws Exception {
     relation.belongsToMany(r, "boards", Board.whereNull("archived_at"))
 }
 
-fn inTeam(teamId: long): builder.Query<Goal> throws Exception {
-    return query().where("team_id", "=", "${teamId}").orderByRaw("target_on IS NULL, target_on, id")
+// A goal as the API shows it: its boards, and its progress over the tasks linked to it and every task on its boards.
+fn withProgress(): builder.Query<Goal> throws Exception {
+    let shown: builder.Query<Goal> = query().with(["boards"])
+    let counted: string =
+        "t.goal_id = goals.id OR t.board_id IN (SELECT board_id FROM board_goal WHERE goal_id = goals.id)"
+    return progress.of(shown, counted)
 }
 
-// The tasks a goal counts: those linked to it, and every task on its boards.
-fn progress(goalId: long): Progress throws Exception {
-    let found: Progress? = DB.selectOne(
-        Progress {},
-        "SELECT count(*) AS total_tasks, count(t.completed_at) AS done_tasks, COALESCE(sum(t.points), 0) AS total_points, COALESCE(sum(t.points) FILTER (WHERE t.completed_at IS NOT NULL), 0) AS done_points FROM tasks t WHERE t.goal_id = ? OR t.board_id IN (SELECT board_id FROM board_goal WHERE goal_id = ?)",
-        ["${goalId}", "${goalId}"]
-    )
+fn inTeam(teamId: long): builder.Query<Goal> throws Exception {
+    return withProgress().where("team_id", teamId).orderByRaw("target_on IS NULL, target_on, id")
+}
 
-    if (found == null) {
-        return Progress {}
-    }
-
-    return found
+fn endingBetween(teamId: long, from: string, to: string): builder.Query<Goal> throws Exception {
+    return inTeam(teamId).whereRaw("target_on BETWEEN :from AND :to", { from: from, to: to })
 }
 
 fn teamOf(id: long): long throws Exception {

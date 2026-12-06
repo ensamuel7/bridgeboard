@@ -4,7 +4,6 @@ import "@/app/models/board" as "Board"
 import "@/app/models/column" as "Column"
 import "@/app/models/goal" as "Goal"
 import "@/app/http/resources/taskResource" as "TaskResource"
-import "@/app/helpers/optional"
 
 struct BoardResource {
     id: long
@@ -47,11 +46,11 @@ fn make(b: Board): BoardResource {
         doneTasks: b.doneTasks,
         openPoints: b.openPoints,
         status: b.status,
-        archivedAt: optional.text(b.archivedAt),
+        archivedAt: b.archivedAt,
         createdAt: b.createdAt
     }
 }
 
-fn goalId(g: Goal): long {
+private fn goalId(g: Goal): long {
     return g.id
 }
