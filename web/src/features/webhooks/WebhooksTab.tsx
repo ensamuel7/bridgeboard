@@ -3,9 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Copy, Plus, RefreshCcw, Send, Trash2, Webhook as WebhookIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { formatAgo } from "@/lib/dates";
+import { formatAgo, parseTimestamp } from "@/lib/dates";
 import { keys } from "@/lib/keys";
-import type { Team, Webhook } from "@/lib/types";
+import type { Delivery, Team, Webhook } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -145,8 +145,19 @@ function RotateSheet({ team, hook, open, onOpenChange }: { team: Team; hook: Web
   );
 }
 
-function Deliveries({ hook }: { hook: Webhook }) {
-  const { data: deliveries = [], isLoading } = useQuery({ queryKey: keys.deliveries(hook.id), queryFn: () => api.webhooks.deliveries(hook.id) });
+// Pings are delivered by the queue worker, so poll briefly until the new delivery shows up.
+function awaitingPing(deliveries: Delivery[] | undefined, pingedAt: number | null) {
+  if (pingedAt === null || Date.now() - pingedAt > 15_000) return false;
+
+  return !(deliveries ?? []).some((d) => parseTimestamp(d.createdAt).getTime() >= pingedAt - 2_000);
+}
+
+function Deliveries({ hook, pingedAt }: { hook: Webhook; pingedAt: number | null }) {
+  const { data: deliveries = [], isLoading } = useQuery({
+    queryKey: keys.deliveries(hook.id),
+    queryFn: () => api.webhooks.deliveries(hook.id),
+    refetchInterval: (query) => (awaitingPing(query.state.data, pingedAt) ? 1_000 : false),
+  });
 
   if (isLoading) return <p className="px-4 py-3 text-xs text-muted-foreground">Loading deliveries…</p>;
   if (deliveries.length === 0) return <p className="px-4 py-3 text-xs text-muted-foreground">Nothing sent yet. Send a ping to try it.</p>;
@@ -174,9 +185,19 @@ function WebhookRow({ team, hook }: { team: Team; hook: Webhook }) {
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [rotating, setRotating] = useState(false);
+  const [pingedAt, setPingedAt] = useState<number | null>(null);
   const toggle = useTeamMutation(team.id, (isActive: boolean) => api.webhooks.update(hook.id, { isActive }));
   const remove = useTeamMutation(team.id, () => api.webhooks.remove(hook.id), "Webhook deleted");
   const ping = useTeamMutation(team.id, () => api.webhooks.ping(hook.id), "Ping sent");
+
+  function sendPing() {
+    ping.mutate(undefined, {
+      onSuccess: () => {
+        setPingedAt(Date.now());
+        setOpen(true);
+      },
+    });
+  }
 
   return (
     <li>
@@ -186,7 +207,7 @@ function WebhookRow({ team, hook }: { team: Team; hook: Webhook }) {
           <p className="truncate text-[13px] font-medium">{hook.url}</p>
           <p className="truncate text-xs text-muted-foreground">{hook.events.includes("*") ? "Every event" : hook.events.join(", ")}</p>
         </button>
-        <Button variant="ghost" size="sm" onClick={() => ping.mutate(undefined)} disabled={ping.isPending}>
+        <Button variant="ghost" size="sm" onClick={sendPing} disabled={ping.isPending}>
           <Send /> Ping
         </Button>
         <Button variant="ghost" size="sm" onClick={() => setRotating(true)}>
@@ -196,7 +217,7 @@ function WebhookRow({ team, hook }: { team: Team; hook: Webhook }) {
           <Trash2 />
         </Button>
       </div>
-      {open ? <Deliveries hook={hook} /> : null}
+      {open ? <Deliveries hook={hook} pingedAt={pingedAt} /> : null}
       <RotateSheet team={team} hook={hook} open={rotating} onOpenChange={setRotating} />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title="Delete this webhook?" description={hook.url} confirmLabel="Delete" destructive onConfirm={() => remove.mutate(undefined)} />
     </li>

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { keys } from "@/lib/keys";
-import { withLive, type Kicked, type LiveEvent } from "@/lib/live";
+import { withLive, type LiveEvent } from "@/lib/live";
 import type { Id, Team } from "@/lib/types";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -19,7 +19,7 @@ export function useTeamLive(teamId: Id) {
     if (!teamId || !me) return;
 
     // Removed from the team, or the team is gone: forget what was cached for it and move to another team, or to the no-team screen.
-    const leaveTeam = async (id: Id, reason: Kicked["reason"]) => {
+    const leaveTeam = async (id: Id, reason: string) => {
       const name = queries.getQueryData<Team[]>(keys.teams)?.find((t) => t.id === id)?.name ?? "the team";
 
       queries.removeQueries({ queryKey: keys.team(id) });
@@ -54,7 +54,7 @@ export function useTeamLive(teamId: Id) {
         channel.on("board.updated", (e) => {
           if (theirs(e)) void queries.invalidateQueries({ queryKey: keys.boards(teamId) });
         }),
-        channel.on("__kicked__", (kick) => void leaveTeam(teamId, kick.reason)),
+        channel.onKicked((reason) => void leaveTeam(teamId, reason)),
       ];
 
       const join = () => void channel.subscribe().catch(() => undefined);

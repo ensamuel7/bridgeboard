@@ -9,6 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { outbox } from "@/lib/outbox";
 import { closeLive } from "@/lib/live";
+import { keys } from "@/lib/keys";
 import { session, useUserId } from "@/lib/session";
 import { persister, queryClient } from "@/lib/queryClient";
 import { router } from "@/router";
@@ -24,6 +25,12 @@ session.onSignOut(() => {
   void persister.removeClient();
 });
 
+// The saved user can be out of date (verified or renamed elsewhere) while still inside the stale time, so refresh it on load.
+function restored() {
+  void queryClient.invalidateQueries({ queryKey: keys.me });
+  void outbox.flush();
+}
+
 // The saved cache is keyed by the user, so one person's data never loads for the next person to sign in on this browser.
 function Root() {
   const userId = useUserId();
@@ -38,7 +45,7 @@ function Root() {
         buster: String(userId ?? ""),
         dehydrateOptions: { shouldDehydrateQuery: (q) => q.state.status === "success" && q.queryKey[0] !== "attachment" },
       }}
-      onSuccess={() => void outbox.flush()}
+      onSuccess={restored}
     >
       <MotionConfig reducedMotion="user" transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}>
         <ThemeProvider>
@@ -51,6 +58,7 @@ function Root() {
     </PersistQueryClientProvider>
   );
 }
+
 outbox.onFailure((message) => toast.error(`A change made offline was not saved: ${message}`));
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {

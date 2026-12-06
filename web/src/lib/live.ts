@@ -3,7 +3,7 @@ import { api } from "@/lib/api";
 import { session } from "@/lib/session";
 import type { Comment, Id, Task } from "@/lib/types";
 
-// Savy sends notifications under Laravel Echo's event name, so either client hears them.
+// Savy sends notifications under the conventional broadcast event name, so standard clients hear them too.
 export const NOTIFICATION_EVENT = "Illuminate\\Notifications\\Events\\BroadcastNotificationCreated";
 
 export interface LiveNotification {
@@ -13,10 +13,6 @@ export interface LiveNotification {
   body: string;
   taskId: number;
   boardId: number;
-}
-
-export interface Kicked {
-  reason: "removed" | "team-deleted";
 }
 
 export interface LiveEvent<T> {
@@ -44,7 +40,6 @@ interface BridgeBoardSocket {
         "goal.updated": LiveEvent<{ id: Id }>;
         "sprint.updated": LiveEvent<{ id: Id }>;
         "board.updated": LiveEvent<unknown>;
-        __kicked__: Kicked;
       };
       outgoing: Record<string, never>;
     };
