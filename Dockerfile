@@ -42,6 +42,7 @@ WORKDIR /app
 COPY --from=api /api/build/main /usr/local/bin/bridgeboard
 COPY --from=web /src/web/dist ./public
 COPY docker/start.sh /usr/local/bin/start
+COPY api/database/seeders/files ./database/seeders/files
 RUN mkdir -p storage/app && chown -R bridgeboard /app
 USER bridgeboard
 ENV APP_PORT=8000 BROADCAST_CONNECTION=livething BROADCAST_PORT=8080 QUEUE_CONNECTION=database CACHE_STORE=database

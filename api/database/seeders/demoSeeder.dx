@@ -1,3 +1,4 @@
+import "file"
 import "fmt"
 import "json"
 import "savy/auth/permission"
@@ -6,9 +7,12 @@ import "@/app/models/board" as "Board"
 import "@/app/models/column" as "Column"
 import "@/app/models/sprint" as "Sprint"
 import "@/app/models/tag" as "Tag"
+import "@/app/models/task" as "Task"
 import "@/app/models/team" as "Team"
 import "@/app/models/user" as "User"
+import "@/app/services/attachmentService" as "AttachmentService"
 import "@/app/services/boardService" as "BoardService"
+import "@/app/services/commentService" as "CommentService"
 import "@/app/services/goalService" as "GoalService"
 import "@/app/services/memberService" as "MemberService"
 import "@/app/services/sprintService" as "SprintService"
@@ -26,6 +30,9 @@ struct Seed {
     tag: int
     assignee: int
     week: int
+    description: string
+    image: string
+    comments: string[]
 }
 
 // A team with a few people, two boards, goals and work spread over this week and next, so the demo has something to show. Everyone's password is "bridgeboard".
@@ -109,7 +116,13 @@ fn run(): void throws Exception {
             points: 8,
             tag: 0,
             assignee: 0,
-            week: 0
+            week: 0,
+            description: "Dragging a card to another column asks before it moves, so nobody closes work by accident.\n\n- Drop opens the confirmation sheet with the old and new column\n- **Esc** or a click outside puts the card back\n- Keyboard: space to lift, arrows to move, space to drop",
+            image: "kanban.png",
+            comments: [
+                "The tilt while dragging feels great. Can we keep it?",
+                "Kept. Moving the confirm into a side sheet next."
+            ]
         },
         Seed {
             title: "Offline queue replays in order",
@@ -118,10 +131,33 @@ fn run(): void throws Exception {
             points: 5,
             tag: 0,
             assignee: 1,
-            week: 0
+            week: 0,
+            description: "Changes made offline wait in an outbox and replay in the order they were made once the connection is back.\n\n1. Every write carries a `clientId`\n2. A replayed create answers the original task instead of a duplicate\n3. A failed replay stays in the queue with its error",
+            comments: ["Tested on a train through two tunnels; nothing was lost."]
         },
-        Seed { title: "Calendar month view", column: 1, priority: "medium", points: 3, tag: 0, assignee: 2, week: 0 },
-        Seed { title: "Dark mode polish", column: 0, priority: "low", points: 2, tag: 3, assignee: 0, week: 1 },
+        Seed {
+            title: "Calendar month view",
+            column: 1,
+            priority: "medium",
+            points: 3,
+            tag: 0,
+            assignee: 2,
+            week: 0,
+            description: "A month grid with tasks on their due day and goals on their target day. Weekends are shaded, today is ringed.",
+            image: "calendar.png"
+        },
+        Seed {
+            title: "Dark mode polish",
+            column: 0,
+            priority: "low",
+            points: 2,
+            tag: 3,
+            assignee: 0,
+            week: 1,
+            description: "Raise contrast on cards and muted text so dark mode reads as easily as light. Target **4.5:1** for body text.",
+            image: "dark-mode.png",
+            comments: ["The right-hand palette passes everywhere I checked."]
+        },
         Seed {
             title: "Avatar stack overflows on small screens",
             column: 0,
@@ -129,9 +165,22 @@ fn run(): void throws Exception {
             points: 1,
             tag: 2,
             assignee: 2,
-            week: 1
+            week: 1,
+            description: "On a 360px screen the assignee stack runs past the card edge.\n\n**Expected:** three avatars, then `+6`\n**Actual:** every avatar, off the edge",
+            image: "avatar-overflow.png",
+            comments: ["Reproduced on an iPhone SE.", "Same on Android at 360dp."]
         },
-        Seed { title: "Onboarding checklist", column: 0, priority: "medium", points: 5, tag: 3, assignee: 1, week: 1 }
+        Seed {
+            title: "Onboarding checklist",
+            column: 0,
+            priority: "medium",
+            points: 5,
+            tag: 3,
+            assignee: 1,
+            week: 1,
+            description: "A first-run checklist that walks a new team from creating the team to planning their first week, and turns two-factor on before they finish.",
+            image: "onboarding.png"
+        }
     ]
 
     let apiWork: Seed[] = [
@@ -142,7 +191,10 @@ fn run(): void throws Exception {
             points: 3,
             tag: 1,
             assignee: 1,
-            week: 0
+            week: 0,
+            description: "Every delivery carries `X-BridgeBoard-Signature: sha256=<hex>`, an HMAC of the raw body with the hook's secret, so receivers can check it came from us.\n\n```\nexpected = hmac_sha256(secret, body)\nsecure_compare(expected, header)\n```",
+            image: "webhook-signing.png",
+            comments: ["Docs updated with a Node and a Python example."]
         },
         Seed {
             title: "Two-factor recovery codes",
@@ -151,7 +203,8 @@ fn run(): void throws Exception {
             points: 3,
             tag: 1,
             assignee: 0,
-            week: 0
+            week: 0,
+            description: "Eight single-use recovery codes shown once when two-factor is turned on. Each one works once and is then removed."
         },
         Seed {
             title: "Rate limit sign-in by address",
@@ -160,7 +213,9 @@ fn run(): void throws Exception {
             points: 2,
             tag: 1,
             assignee: 2,
-            week: 0
+            week: 0,
+            description: "Five sign-in attempts a minute per email and address, answered `429` with `Retry-After`.",
+            comments: ["Should a successful sign-in reset the counter?", "Yes, the next attempt starts fresh."]
         },
         Seed {
             title: "Index every foreign key",
@@ -169,7 +224,8 @@ fn run(): void throws Exception {
             points: 2,
             tag: 1,
             assignee: 1,
-            week: 0
+            week: 0,
+            description: "Postgres does not index foreign keys on its own. Add one for every `*_id` column and check the slow query log afterwards."
         },
         Seed {
             title: "Duplicate task when replayed offline",
@@ -178,7 +234,8 @@ fn run(): void throws Exception {
             points: 3,
             tag: 2,
             assignee: 0,
-            week: 1
+            week: 1,
+            description: "Creating a task offline and coming back online twice quickly made two copies.\n\nSteps: go offline, create a task, toggle the connection twice. The `clientId` check should make the second replay a no-op."
         }
     ]
 
@@ -228,9 +285,23 @@ private fn plant(
             sprintId: sprints[w.week].id
         }
 
-        let sent: json.Value =
-            { priority: w.priority, points: w.points, sprintId: sprints[w.week].id, dueOn: dates.week(w.week).end }
+        let sent: json.Value = {
+            description: w.description,
+            priority: w.priority,
+            points: w.points,
+            sprintId: sprints[w.week].id,
+            dueOn: dates.week(w.week).end
+        }
 
-        TaskService.create(board, input, sent, by)
+        let task: Task = TaskService.create(board, input, sent, by)
+        if (!w.image.isEmpty()) {
+            let image: string = file.readBytes("database/seeders/files/" + w.image)
+            AttachmentService.attach(task, name: w.image, mime: "image/png", contents: image, by: by)
+        }
+
+        for (let i: int = 0; i < w.comments.len(); i++) {
+            let author: User = people[(w.assignee + i + 1) % people.len()]
+            CommentService.post(task, w.comments[i], author)
+        }
     }
 }
