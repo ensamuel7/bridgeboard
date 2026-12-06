@@ -28,11 +28,8 @@ fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     return response.created(TaskDetailResource.comment(comment))
 }
 
-// Only whoever wrote a comment can take it back.
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let comment: Comment = Comment.findOrFail(request.id(req, "comment"))
-    response.abortIf(comment.userId != me.id, 403, "Only its author can delete a comment.")
-
-    Comment.where("id", "=", "${comment.id}").delete()
+    CommentService.delete(comment, me)
     return response.noContent()
 }

@@ -1,0 +1,57 @@
+import "json"
+import "savy/http/response"
+import "savy/support/arr"
+import "savy/database/db" as "DB"
+import "@/app/models/board" as "Board"
+import "@/app/models/column" as "Column"
+import "@/app/models/task" as "Task"
+import "@/app/models/user" as "User"
+import "@/app/events/boardUpdated" as "BoardUpdated"
+import "@/app/helpers/audit"
+
+fn editable(): string[] {
+    return ["name", "color", "isDone", "requiresConfirmation", "wipLimit"]
+}
+
+// A new column goes after the board's last one.
+fn create(board: Board, name: string, fields: json.Value, by: User): Column throws Exception {
+    let values: json.Value =
+        arr.merge(fields, { boardId: board.id, name: name.trim(), position: Column.onBoard(board.id).count() })
+
+    let made: Column = Column.create(values)
+    BoardUpdated.dispatch(board, by.id)
+    return made
+}
+
+fn update(column: Column, changes: json.Value, by: User): Column throws Exception {
+    Column.where("id", "=", "${column.id}").update(changes)
+
+    let board: Board = Board.findOrFail(column.boardId)
+    BoardUpdated.dispatch(board, by.id)
+    return Column.findOrFail(column.id)
+}
+
+fn delete(column: Column, by: User): void throws Exception {
+    let holding: long = Task.where("column_id", "=", "${column.id}").count()
+    response.abortIf(holding > 0, 409, "Move this column's tasks out before deleting it.")
+
+    Column.where("id", "=", "${column.id}").delete()
+
+    let board: Board = Board.findOrFail(column.boardId)
+    audit.record(board.teamId, by.id, "column.deleted", "column", column.id, column.name, details: board.name)
+    BoardUpdated.dispatch(board, by.id)
+}
+
+// The columns take the order of the ids given.
+fn reorder(board: Board, ids: long[], by: User): Column[] throws Exception {
+    DB.transaction(fn(): int {
+        for (let i: int = 0; i < ids.len(); i++) {
+            Column.onBoard(board.id).where("id", "=", "${ids[i]}").update({ position: i })
+        }
+
+        return ids.len()
+    })
+
+    BoardUpdated.dispatch(board, by.id)
+    return Column.onBoard(board.id).get()
+}

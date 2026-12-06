@@ -1,5 +1,4 @@
 import "http"
-import "savy/hashing/hash"
 import "savy/http/request"
 import "savy/http/response"
 import "savy/http/resource"
@@ -11,8 +10,8 @@ import "@/app/http/resources/memberResource" as "MemberResource"
 import "@/app/models/user" as "User"
 import "@/app/models/task" as "Task"
 import "@/app/models/invitation" as "Invitation"
+import "@/app/services/userService" as "UserService"
 import "@/app/helpers/dates"
-import "@/app/guards/token"
 
 fn show(req: http.HttpRequest, me: User): http.HttpResponse {
     return response.ok(UserResource.make(me))
@@ -24,9 +23,7 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
         return input.response()
     }
 
-    User.where("id", "=", "${me.id}").update(request.only(req, ["name", "avatarColor", "notifyByEmail"]))
-    token.forget(me.id)
-    let user: User = User.findOrFail(me.id)
+    let user: User = UserService.update(me, request.only(req, ["name", "avatarColor", "notifyByEmail"]))
     return response.ok(UserResource.make(user))
 }
 
@@ -40,8 +37,7 @@ fn password(req: http.HttpRequest, me: User): http.HttpResponse throws Exception
         return input.errors.add("currentPassword", "Your current password is not right.").response()
     }
 
-    User.where("id", "=", "${me.id}").update({ password: hash.make(input.data.password) })
-    token.forget(me.id)
+    UserService.changePassword(me, input.data.password)
     return response.noContent()
 }
 

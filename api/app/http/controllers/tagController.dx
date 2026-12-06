@@ -5,7 +5,7 @@ import "savy/validation/validator"
 import "@/app/http/requests/teams"
 import "@/app/models/tag" as "Tag"
 import "@/app/models/user" as "User"
-import "@/app/helpers/audit"
+import "@/app/services/tagService" as "TagService"
 
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     return response.ok(Tag.inTeam(request.id(req, "team")).get())
@@ -22,9 +22,8 @@ fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
         return input.errors.add("name", "This team already has that tag.").response()
     }
 
-    return response.created(
-        Tag.create({ teamId: teamId, name: input.data.name.trim(), color: request.input(req, "color", "#8b5cf6") })
-    )
+    let tag: Tag = TagService.create(teamId, name: input.data.name, color: request.input(req, "color", "#8b5cf6"))
+    return response.created(tag)
 }
 
 fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
@@ -33,14 +32,13 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
         return input.response()
     }
 
-    let tagId: long = request.id(req, "tag")
-    Tag.where("id", "=", "${tagId}").update(request.only(req, ["name", "color"]))
-    return response.ok(Tag.findOrFail(tagId))
+    let tag: Tag = Tag.findOrFail(request.id(req, "tag"))
+    let saved: Tag = TagService.update(tag, request.only(req, ["name", "color"]))
+    return response.ok(saved)
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let tag: Tag = Tag.findOrFail(request.id(req, "tag"))
-    Tag.where("id", "=", "${tag.id}").delete()
-    audit.record(tag.teamId, me.id, "tag.deleted", "tag", tag.id, tag.name)
+    TagService.delete(tag, me)
     return response.noContent()
 }

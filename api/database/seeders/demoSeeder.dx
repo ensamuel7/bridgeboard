@@ -1,19 +1,21 @@
 import "fmt"
 import "json"
 import "savy/auth/permission"
-import "savy/hashing/hash"
 import "@/app/http/requests/tasks"
 import "@/app/models/board" as "Board"
 import "@/app/models/column" as "Column"
-import "@/app/models/goal" as "Goal"
 import "@/app/models/sprint" as "Sprint"
 import "@/app/models/tag" as "Tag"
 import "@/app/models/team" as "Team"
 import "@/app/models/user" as "User"
 import "@/app/services/boardService" as "BoardService"
 import "@/app/services/goalService" as "GoalService"
+import "@/app/services/memberService" as "MemberService"
+import "@/app/services/sprintService" as "SprintService"
+import "@/app/services/tagService" as "TagService"
 import "@/app/services/taskService" as "TaskService"
 import "@/app/services/teamService" as "TeamService"
+import "@/app/services/userService" as "UserService"
 import "@/app/helpers/dates"
 
 struct Seed {
@@ -34,35 +36,41 @@ fn run(): void throws Exception {
 
     let team: Team = TeamService.create("Acme Product", ada)
     let roles: permission.Role[] = permission.rolesFor(team.id)
-    TeamService.join(team.id, grace.id, roleNamed(roles, "Admin"))
-    TeamService.join(team.id, linus.id, roleNamed(roles, "Member"))
+    MemberService.join(team.id, grace.id, roleNamed(roles, "Admin"))
+    MemberService.join(team.id, linus.id, roleNamed(roles, "Member"))
 
     let tags: Tag[] = [
-        Tag.create({ teamId: team.id, name: "frontend", color: "#0ea5e9" }),
-        Tag.create({ teamId: team.id, name: "backend", color: "#8b5cf6" }),
-        Tag.create({ teamId: team.id, name: "bug", color: "#ef4444" }),
-        Tag.create({ teamId: team.id, name: "design", color: "#ec4899" })
+        TagService.create(team.id, name: "frontend", color: "#0ea5e9"),
+        TagService.create(team.id, name: "backend", color: "#8b5cf6"),
+        TagService.create(team.id, name: "bug", color: "#ef4444"),
+        TagService.create(team.id, name: "design", color: "#ec4899")
     ]
 
     let sprints: Sprint[] = [
-        Sprint.create({
-            teamId: team.id,
-            name: "Sprint 12",
-            goal: "Kanban and offline ready for the beta.",
-            startsOn: dates.week(0).start,
-            endsOn: dates.week(0).end
-        }),
-        Sprint.create({
-            teamId: team.id,
-            name: "Sprint 13",
-            goal: "Polish and onboarding.",
-            startsOn: dates.week(1).start,
-            endsOn: dates.week(1).end
-        })
+        SprintService.create(
+            {
+                teamId: team.id,
+                name: "Sprint 12",
+                goal: "Kanban and offline ready for the beta.",
+                startsOn: dates.week(0).start,
+                endsOn: dates.week(0).end
+            },
+            ada
+        ),
+        SprintService.create(
+            {
+                teamId: team.id,
+                name: "Sprint 13",
+                goal: "Polish and onboarding.",
+                startsOn: dates.week(1).start,
+                endsOn: dates.week(1).end
+            },
+            ada
+        )
     ]
 
-    let web: Board = board(team.id, "WEB", "Web app", "#6366f1")
-    let api: Board = board(team.id, "API", "Platform API", "#14b8a6")
+    let web: Board = board(team.id, "WEB", "Web app", "#6366f1", ada)
+    let api: Board = board(team.id, "API", "Platform API", "#14b8a6", ada)
     let people: User[] = [ada, grace, linus]
 
     GoalService.create(
@@ -180,7 +188,7 @@ fn run(): void throws Exception {
 }
 
 private fn person(name: string, email: string, color: string): User throws Exception {
-    return User.create({ name: name, email: email, password: hash.make("bridgeboard"), avatarColor: color })
+    return UserService.register(name, email, password: "bridgeboard", avatarColor: color)
 }
 
 private fn roleNamed(roles: permission.Role[], name: string): long {
@@ -193,15 +201,11 @@ private fn roleNamed(roles: permission.Role[], name: string): long {
     return 0
 }
 
-private fn board(teamId: long, key: string, name: string, color: string): Board throws Exception {
-    return BoardService.create({
-        teamId: teamId,
-        key: key,
-        name: name,
-        color: color,
-        pointScale: "[1,2,3,5,8,13]",
-        weeklyCapacity: 20
-    })
+private fn board(teamId: long, key: string, name: string, color: string, by: User): Board throws Exception {
+    return BoardService.create(
+        { teamId: teamId, key: key, name: name, color: color, pointScale: "[1,2,3,5,8,13]", weeklyCapacity: 20 },
+        by
+    )
 }
 
 private fn plant(

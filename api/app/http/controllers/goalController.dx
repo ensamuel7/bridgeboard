@@ -10,7 +10,6 @@ import "@/app/http/resources/goalResource" as "GoalResource"
 import "@/app/models/goal" as "Goal"
 import "@/app/models/user" as "User"
 import "@/app/services/goalService" as "GoalService"
-import "@/app/helpers/audit"
 
 let editable: string[] = ["title", "description", "status", "targetOn", "color"]
 
@@ -29,7 +28,6 @@ fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let values: json.Value =
         arr.merge(request.only(req, editable), { teamId: teamId, ownerId: me.id, title: input.data.title.trim() })
     let goal: Goal = GoalService.create(values, input.data.boardIds, me)
-    audit.record(goal.teamId, me.id, "goal.created", "goal", goal.id, goal.title)
     return response.created(GoalResource.make(goal))
 }
 
@@ -52,7 +50,6 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let goal: Goal = Goal.findOrFail(request.id(req, "goal"))
-    Goal.where("id", "=", "${goal.id}").delete()
-    audit.record(goal.teamId, me.id, "goal.deleted", "goal", goal.id, goal.title)
+    GoalService.delete(goal, me)
     return response.noContent()
 }

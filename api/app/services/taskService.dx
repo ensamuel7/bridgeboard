@@ -184,7 +184,7 @@ fn tag(task: Task, tagIds: long[], by: User): Task throws Exception {
     return updated
 }
 
-fn destroy(task: Task, by: User): void throws Exception {
+fn delete(task: Task, by: User): void throws Exception {
     Task.where("id", "=", "${task.id}").delete()
     audit.record(
         task.teamId,

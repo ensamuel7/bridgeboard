@@ -1,0 +1,39 @@
+import "savy/filesystem/storage"
+import "savy/http/response"
+import "savy/support/str" as "Str"
+import "@/app/models/attachment" as "Attachment"
+import "@/app/models/task" as "Task"
+import "@/app/models/user" as "User"
+import "@/app/helpers/history"
+import "@/app/events/taskUpdated" as "TaskUpdated"
+
+// The file is kept under a random name, so a name the uploader chose never reaches the disk's paths.
+fn attach(task: Task, name: string, mime: string, contents: string, by: User): Attachment throws Exception {
+    let path: string = "attachments/${task.id}/" + Str.uuid()
+    response.abortUnless(storage.put(path, contents), 500, "The file could not be saved.")
+
+    let stored: Attachment = Attachment.create({
+        taskId: task.id,
+        userId: by.id,
+        name: name,
+        path: path,
+        mime: mime,
+        size: contents.len()
+    })
+
+    history.record(task.id, by: by.id, kind: "attached", field: "attachment", after: name)
+    changed(task.id, by)
+    stored.uploader = by
+    return stored
+}
+
+fn delete(attachment: Attachment, by: User): void throws Exception {
+    storage.delete(attachment.path)
+    Attachment.where("id", "=", "${attachment.id}").delete()
+    changed(attachment.taskId, by)
+}
+
+private fn changed(taskId: long, by: User): void throws Exception {
+    let task: Task = Task.listed().findOrFail(taskId)
+    TaskUpdated.dispatch(task, by)
+}

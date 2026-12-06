@@ -110,7 +110,8 @@ fn call(me: User, name: string, args: json.Value): json.Value throws Exception {
         }
         case "get_board": {
             membership.authorize(me, "board", idOf(args, "boardId"), "view")
-            return shown(BoardResource.make(BoardService.load(idOf(args, "boardId"))))
+            let board: Board = BoardService.load(idOf(args, "boardId"))
+            return shown(BoardResource.make(board))
         }
         case "search_tasks": {
             let teamId: long = membership.authorize(me, "team", idOf(args, "teamId"), "view")
@@ -122,27 +123,27 @@ fn call(me: User, name: string, args: json.Value): json.Value throws Exception {
         }
         case "get_task": {
             membership.authorize(me, "task", idOf(args, "taskId"), "view")
-            return shown(
-                TaskDetailResource.make(
-                    Task.listed().with(["comments.author", "attachments.uploader"]).findOrFail(idOf(args, "taskId"))
-                )
-            )
+            let task: Task = Task.listed()
+                .with(["comments.author", "attachments.uploader"])
+                .findOrFail(idOf(args, "taskId"))
+            return shown(TaskDetailResource.make(task))
         }
         case "create_task": {
             return createTask(me, args)
         }
         case "update_task": {
             membership.authorize(me, "task", idOf(args, "taskId"), "tasks.update")
-            let task: Task =
-                TaskService.update(TaskService.find(idOf(args, "taskId")), arr.only(args, TaskService.editable()), me)
-            return shown(TaskResource.make(task))
+            let task: Task = TaskService.find(idOf(args, "taskId"))
+            let updated: Task = TaskService.update(task, arr.only(args, TaskService.editable()), me)
+            return shown(TaskResource.make(updated))
         }
         case "move_task": {
             return moveTask(me, args)
         }
         case "add_comment": {
             membership.authorize(me, "task", idOf(args, "taskId"), "comments.create")
-            let comment = CommentService.post(Task.findOrFail(idOf(args, "taskId")), args["body"].asString(), me)
+            let task: Task = Task.findOrFail(idOf(args, "taskId"))
+            let comment = CommentService.post(task, args["body"].asString(), me)
             return shown(TaskDetailResource.comment(comment))
         }
         case "my_week": {
@@ -178,7 +179,8 @@ private fn moveTask(me: User, args: json.Value): json.Value throws Exception {
         note = args["note"].asString()
     }
 
-    return shown(TaskResource.make(TaskService.move(task, column, position, note, me)))
+    let moved: Task = TaskService.move(task, column, position, note, me)
+    return shown(TaskResource.make(moved))
 }
 
 private fn idOf(args: json.Value, key: string): long throws Exception {

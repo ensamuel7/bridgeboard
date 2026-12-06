@@ -2,82 +2,48 @@ import "http"
 import "savy/http/request"
 import "savy/http/response"
 import "savy/http/resource"
-import "savy/support/str" as "Str"
 import "savy/validation/validator"
-import "savy/database/db" as "DB"
 import "@/app/http/requests/teams"
 import "@/app/http/resources/memberResource" as "MemberResource"
 import "@/app/http/resources/teamResource" as "TeamResource"
 import "@/app/models/invitation" as "Invitation"
-import "@/app/models/member" as "Member"
 import "@/app/models/user" as "User"
+import "@/app/services/invitationService" as "InvitationService"
 import "@/app/services/teamService" as "TeamService"
-import "@/app/helpers/roles"
-import "@/app/helpers/dates"
-import "@/app/helpers/audit"
 
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let invitations: Invitation[] = Invitation.where("i.team_id", "=", req.params.get("team")).get()
+    let invitations: Invitation[] = Invitation.inTeam(request.id(req, "team")).get()
     return response.ok(resource.collection(invitations, MemberResource.invitation))
 }
 
-// Inviting the same address again changes the role. The person sees it once they sign in with that address, whether they have an account yet or not.
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.Invite {})
     if (input.failed()) {
         return input.response()
     }
 
-    let teamId: long = request.id(req, "team")
-    let email: string = input.data.email.trim().toLower()
-    let existing: User? = User.byEmail(email).first()
-    response.abortIf(existing != null && Member.isMember(teamId, existing.id), 409, email + " is already in this team.")
-
-    DB.table("invitations").upsert(
-        {
-            teamId: teamId,
-            roleId: roles.roleOf(teamId, input.data.roleId).id,
-            invitedBy: me.id,
-            email: email,
-            token: Str.random(48),
-            createdAt: dates.now(),
-            updatedAt: dates.now()
-        },
-        ["team_id", "email"],
-        ["role_id", "invited_by", "updated_at"]
-    )
-
-    let made: Invitation = Invitation.where("i.team_id", "=", "${teamId}").where("i.email", "=", email).firstOrFail()
-    audit.record(teamId, me.id, "invitation.sent", "invitation", made.id, made.email, details: made.roleName)
+    let made: Invitation =
+        InvitationService.send(request.id(req, "team"), input.data.email, roleId: input.data.roleId, by: me)
     return response.created(MemberResource.invitation(made))
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let teamId: long = request.id(req, "team")
-    let invitation: Invitation = Invitation.query()
+    let invitation: Invitation = Invitation.inTeam(request.id(req, "team"))
         .where("i.id", "=", req.params.get("invitation"))
-        .where("i.team_id", "=", "${teamId}")
         .firstOrFail()
-    DB.table("invitations").where("id", "=", "${invitation.id}").delete()
-    audit.record(teamId, me.id, "invitation.revoked", "invitation", invitation.id, invitation.email)
+    InvitationService.revoke(invitation, me)
     return response.noContent()
 }
 
 fn decline(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    DB.table("invitations").where("token", "=", req.params.get("token")).where("email", "=", me.email).delete()
+    InvitationService.decline(req.params.get("token"), me)
     return response.noContent()
 }
 
 fn accept(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let invitation: Invitation = Invitation.where("i.token", "=", req.params.get("token")).firstOrFail()
-    response.abortIf(invitation.email != me.email, 403, "This invitation was sent to another address.")
+    InvitationService.accept(invitation, me)
 
-    DB.transaction(fn(): int {
-        TeamService.join(invitation.teamId, me.id, invitation.roleId)
-        return DB.table("invitations").where("id", "=", "${invitation.id}").delete()
-    })
-
-    audit.record(invitation.teamId, me.id, "member.joined", "member", me.id, me.name, details: invitation.roleName)
     let joined = TeamService.membership(me, invitation.teamId)
     return response.ok(TeamResource.make(joined))
 }

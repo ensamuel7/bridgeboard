@@ -1,45 +1,28 @@
-import "crypto"
-import "json"
 import "http"
-import "savy/encryption/crypt"
 import "savy/http/request"
 import "savy/http/response"
 import "savy/http/resource"
-import "savy/support/arr"
-import "savy/support/str" as "Str"
 import "savy/validation/validator"
 import "@/app/http/requests/teams"
 import "@/app/http/resources/webhookResource" as "WebhookResource"
-import "@/app/jobs/deliverWebhook"
 import "@/app/models/webhook" as "Webhook"
 import "@/app/models/user" as "User"
-import "@/app/helpers/audit"
+import "@/app/services/webhookService" as "WebhookService"
 
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let hooks: Webhook[] = Webhook.where("team_id", "=", req.params.get("team")).get()
     return response.ok(resource.collection(hooks, WebhookResource.make))
 }
 
-// The secret is shown this once and kept encrypted, so it can still sign deliveries.
 fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, teams.SaveWebhook {})
     if (input.failed()) {
         return input.response()
     }
 
-    ensureEvents(input.data.events)
-    let secret: string = "whsec_" + crypto.randomHex(24)
-    let hook: Webhook = Webhook.create({
-        teamId: request.id(req, "team"),
-        createdBy: me.id,
-        url: input.data.url,
-        secret: crypt.encrypt(secret),
-        events: json.encode(input.data.events),
-        isActive: true
-    })
-
-    audit.record(hook.teamId, me.id, "webhook.created", "webhook", hook.id, hook.url)
-    return response.created(WebhookResource.created(hook, secret))
+    let made: WebhookService.NewWebhook =
+        WebhookService.create(request.id(req, "team"), input.data.url, input.data.events, me)
+    return response.created(WebhookResource.created(made.hook, made.secret))
 }
 
 fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
@@ -48,22 +31,19 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
         return input.response()
     }
 
-    let changes: json.Value = request.only(req, ["url", "isActive"])
-    if (request.has(req, "events")) {
-        ensureEvents(input.data.events)
-        changes = arr.merge(changes, { events: json.encode(input.data.events) })
-    }
-
-    let hookId: long = request.id(req, "webhook")
-    Webhook.where("id", "=", "${hookId}").update(changes)
-    let hook: Webhook = Webhook.findOrFail(hookId)
-    return response.ok(WebhookResource.make(hook))
+    let hook: Webhook = Webhook.findOrFail(request.id(req, "webhook"))
+    let saved: Webhook = WebhookService.update(
+        hook,
+        request.only(req, ["url", "isActive"]),
+        input.data.events,
+        replaceEvents: request.has(req, "events")
+    )
+    return response.ok(WebhookResource.make(saved))
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let hook: Webhook = Webhook.findOrFail(request.id(req, "webhook"))
-    Webhook.where("id", "=", "${hook.id}").delete()
-    audit.record(hook.teamId, me.id, "webhook.deleted", "webhook", hook.id, hook.url)
+    WebhookService.delete(hook, me)
     return response.noContent()
 }
 
@@ -72,28 +52,8 @@ fn deliveries(req: http.HttpRequest, me: User): http.HttpResponse throws Excepti
     return response.ok(resource.collection(recent, WebhookResource.delivery))
 }
 
-// Sent now rather than queued, so whoever is setting it up sees at once whether their endpoint answers.
 fn ping(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let hook: Webhook = Webhook.findOrFail(request.id(req, "webhook"))
-    let uuid: string = Str.uuid()
-    let delivery = Webhook.deliveries().create({
-        webhookId: hook.id,
-        uuid: uuid,
-        event: "ping",
-        payload: json.encode({ id: uuid, event: "ping", teamId: hook.teamId, data: { webhookId: hook.id } }),
-        attempt: 0
-    })
-
-    deliverWebhook.send(hook, delivery)
-    let sent = Webhook.deliveries().findOrFail(delivery.id)
+    let sent: Webhook.Delivery = WebhookService.ping(hook)
     return response.ok(WebhookResource.delivery(sent))
-}
-
-private fn ensureEvents(events: string[]): void throws Exception {
-    let known: string[] =
-        ["task.created", "task.updated", "task.moved", "task.deleted", "comment.created", "goal.updated", "*"]
-    response.abortIf(events.len() == 0, 422, "Choose at least one event.")
-    foreach (events as e) {
-        response.abortUnless(known.contains(e), 422, "There is no event named " + e + ".")
-    }
 }

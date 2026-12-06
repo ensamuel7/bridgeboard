@@ -6,6 +6,7 @@ import "savy/validation/validator"
 import "@/app/http/requests/auth"
 import "@/app/models/user" as "User"
 import "@/app/services/twoFactorService" as "TwoFactor"
+import "@/app/services/userService" as "UserService"
 
 struct TokenResource {
     id: long
@@ -62,32 +63,24 @@ fn tokens(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     return response.ok(shown)
 }
 
-// A token reads, or reads and writes.
 fn createToken(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, auth.NewToken {})
     if (input.failed()) {
         return input.response()
     }
 
-    let abilities: string[] = ["read"]
-    if (input.data.abilities.contains("write")) {
-        abilities.push("write")
-    }
-
-    let issued: warden.NewToken = warden.createToken(me.id, input.data.name, abilities)
+    let issued: warden.NewToken =
+        UserService.createToken(me, input.data.name, canWrite: input.data.abilities.contains("write"))
     return response.created({ token: token(issued.token), plainText: issued.plainText })
 }
 
 fn revokeToken(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let id: long = request.id(req, "id")
-    foreach (warden.getTokens(me.id) as t) {
-        if (t.id == id) {
-            warden.revoke(id)
-            return response.noContent()
-        }
+    let revoked: bool = UserService.revokeToken(me, request.id(req, "id"))
+    if (!revoked) {
+        return response.notFound()
     }
 
-    return response.notFound()
+    return response.noContent()
 }
 
 private fn token(t: warden.Token): TokenResource {

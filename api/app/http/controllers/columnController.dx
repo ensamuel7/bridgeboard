@@ -1,21 +1,15 @@
 import "http"
-import "json"
 import "savy/http/request"
 import "savy/http/response"
 import "savy/http/resource"
-import "@/app/http/resources/taskResource" as "TaskResource"
-import "savy/support/arr"
 import "savy/validation/validator"
-import "savy/database/db" as "DB"
 import "@/app/http/requests/boards"
+import "@/app/http/resources/taskResource" as "TaskResource"
 import "@/app/models/board" as "Board"
 import "@/app/models/column" as "Column"
 import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
-import "@/app/events/boardUpdated" as "BoardUpdated"
-import "@/app/helpers/audit"
-
-let editable: string[] = ["name", "color", "isDone", "requiresConfirmation", "wipLimit"]
+import "@/app/services/columnService" as "ColumnService"
 
 // A column's tasks fifty at a time, in board order: ?page=2 for the next fifty.
 fn tasks(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
@@ -30,13 +24,7 @@ fn store(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     }
 
     let board: Board = Board.findOrFail(request.id(req, "board"))
-    let values: json.Value = arr.merge(
-        request.only(req, editable),
-        { boardId: board.id, name: input.data.name.trim(), position: Column.onBoard(board.id).count() }
-    )
-
-    let made: Column = Column.create(values)
-    changed(board, me)
+    let made: Column = ColumnService.create(board, input.data.name, request.only(req, ColumnService.editable()), me)
     return response.created(made)
 }
 
@@ -47,20 +35,13 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     }
 
     let column: Column = Column.findOrFail(request.id(req, "column"))
-    Column.where("id", "=", "${column.id}").update(request.only(req, editable))
-    changed(Board.findOrFail(column.boardId), me)
-    return response.ok(Column.findOrFail(column.id))
+    let saved: Column = ColumnService.update(column, request.only(req, ColumnService.editable()), me)
+    return response.ok(saved)
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let column: Column = Column.findOrFail(request.id(req, "column"))
-    let holding: long = Task.where("column_id", "=", "${column.id}").count()
-    response.abortIf(holding > 0, 409, "Move this column's tasks out before deleting it.")
-
-    Column.where("id", "=", "${column.id}").delete()
-    let board: Board = Board.findOrFail(column.boardId)
-    audit.record(board.teamId, me.id, "column.deleted", "column", column.id, column.name, details: board.name)
-    changed(board, me)
+    ColumnService.delete(column, me)
     return response.noContent()
 }
 
@@ -71,18 +52,6 @@ fn reorder(req: http.HttpRequest, me: User): http.HttpResponse throws Exception 
     }
 
     let board: Board = Board.findOrFail(request.id(req, "board"))
-    DB.transaction(fn(): int {
-        for (let i: int = 0; i < input.data.ids.len(); i++) {
-            Column.onBoard(board.id).where("id", "=", "${input.data.ids[i]}").update({ position: i })
-        }
-
-        return input.data.ids.len()
-    })
-
-    changed(board, me)
-    return response.ok(Column.onBoard(board.id).get())
-}
-
-private fn changed(board: Board, me: User): void throws Exception {
-    BoardUpdated.dispatch(board, me.id)
+    let columns: Column[] = ColumnService.reorder(board, input.data.ids, me)
+    return response.ok(columns)
 }

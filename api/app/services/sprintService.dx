@@ -1,0 +1,66 @@
+import "json"
+import "savy/http/response"
+import "@/app/models/sprint" as "Sprint"
+import "@/app/models/task" as "Task"
+import "@/app/models/user" as "User"
+import "@/app/events/sprintUpdated" as "SprintUpdated"
+import "@/app/helpers/audit"
+import "@/app/helpers/dates"
+
+fn editable(): string[] {
+    return ["name", "goal", "startsOn", "endsOn"]
+}
+
+fn create(values: json.Value, by: User): Sprint throws Exception {
+    let sprint: Sprint = Sprint.create(values)
+    SprintUpdated.dispatch(sprint, by)
+    audit.record(sprint.teamId, by.id, "sprint.created", "sprint", sprint.id, sprint.name)
+    return sprint
+}
+
+fn update(sprint: Sprint, changes: json.Value, by: User): Sprint throws Exception {
+    Sprint.where("id", "=", "${sprint.id}").update(changes)
+
+    let saved: Sprint = find(sprint.id)
+    SprintUpdated.dispatch(saved, by)
+    return saved
+}
+
+// Ends a sprint. Its unfinished tasks go to the sprint named, or back to the backlog.
+fn complete(sprint: Sprint, moveTo: long, by: User): Sprint throws Exception {
+    let unfinished = Task.where("sprint_id", "=", "${sprint.id}").whereNull("completed_at")
+    if (moveTo == 0) {
+        unfinished.update({ sprintId: null })
+    } else {
+        response.abortIf(Sprint.findOrFail(moveTo).teamId != sprint.teamId, 422, "That sprint belongs to another team.")
+        unfinished.update({ sprintId: moveTo })
+    }
+
+    Sprint.where("id", "=", "${sprint.id}").update({ completedAt: dates.now() })
+
+    let completed: Sprint = find(sprint.id)
+    audit.record(sprint.teamId, by.id, "sprint.completed", "sprint", sprint.id, sprint.name)
+    SprintUpdated.dispatch(completed, by)
+    return completed
+}
+
+fn delete(sprint: Sprint, by: User): void throws Exception {
+    Sprint.where("id", "=", "${sprint.id}").delete()
+    audit.record(sprint.teamId, by.id, "sprint.deleted", "sprint", sprint.id, sprint.name)
+    SprintUpdated.dispatch(sprint, by)
+}
+
+fn find(sprintId: long): Sprint throws Exception {
+    let sprint: Sprint = Sprint.findOrFail(sprintId)
+    sprint.progress = Sprint.progress(sprintId)
+    return sprint
+}
+
+fn inTeam(teamId: long): Sprint[] throws Exception {
+    let sprints: Sprint[] = Sprint.inTeam(teamId).get()
+    for (let i: int = 0; i < sprints.len(); i++) {
+        sprints[i].progress = Sprint.progress(sprints[i].id)
+    }
+
+    return sprints
+}

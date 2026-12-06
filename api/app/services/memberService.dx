@@ -1,0 +1,52 @@
+import "savy/auth/permission"
+import "savy/http/response"
+import "savy/database/db" as "DB"
+import "@/app/models/member" as "Member"
+import "@/app/models/team" as "Team"
+import "@/app/models/user" as "User"
+import "@/app/helpers/audit"
+import "@/app/helpers/dates"
+import "@/app/helpers/roles"
+
+// Puts a user in a team with a role, or changes the role of one already in it.
+fn join(teamId: long, userId: long, roleId: long): void throws Exception {
+    DB.table("team_members").upsert({ teamId: teamId, userId: userId, createdAt: dates.now() }, ["team_id", "user_id"])
+    permission.syncRole(userId, roleId, teamId)
+}
+
+// The team's owner always keeps the Owner role, so a team can never be left without one.
+fn changeRole(team: Team, userId: long, roleId: long, by: User): Member throws Exception {
+    let role: permission.Role = roles.roleOf(team.id, roleId)
+    response.abortIf(userId == team.ownerId && role.name != "Owner", 409, "The team's owner keeps the Owner role.")
+    response.abortUnless(Member.isMember(team.id, userId), 404)
+
+    let before: Member = find(team.id, userId)
+    permission.syncRole(userId, role.id, team.id)
+    audit.record(
+        team.id,
+        by.id,
+        "member.role_changed",
+        "member",
+        userId,
+        before.name,
+        details: before.roleName + " to " + role.name
+    )
+
+    return find(team.id, userId)
+}
+
+fn remove(team: Team, userId: long, by: User): void throws Exception {
+    response.abortIf(userId == team.ownerId, 409, "The team's owner cannot leave it. Delete the team instead.")
+
+    let leaving: Member = find(team.id, userId)
+    DB.transaction(fn(): int {
+        DB.table("role_user").where("team_id", "=", "${team.id}").where("user_id", "=", "${userId}").delete()
+        return DB.table("team_members").where("team_id", "=", "${team.id}").where("user_id", "=", "${userId}").delete()
+    })
+
+    audit.record(team.id, by.id, "member.removed", "member", userId, leaving.name, details: leaving.email)
+}
+
+fn find(teamId: long, userId: long): Member throws Exception {
+    return Member.inTeam(teamId).where("m.user_id", "=", "${userId}").firstOrFail()
+}

@@ -13,6 +13,7 @@ import "@/app/http/requests/auth"
 import "@/app/http/resources/userResource" as "UserResource"
 import "@/app/models/user" as "User"
 import "@/app/services/twoFactorService" as "TwoFactor"
+import "@/app/services/userService" as "UserService"
 
 struct Credentials {
     id: long
@@ -26,13 +27,7 @@ fn register(req: http.HttpRequest): http.HttpResponse throws Exception {
         return input.response()
     }
 
-    let palette: string[] = ["#6366f1", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#ec4899", "#8b5cf6", "#14b8a6"]
-    let user: User = User.create({
-        name: input.data.name.trim(),
-        email: input.data.email.trim().toLower(),
-        password: hash.make(input.data.password),
-        avatarColor: palette[input.data.email.len() % palette.len()]
-    })
+    let user: User = UserService.register(input.data.name, input.data.email, password: input.data.password)
 
     return response.created(signIn(user))
 }

@@ -3,9 +3,10 @@
 Monorepo: `api/` (Savy app in Dex) and `web/` (React 19 + Vite + Tailwind 4, shadcn-style components on Radix). `docs/API.md` is the contract both sides build against; change it first.
 
 ## Conventions the owner asked for
-- Models: struct, `fn query()`, `forward query()`, relationships; called as `Task.findOrFail(id)`, `Task.where(...)`. Name complex queries in the model (`Task.forWeek`, `Task.dueBetween`) instead of raw SQL in controllers.
+- Models: struct, `fn query()`, `forward query()`, relationships; called as `Task.findOrFail(id)`, `Task.where(...)`. Name complex queries in the model (`Task.forWeek`, `Task.dueBetween`) instead of raw SQL in controllers. Models only read; no side effects.
 - Authorization lives on routes: `api.patch("/tasks/:task", ...).can("tasks.update")`, answered by `app/gates/membership.dx`. Controllers never check permissions.
-- Controllers are slim. A service holds only work shared by more than one caller (controller and seeder, or several controllers); single-use helpers are private functions at the bottom of their controller.
+- Services (`app/services/`, imported as `XService`) do every write: perform it, record it with `audit.record`, announce the event, so the API, the MCP tools and the seeders all do the same. Domain rules about the data (`response.abort...`) live there too. Names read as verbs with the acting user last: `ColumnService.delete(column, by)`, `BoardService.archive(board, by)`.
+- Controllers are HTTP only: validate, read route ids, call one service function (or a model read for a GET), shape with a resource, respond. Single-use helpers are private functions at the bottom of their controller.
 - Resources are pure shape mapping with no queries; load relationships first (`with([...])`) or set them (`comment.author = me`).
 - One step per line: get the data, then return it. Never `response.created(R.make(Service.create(...)))`.
 - Events live in `app/events/`, one file per event with `name()` and `dispatch(...)`; `app/events/events.dx` maps each to its listeners, as `app/jobs/jobs.dx` does for jobs.

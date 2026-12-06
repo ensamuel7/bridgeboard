@@ -1,0 +1,121 @@
+import "crypto"
+import "json"
+import "num"
+import "time"
+import "savy/auth/warden"
+import "savy/config/config"
+import "savy/hashing/hash"
+import "savy/mail/mail"
+import "savy/support/str" as "Str"
+import "savy/database/db" as "DB"
+import "@/app/models/user" as "User"
+import "@/app/helpers/dates"
+import "@/app/guards/token"
+
+struct ResetToken {
+    email: string
+    token: string
+    createdAt: string
+}
+
+// Without a colour given, the address picks one, so a user keeps theirs.
+fn register(name: string, email: string, password: string, avatarColor: string = ""): User throws Exception {
+    let palette: string[] = ["#6366f1", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#ec4899", "#8b5cf6", "#14b8a6"]
+    let color: string = avatarColor
+    if (color.isEmpty()) {
+        color = palette[email.len() % palette.len()]
+    }
+
+    return User.create({
+        name: name.trim(),
+        email: email.trim().toLower(),
+        password: hash.make(password),
+        avatarColor: color
+    })
+}
+
+fn update(user: User, changes: json.Value): User throws Exception {
+    User.where("id", "=", "${user.id}").update(changes)
+    token.forget(user.id)
+    return User.findOrFail(user.id)
+}
+
+fn changePassword(user: User, password: string): void throws Exception {
+    User.where("id", "=", "${user.id}").update({ password: hash.make(password) })
+    token.forget(user.id)
+}
+
+// A token reads, or reads and writes.
+fn createToken(user: User, name: string, canWrite: bool): warden.NewToken throws Exception {
+    let abilities: string[] = ["read"]
+    if (canWrite) {
+        abilities.push("write")
+    }
+
+    return warden.createToken(user.id, name, abilities)
+}
+
+// Only one of the user's own tokens can be revoked; false when the id is not theirs.
+fn revokeToken(user: User, tokenId: long): bool throws Exception {
+    foreach (warden.getTokens(user.id) as t) {
+        if (t.id == tokenId) {
+            warden.revoke(tokenId)
+            return true
+        }
+    }
+
+    return false
+}
+
+// Emails a link to choose a new password, with a fresh token replacing any before it; only its hash is kept.
+fn sendPasswordReset(user: User): void throws Exception {
+    let plain: string = Str.random(48)
+    DB.table("password_reset_tokens").upsert(
+        { email: user.email, token: crypto.sha256Hex(plain), createdAt: dates.now() },
+        ["email"],
+        ["token", "created_at"]
+    )
+
+    mail.queue(resetMail(user, plain))
+}
+
+// Sets the new password, signs the account out everywhere, and uses up the link. False when the link is invalid or expired.
+fn resetPassword(email: string, resetToken: string, password: string): bool throws Exception {
+    if (!validReset(email, resetToken)) {
+        return false
+    }
+
+    let user: User = User.byEmail(email).firstOrFail()
+    User.where("id", "=", "${user.id}").update({ password: hash.make(password) })
+    token.forget(user.id)
+    warden.revokeAll(user.id)
+    DB.table("password_reset_tokens").where("email", "=", email).delete()
+    return true
+}
+
+// A link works for an hour.
+private fn validReset(email: string, resetToken: string): bool throws Exception {
+    let anHourAgo: string = time.format(time.unixNow() - num.toLong(3600), "%Y-%m-%d %H:%M:%S")
+    let stored: ResetToken? = DB.model(ResetToken {}, "password_reset_tokens")
+        .where("email", "=", email)
+        .where("created_at", ">", anHourAgo)
+        .first()
+
+    return stored != null && crypto.secureEquals(stored.token, crypto.sha256Hex(resetToken))
+}
+
+private fn resetMail(user: User, plain: string): mail.Message {
+    let link: string = config.get("app.url") + "/reset-password?email=" + user.email + "&token=" + plain
+    return mail.to(user.email)
+        .subject("Reset your BridgeBoard password")
+        .text(
+            "Choose a new password for BridgeBoard:\n\n" +
+            link +
+            "\n\nThe link works for an hour. If you did not ask for it, ignore this email."
+        )
+        .html(
+            "<p>Choose a new password for BridgeBoard:</p><p><a href=\"" +
+            link +
+            "\">Reset your password</a></p><p>The link works for an hour. If you did not ask for it, ignore this email.</p>"
+        )
+}

@@ -92,6 +92,7 @@ fn tag(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
 }
 
 fn destroy(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    TaskService.destroy(TaskService.find(request.id(req, "task")), me)
+    let task: Task = TaskService.find(request.id(req, "task"))
+    TaskService.delete(task, me)
     return response.noContent()
 }

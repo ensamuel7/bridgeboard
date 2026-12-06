@@ -5,7 +5,10 @@ import "@/app/models/board" as "Board"
 import "@/app/models/column" as "Column"
 import "@/app/models/goal" as "Goal"
 import "@/app/models/task" as "Task"
+import "@/app/models/user" as "User"
 import "@/app/events/boardUpdated" as "BoardUpdated"
+import "@/app/helpers/audit"
+import "@/app/helpers/dates"
 
 struct Starting {
     name: string
@@ -22,7 +25,7 @@ let starting: Starting[] = [
     Starting { name: "Done", color: "#10b981", isDone: true, requiresConfirmation: false }
 ]
 
-fn create(values: json.Value): Board throws Exception {
+fn create(values: json.Value, by: User): Board throws Exception {
     let board: Board = DB.transaction(fn(): Board {
         let made: Board = Board.create(values)
         for (let i: int = 0; i < starting.len(); i++) {
@@ -39,10 +42,11 @@ fn create(values: json.Value): Board throws Exception {
         return made
     })
 
+    audit.record(board.teamId, by.id, "board.created", "board", board.id, board.name)
     return find(board.id)
 }
 
-fn update(board: Board, changes: json.Value, goalIds: long[], relinkGoals: bool): Board throws Exception {
+fn update(board: Board, changes: json.Value, goalIds: long[], relinkGoals: bool, by: User): Board throws Exception {
     DB.transaction(fn(): int {
         if (relinkGoals) {
             linkGoals(board, goalIds)
@@ -52,7 +56,35 @@ fn update(board: Board, changes: json.Value, goalIds: long[], relinkGoals: bool)
     })
 
     BoardUpdated.dispatch(board, 0)
-    return find(board.id)
+
+    let saved: Board = find(board.id)
+    if (saved.status != board.status) {
+        audit.record(
+            board.teamId,
+            by.id,
+            "board.status_changed",
+            "board",
+            board.id,
+            saved.name,
+            details: board.status + " to " + saved.status
+        )
+    }
+
+    return saved
+}
+
+fn archive(board: Board, by: User): void throws Exception {
+    Board.where("id", "=", "${board.id}").update({ archivedAt: dates.now() })
+    audit.record(board.teamId, by.id, "board.archived", "board", board.id, board.name)
+}
+
+// Brings an archived board back to the team's boards, as it was.
+fn restore(board: Board, by: User): Board throws Exception {
+    Board.where("id", "=", "${board.id}").update({ archivedAt: null })
+
+    let restored: Board = find(board.id)
+    audit.record(board.teamId, by.id, "board.restored", "board", board.id, board.name)
+    return restored
 }
 
 fn keyTaken(teamId: long, key: string, except: long = 0): bool throws Exception {

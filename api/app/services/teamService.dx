@@ -5,8 +5,9 @@ import "savy/database/db" as "DB"
 import "@/app/models/membership" as "Membership"
 import "@/app/models/team" as "Team"
 import "@/app/models/user" as "User"
+import "@/app/services/memberService" as "MemberService"
+import "@/app/helpers/audit"
 import "@/app/helpers/roles"
-import "@/app/helpers/dates"
 
 // Makes a team with its four roles, its maker in it as Owner.
 fn create(name: string, owner: User): Team throws Exception {
@@ -17,26 +18,21 @@ fn create(name: string, owner: User): Team throws Exception {
             ownerId: owner.id
         })
 
-        join(team.id, owner.id, roles.createDefaults(team.id).id)
+        MemberService.join(team.id, owner.id, roles.createDefaults(team.id).id)
         return team
     })
 }
 
-fn join(teamId: long, userId: long, roleId: long): void throws Exception {
-    DB.table("team_members").upsert({ teamId: teamId, userId: userId, createdAt: dates.now() }, ["team_id", "user_id"])
-    permission.syncRole(userId, roleId, teamId)
+fn rename(team: Team, name: string, by: User): void throws Exception {
+    Team.where("id", "=", "${team.id}").update({ name: name.trim() })
+    audit.record(team.id, by.id, "team.renamed", "team", team.id, name.trim(), details: "from " + team.name)
 }
 
-fn leave(teamId: long, userId: long): void throws Exception {
-    DB.table("role_user").where("team_id", "=", "${teamId}").where("user_id", "=", "${userId}").delete()
-    DB.table("team_members").where("team_id", "=", "${teamId}").where("user_id", "=", "${userId}").delete()
-}
-
-fn destroy(teamId: long): int throws Exception {
-    return DB.transaction(fn(): int {
-        DB.table("role_user").where("team_id", "=", "${teamId}").delete()
-        permission.roles().where("team_id", "=", "${teamId}").delete()
-        return Team.where("id", "=", "${teamId}").delete()
+fn delete(team: Team): void throws Exception {
+    DB.transaction(fn(): int {
+        DB.table("role_user").where("team_id", "=", "${team.id}").delete()
+        permission.roles().where("team_id", "=", "${team.id}").delete()
+        return Team.where("id", "=", "${team.id}").delete()
     })
 }
 

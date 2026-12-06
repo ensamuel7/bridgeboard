@@ -1,4 +1,5 @@
 import "json"
+import "savy/http/response"
 import "savy/support/arr"
 import "@/app/events/commentCreated" as "CommentCreated"
 import "@/app/events/taskUpdated" as "TaskUpdated"
@@ -21,4 +22,10 @@ fn post(task: Task, body: string, by: User, clientId: string = ""): Comment thro
     CommentCreated.dispatch(task, comment, by)
     TaskUpdated.dispatch(Task.listed().findOrFail(task.id), by)
     return comment
+}
+
+// Only whoever wrote a comment can take it back.
+fn delete(comment: Comment, by: User): void throws Exception {
+    response.abortIf(comment.userId != by.id, 403, "Only its author can delete a comment.")
+    Comment.where("id", "=", "${comment.id}").delete()
 }

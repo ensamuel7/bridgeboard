@@ -1,0 +1,18 @@
+import "json"
+import "@/app/models/tag" as "Tag"
+import "@/app/models/user" as "User"
+import "@/app/helpers/audit"
+
+fn create(teamId: long, name: string, color: string): Tag throws Exception {
+    return Tag.create({ teamId: teamId, name: name.trim(), color: color })
+}
+
+fn update(tag: Tag, changes: json.Value): Tag throws Exception {
+    Tag.where("id", "=", "${tag.id}").update(changes)
+    return Tag.findOrFail(tag.id)
+}
+
+fn delete(tag: Tag, by: User): void throws Exception {
+    Tag.where("id", "=", "${tag.id}").delete()
+    audit.record(tag.teamId, by.id, "tag.deleted", "tag", tag.id, tag.name)
+}

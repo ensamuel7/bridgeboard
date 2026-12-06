@@ -5,6 +5,7 @@ import "@/app/models/board" as "Board"
 import "@/app/models/goal" as "Goal"
 import "@/app/models/user" as "User"
 import "@/app/events/goalUpdated" as "GoalUpdated"
+import "@/app/helpers/audit"
 
 fn create(values: json.Value, boardIds: long[], by: User): Goal throws Exception {
     let goal: Goal = DB.transaction(fn(): Goal {
@@ -15,6 +16,7 @@ fn create(values: json.Value, boardIds: long[], by: User): Goal throws Exception
 
     let saved: Goal = find(goal.id)
     GoalUpdated.dispatch(saved, by)
+    audit.record(saved.teamId, by.id, "goal.created", "goal", saved.id, saved.title)
     return saved
 }
 
@@ -30,6 +32,11 @@ fn update(goal: Goal, changes: json.Value, boardIds: long[], relink: bool, by: U
     let saved: Goal = find(goal.id)
     GoalUpdated.dispatch(saved, by)
     return saved
+}
+
+fn delete(goal: Goal, by: User): void throws Exception {
+    Goal.where("id", "=", "${goal.id}").delete()
+    audit.record(goal.teamId, by.id, "goal.deleted", "goal", goal.id, goal.title)
 }
 
 fn find(goalId: long): Goal throws Exception {

@@ -1,0 +1,66 @@
+import "json"
+import "savy/auth/permission"
+import "savy/http/response"
+import "savy/support/str" as "Str"
+import "savy/database/db" as "DB"
+import "@/app/models/user" as "User"
+import "@/app/helpers/audit"
+import "@/app/helpers/roles"
+
+fn create(
+    teamId: long,
+    name: string,
+    grants: string[],
+    description: string,
+    by: User
+): permission.Role throws Exception {
+    response.abortIf(roles.isSystem(name), 422, name + " is one of the built-in roles.")
+    roles.ensureKnown(grants)
+
+    let role = permission.createRole(name.trim(), grants, teamId, description)
+    audit.record(role.teamId, by.id, "role.created", "role", role.id, role.name)
+    return role
+}
+
+// Owner never changes, so a team can never lock itself out. The other built-in roles can take different permissions but keep their names. Grants left null keep the role's permissions.
+fn update(role: permission.Role, changes: json.Value, grants: string[]?, by: User): permission.Role throws Exception {
+    response.abortIf(role.name == "Owner", 409, "The Owner role cannot be changed.")
+    if (changes.has("name") && changes["name"].asString() != role.name) {
+        let name: string = changes["name"].asString()
+        response.abortIf(roles.isSystem(role.name), 409, "Built-in roles keep their names.")
+        response.abortIf(roles.isSystem(name), 422, name + " is one of the built-in roles.")
+    }
+
+    if (grants != null) {
+        roles.ensureKnown(grants)
+        permission.syncPermissions(role.id, grants)
+    }
+
+    if (changes.keys().len() > 0) {
+        permission.roles().where("id", "=", "${role.id}").update(changes)
+    }
+
+    let saved = permission.findRole(role.id)
+    audit.record(
+        role.teamId,
+        by.id,
+        "role.updated",
+        "role",
+        role.id,
+        saved.name,
+        details: Str.join(saved.permissions, ", ")
+    )
+    return saved
+}
+
+fn delete(role: permission.Role, by: User): void throws Exception {
+    response.abortIf(roles.isSystem(role.name), 409, "Built-in roles cannot be deleted.")
+    response.abortIf(
+        DB.table("role_user").where("role_id", "=", "${role.id}").exists(),
+        409,
+        "Give the people with this role another one first."
+    )
+
+    permission.deleteRole(role.id)
+    audit.record(role.teamId, by.id, "role.deleted", "role", role.id, role.name)
+}
