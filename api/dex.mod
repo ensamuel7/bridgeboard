@@ -1,9 +1,9 @@
 module github.com/ensamuel7/bridgeboard/api
 
-dex 0.9.59
+dex 0.9.60
 
 require (
-    github.com/ensamuel7/savy v0.2.6 as savy
+    github.com/ensamuel7/savy v0.2.7 as savy
     github.com/ensamuel7/dex-modules/dexqu v0.2.0
     github.com/ensamuel7/dex-modules/livething v0.2.0
     github.com/ensamuel7/dex-modules/redis v0.1.0

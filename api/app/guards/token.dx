@@ -12,14 +12,13 @@ fn user(req: http.HttpRequest): User? throws Exception {
         return null
     }
 
-    let userId: long = t.userId
-    let found: string = memo.remember("user:" + userId, 30, fn(): string {
-        let u: User? = User.find(userId)
+    let found: string = memo.remember("user:" + t.userId, 30, fn(): string {
+        let u: User? = User.find(t.userId)
         if (u == null) {
             return ""
         }
 
-        return remembered(u)
+        return json.encode(u)
     })
     if (found.isEmpty()) {
         return null
@@ -27,10 +26,6 @@ fn user(req: http.HttpRequest): User? throws Exception {
 
     let me: User = json.decode(found)
     return me
-}
-
-fn remembered(u: User): string {
-    return json.encode(u)
 }
 
 fn forget(userId: long): void {

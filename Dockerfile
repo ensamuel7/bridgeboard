@@ -5,7 +5,7 @@
 # Savy is fetched from its published module rather than the ../../Savy replace used in development, and the compiler is a
 # published release: forward declarations and os.threadId, which Savy's per-thread transactions use, need DEX_VERSION or later.
 
-ARG DEX_VERSION=v0.9.59
+ARG DEX_VERSION=v0.9.60
 
 FROM node:24-bookworm-slim AS web
 WORKDIR /src
