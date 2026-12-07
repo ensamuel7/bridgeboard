@@ -1,6 +1,5 @@
 # BridgeBoard
 
-
 **Try it:** [the live demo](https://app-dexrail-bridgeboard.c0.dexrail.app), signed in as `demo@bridgeboard.app` / `bridgeboard`. It resets every day.
 
 Plan a team's work on boards, weeks and goals. BridgeBoard is a small, fast alternative to Jira, and a showcase for [Savy](https://github.com/ensamuel7/savy), the first web framework built on [Dex](https://github.com/ensamuel7/dex).
