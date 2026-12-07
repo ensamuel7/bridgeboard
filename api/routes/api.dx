@@ -130,7 +130,7 @@ fn register(): void {
     task.put("/tags", TaskController.tag).can("tasks.update")
     task.post("/comments", CommentController.store).can("comments.create")
     task.post("/attachments", AttachmentController.store).can("tasks.update")
-    route.bodyLimit("POST", "/api/tasks/:task/attachments", config.integer("app.max_upload", 22000000))
+    route.bodyLimit("POST", "/api/tasks/:task/attachments", config.integer("app.max_upload_mb", 21))
     task.get("/activity", ActivityController.index).can("view")
 
     api.delete("/comments/:comment", CommentController.destroy).can("view")

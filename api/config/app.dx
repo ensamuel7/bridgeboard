@@ -15,8 +15,8 @@ fn load(): void {
     config.set("app.url", env.get("APP_URL", "http://localhost:8000"))
     config.set("app.key", env.get("APP_KEY"))
     // Only the attachment route takes more (uploads up to 20 MB).
-    config.set("app.max_body", env.get("APP_MAX_BODY", "1000000"))
-    config.set("app.max_upload", env.get("APP_MAX_UPLOAD", "22000000"))
+    config.set("app.max_body_mb", env.get("APP_MAX_BODY_MB", "1"))
+    config.set("app.max_upload_mb", env.get("APP_MAX_UPLOAD_MB", "21"))
     // Proxies (addresses or CIDRs) whose X-Forwarded-For/-Proto are trusted; empty trusts none.
     config.set("app.trusted_proxies", env.get("TRUSTED_PROXIES"))
     // Lets webhooks call private addresses, for a local receiver in development.
