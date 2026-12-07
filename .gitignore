@@ -4,5 +4,6 @@ api/build
 api/.env
 api/storage
 *.sqlite
+*.sqlite-*
 .DS_Store
 api/public
