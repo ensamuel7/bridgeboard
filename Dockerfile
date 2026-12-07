@@ -1,5 +1,5 @@
 # Savy's per-thread transactions need forward declarations and os.threadId, so this release or later.
-ARG DEX_VERSION=v0.9.65
+ARG DEX_VERSION=v0.9.66
 
 FROM node:24-bookworm-slim AS web
 WORKDIR /src

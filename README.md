@@ -21,7 +21,7 @@ Live updates run on [LiveThing](https://livething.dev), created by [Gyen Abubaka
 
 ## Running it
 
-You need dex 0.9.65, Node 24 with pnpm, and Postgres or SQLite.
+You need dex 0.9.66, Node 24 with pnpm, and Postgres or SQLite.
 
 ```sh
 pnpm install
