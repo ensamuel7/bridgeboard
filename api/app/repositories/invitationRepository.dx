@@ -8,10 +8,12 @@ import "@/app/models/user" as "User"
 import "@/app/repositories/memberRepository" as "MemberRepository"
 import "@/app/helpers/audit"
 import "@/app/helpers/dates"
+import "@/app/helpers/demo"
 import "@/app/helpers/roles"
 
 // Inviting the same address again changes the role.
 fn send(teamId: long, email: string, roleId: long, by: User): Invitation throws Exception {
+    demo.forbid()
     let address: string = email.trim().toLower()
     let role: permission.Role = roles.roleOf(teamId, roleId)
     roles.ensureCanGive(by.id, teamId, role)

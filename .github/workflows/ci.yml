@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  DEX_VERSION: v0.9.64
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the C libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc libc6-dev pkg-config git ca-certificates \
+            libcurl4-openssl-dev libsqlite3-dev libssl-dev libpq-dev libhiredis-dev libdeflate-dev
+      - name: Install dex
+        run: |
+          curl -fsSL --retry 3 "https://github.com/ensamuel7/dex/releases/download/${DEX_VERSION}/dex-linux-amd64.tar.gz" -o /tmp/dex.tar.gz
+          sudo tar -xzf /tmp/dex.tar.gz -C /usr/local/bin dex
+          sudo chmod +x /usr/local/bin/dex
+          dex version
+      - name: Build the API
+        working-directory: api
+        run: |
+          sed -i '/^replace /d' dex.mod
+          dex mod download
+          dex build main.dx --no-format
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck

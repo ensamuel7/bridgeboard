@@ -1,6 +1,7 @@
 import type { Id } from "@/lib/types";
 
 export const keys = {
+  config: ["config"] as const,
   me: ["me"] as const,
   teams: ["teams"] as const,
   team: (team: Id) => ["team", team] as const,

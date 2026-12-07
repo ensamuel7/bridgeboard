@@ -13,7 +13,9 @@ import "savy/validation/validator"
 import "savy/database/db" as "DB"
 import "@/app/models/user" as "User"
 import "@/app/helpers/dates"
+import "@/app/helpers/demo"
 import "@/app/guards/token"
+import "@/app/services/twoFactorService" as "TwoFactorService"
 
 struct ResetToken {
     email: string
@@ -112,6 +114,10 @@ fn passwordConfirmed(user: User, password: string): bool throws Exception {
 }
 
 fn update(user: User, changes: json.Value): User throws Exception {
+    if (changes.has("email")) {
+        demo.protect(user.email)
+    }
+
     let saved: User = User.updateOrFail(user.id, changes)
     token.forget(user.id)
     return saved
@@ -119,11 +125,40 @@ fn update(user: User, changes: json.Value): User throws Exception {
 
 // Signs out every other session, live connections included.
 fn changePassword(user: User, password: string, keepTokenId: long): void throws Exception {
+    demo.protect(user.email)
     User.updateOrFail(user.id, { password: hash.make(password) })
     token.forget(user.id)
 
     let revoked: long[] = warden.revokeAllExcept(user.id, keep: keepTokenId)
     broadcast.disconnectTokens(revoked)
+}
+
+// Answers the secret to show as a QR code; two-factor is on once a code from it is confirmed.
+fn beginTwoFactor(user: User): string throws Exception {
+    demo.protect(user.email)
+    response.abortIf(user.twoFactorConfirmedAt != null, 409, "Two-factor authentication is already on.")
+
+    return TwoFactorService.begin(user.id)
+}
+
+// Empty when the code is not right.
+fn confirmTwoFactor(user: User, code: string): string[] throws Exception {
+    demo.protect(user.email)
+    return TwoFactorService.confirm(user.id, code)
+}
+
+// Takes the password and a current code, so a session left open is not enough.
+fn disableTwoFactor(user: User, password: string, code: string): void throws Exception {
+    demo.protect(user.email)
+    if (!passwordConfirmed(user, password)) {
+        validator.reject("password", "That password is not right.")
+    }
+
+    if (!TwoFactorService.verify(user.id, code)) {
+        validator.reject("code", "That code is not right.")
+    }
+
+    TwoFactorService.disable(user.id)
 }
 
 // The session ability lets Settings leave it out of the personal tokens.
@@ -177,6 +212,7 @@ fn resetPassword(email: string, resetToken: string, password: string): bool thro
     }
 
     let user: User = User.byEmail(email).firstOrFail()
+    demo.protect(user.email)
     DB.transaction(fn(): int {
         User.updateOrFail(user.id, { password: hash.make(password) })
         warden.revokeAll(user.id)

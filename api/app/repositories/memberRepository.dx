@@ -7,6 +7,7 @@ import "@/app/models/team" as "Team"
 import "@/app/models/user" as "User"
 import "@/app/helpers/audit"
 import "@/app/helpers/dates"
+import "@/app/helpers/demo"
 import "@/app/helpers/live"
 import "@/app/helpers/roles"
 
@@ -25,6 +26,7 @@ fn changeRole(team: Team, userId: long, roleId: long, by: User): Member throws E
     roles.ensureCanGive(by.id, team.id, role)
 
     let before: Member = Member.findInTeam(team.id, userId)
+    demo.protect(before.email)
     permission.syncRole(userId, role.id, team.id)
     audit.record(
         "member.role_changed",
@@ -43,6 +45,7 @@ fn remove(team: Team, userId: long, by: User): void throws Exception {
     roles.ensureOutranks(by.id, team.id, userId)
 
     let leaving: Member = Member.findInTeam(team.id, userId)
+    demo.protect(leaving.email)
     DB.transaction(fn(): int {
         permission.detach(userId, team.id)
         return DB.table("team_members")

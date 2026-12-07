@@ -1,3 +1,4 @@
+import "num"
 import "savy/database/db" as "DB"
 import "savy/database/query" as "builder"
 import "savy/database/relation"
@@ -90,8 +91,14 @@ fn keyTaken(teamId: long, key: string, except: long = 0): bool throws Exception 
 // Takes the next task number for the board, inside the transaction that creates the task: the UPDATE holds the board's
 // row until it commits, so two tasks created at once never share a key. Two statements, as MySQL has no RETURNING.
 fn nextNumber(boardId: long): long throws Exception {
-    DB.affectingStatement("UPDATE boards SET task_counter = task_counter + 1 WHERE id = :board", { board: boardId })
-    return DB.scalar("SELECT task_counter FROM boards WHERE id = :board", { board: boardId })
+    query()
+        .where("id", boardId)
+        .setRaw("task_counter", "task_counter + 1")
+        .update({})
+    let counted: Board = query()
+        .select(["id", "task_counter"])
+        .findOrFail(boardId)
+    return num.toLong(counted.taskCounter)
 }
 
 fn teamOf(id: long): long throws Exception {

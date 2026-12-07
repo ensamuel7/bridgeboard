@@ -16,7 +16,18 @@ Dates are `YYYY-MM-DD`; timestamps are `YYYY-MM-DD HH:MM:SS` in UTC.
 
 ## Config
 
-`GET /api/config` (no token) answers `{ name, liveUrl }`: where the browser connects for live updates, `LIVE_URL` when set, otherwise this host on the broadcasting port over `wss` when the request came over https through a trusted proxy.
+`GET /api/config` (no token) answers `{ name, liveUrl, demo, demoAccounts }`. `liveUrl` is where the browser connects for live updates, `LIVE_URL` when set, otherwise this host on the broadcasting port over `wss` when the request came over https through a trusted proxy. `demo` is true when the server runs as the public demo, and `demoAccounts` then lists the seeded accounts (empty otherwise).
+
+## Demo mode
+
+With `DEMO_MODE=true` the server is the public demo, and anyone may sign in with the seeded accounts. So nobody can lock the others out, these answer 403 `{ "message": "This is the public demo, so this is switched off." }`:
+
+- a seeded account changing its password (`PUT /me/password`) or resetting it (`POST /auth/reset-password`), or turning two-factor on or off (`POST /me/two-factor`, `POST /me/two-factor/confirm`, `DELETE /me/two-factor`);
+- changing a seeded account's role or removing it from a team (`PATCH`/`DELETE /teams/:team/members/:user`);
+- renaming or deleting the seeded team, the one a seeded account owns (`PATCH`/`DELETE /teams/:team`);
+- sending any invitation (`POST /teams/:team/invitations`), since the demo sends no mail.
+
+Everything else works as usual. Every day at 04:00 (server time) the demo is reset: the stored attachments are deleted, the database is migrated fresh and seeded again, the caches are emptied and everyone is signed out. `./build/main demo:reset` does the same by hand, and only with `DEMO_MODE=true`.
 
 ## Audit log
 
@@ -189,7 +200,7 @@ claude mcp add --transport http bridgeboard https://<host>/api/mcp --header "Aut
 
 ## Live updates
 
-The server speaks [LiveThing](https://livething.dev)'s protocol at `/live` (or `VITE_LIVE_URL` in development), for `@livething/client`, authenticated with the same token. Subscribe to `private-boards.<id>` for `task.created`, `task.updated`, `task.moved`, `task.deleted` and `board.updated`, each `{ actorId, data }` so a client can skip its own changes. Subscribe to `private-teams.<id>` for `goal.updated`, `sprint.updated` and `board.updated` (the board list), and comments arrive on the board channel as `comment.created`. Subscribe to `private-users.<id>` for the notification event (its name is `NOTIFICATION_EVENT` in `web/src/lib/live.ts`), `{ id, type, title, body, taskId, boardId }`. A member removed from a team, or a team deleted, gets `__kicked__` `{ reason: "removed" | "team-deleted" }` for each of its channels; a revoked token's, or a password change's other sessions', connections are closed.
+The server speaks [LiveThing](https://livething.dev)'s protocol at `/live` (or `VITE_LIVE_URL` in development), for `@livething/client`, authenticated with the same token. Subscribe to `private-boards.<id>` for `task.created`, `task.updated`, `task.moved`, `task.deleted` and `board.updated`, each `{ actorId, data }` so a client can skip its own changes. Subscribe to `private-teams.<id>` for `goal.updated`, `sprint.updated` and `board.updated` (the board list), and comments arrive on the board channel as `comment.created`. Subscribe to `private-users.<id>` for `notification.created`, `{ id, type, title, body, taskId, boardId }`. A member removed from a team, or a team deleted, gets `__kicked__` `{ reason: "removed" | "team-deleted" }` for each of its channels; a revoked token's, or a password change's other sessions', connections are closed.
 
 ## Notifications
 

@@ -1,56 +1,14 @@
 import "http"
 import "savy/http/request"
 import "savy/http/response"
-import "savy/support/concurrency"
 import "@/app/helpers/dates"
 import "@/app/models/analytics" as "Analytics"
 import "@/app/models/user" as "User"
 
-// The queries are independent, so each runs on its own connection at the same time.
 fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let range: Analytics.Range = rangeOf(req)
-
-    let totals = concurrency.start(fn(): Analytics.Totals {
-        return Analytics.totals(range)
-    })
-    let velocity = concurrency.start(fn(): Analytics.Week[] {
-        return Analytics.velocity(range)
-    })
-    let intake = concurrency.start(fn(): Analytics.Week[] {
-        return Analytics.intake(range)
-    })
-    let byPriority = concurrency.start(fn(): Analytics.Bucket[] {
-        return Analytics.openByPriority(range)
-    })
-    let workload = concurrency.start(fn(): Analytics.Load[] {
-        return Analytics.workload(range)
-    })
-    let byBoard = concurrency.start(fn(): Analytics.Duration[] {
-        return Analytics.byBoard(range)
-    })
-    let bySprint = concurrency.start(fn(): Analytics.Duration[] {
-        return Analytics.bySprint(range)
-    })
-    let timeInColumn = concurrency.start(fn(): Analytics.Duration[] {
-        return Analytics.timeInColumn(range)
-    })
-    let slowest = concurrency.start(fn(): Analytics.SlowTask[] {
-        return Analytics.slowest(range)
-    })
-
-    return response.ok({
-        from: range.from,
-        to: range.to,
-        totals: totals.wait(),
-        velocity: velocity.wait(),
-        intake: intake.wait(),
-        byPriority: byPriority.wait(),
-        workload: workload.wait(),
-        byBoard: byBoard.wait(),
-        bySprint: bySprint.wait(),
-        timeInColumn: timeInColumn.wait(),
-        slowest: slowest.wait()
-    })
+    let report: Analytics.Report = Analytics.forRange(range)
+    return response.ok(report)
 }
 
 // At most two years, so one request cannot walk the whole history.

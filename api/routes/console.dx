@@ -1,6 +1,16 @@
 import "fmt"
 import "savy/auth/warden"
+import "savy/broadcasting/broadcast"
+import "savy/cache/cache"
+import "savy/cache/memo"
+import "savy/console/commands"
+import "savy/database/migrator"
+import "savy/filesystem/storage"
 import "savy/scheduling/schedule"
+import "@/app/models/attachment" as "Attachment"
+import "@/app/models/user" as "User"
+import "@/app/helpers/demo"
+import "@/database/seeders/demoSeeder"
 
 fn register(): void {
     schedule.call(fn(): void {
@@ -10,4 +20,44 @@ fn register(): void {
             fmt.println("  [schedule] Pruning expired tokens failed: " + e.message)
         }
     }).daily().name("prune-expired-tokens")
+
+    commands.add("demo:reset", "Puts the public demo back to its seed (DEMO_MODE=true only)", fn(): void {
+        if (!demo.enabled()) {
+            fmt.println("  demo:reset wipes the database, so it runs only with DEMO_MODE=true.")
+            return
+        }
+
+        try {
+            resetDemo()
+        } catch (e: Exception) {
+            fmt.println("  Resetting the demo failed: " + e.message)
+        }
+    })
+
+    if (demo.enabled()) {
+        schedule.call(fn(): void {
+            try {
+                resetDemo()
+            } catch (e: Exception) {
+                fmt.println("  [schedule] Resetting the demo failed: " + e.message)
+            }
+        }).dailyAt("04:00").name("reset-demo")
+    }
+}
+
+// Files go first, while their rows still say where they are; everyone is signed out, live connections included.
+private fn resetDemo(): void throws Exception {
+    foreach (Attachment.query().get() as a) {
+        storage.delete(a.path)
+    }
+
+    foreach (User.query().get() as u) {
+        broadcast.disconnectUser(u.id)
+    }
+
+    migrator.fresh()
+    demoSeeder.run()
+    cache.flush()
+    memo.forgetStartingWith("")
+    fmt.println("  The demo is back to its seed.")
 }

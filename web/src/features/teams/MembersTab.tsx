@@ -15,6 +15,8 @@ import { FormSheet } from "@/components/FormSheet";
 import { Field } from "@/components/ui/field";
 import { Section } from "@/components/Section";
 import { useMe } from "@/features/auth/useMe";
+import { DemoLocked } from "@/features/demo/DemoNote";
+import { useDemo } from "@/features/demo/useDemo";
 import { useMembers, useRoles, useTeamInvitations, useTeamMutation } from "@/features/teams/hooks";
 
 function RoleSelect({ roles, value, onChange, disabled }: { roles: Role[]; value: number; onChange: (id: number) => void; disabled?: boolean }) {
@@ -38,6 +40,7 @@ function MemberRow({ team, member, roles, manage }: { team: Team; member: Member
   const remove = useTeamMutation(team.id, () => api.teams.removeMember(team.id, member.userId), `${member.name} removed`);
   const isOwner = member.userId === team.ownerId;
   const editable = manage && !isOwner && member.userId !== me?.id;
+  const locked = useDemo().isAccount(member.email);
 
   return (
     <li className="flex animate-enter items-center gap-3 px-4 py-2.5">
@@ -49,17 +52,21 @@ function MemberRow({ team, member, roles, manage }: { team: Team; member: Member
         <p className="truncate text-xs text-muted-foreground">{member.email}</p>
       </div>
       {editable ? (
-        <RoleSelect roles={roles} value={member.role.id} onChange={(id) => changeRole.mutate(id)} disabled={changeRole.isPending} />
+        <DemoLocked locked={locked}>
+          <RoleSelect roles={roles} value={member.role.id} onChange={(id) => changeRole.mutate(id)} disabled={locked || changeRole.isPending} />
+        </DemoLocked>
       ) : (
         <Badge variant={isOwner ? "saffron" : "muted"}>{member.role.name}</Badge>
       )}
       {editable ? (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${member.name}`}>
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
+          <DemoLocked locked={locked}>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" disabled={locked} aria-label={`Actions for ${member.name}`}>
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+          </DemoLocked>
           <DropdownMenuContent align="end">
             <DropdownMenuItem destructive onSelect={() => setRemoving(true)}>
               <UserMinus /> Remove from team
@@ -151,13 +158,20 @@ export function MembersTab({ team }: { team: Team }) {
   const { data: roles = [] } = useRoles(team.id);
   const manage = can(team, "members.manage");
   const [inviting, setInviting] = useState(false);
+  const demo = useDemo();
 
   return (
     <div className="space-y-5">
       <Section
         title="Members"
         description="Everyone with access to this team and what their role lets them do."
-        actions={manage ? <Button size="sm" onClick={() => setInviting(true)}><UserPlus /> Invite people</Button> : null}
+        actions={
+          manage ? (
+            <DemoLocked locked={demo.on}>
+              <Button size="sm" disabled={demo.on} onClick={() => setInviting(true)}><UserPlus /> Invite people</Button>
+            </DemoLocked>
+          ) : null
+        }
       >
         <ul className="divide-y">
           {members.map((member) => (

@@ -3,8 +3,7 @@ import { api } from "@/lib/api";
 import { session } from "@/lib/session";
 import type { Comment, Id, Task } from "@/lib/types";
 
-// Savy sends notifications under the conventional broadcast event name, so standard clients hear them too.
-export const NOTIFICATION_EVENT = "Illuminate\\Notifications\\Events\\BroadcastNotificationCreated";
+export const NOTIFICATION_EVENT = "notification.created";
 
 export interface LiveNotification {
   id: string;

@@ -9,11 +9,13 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { TwoFactorStep } from "@/features/auth/TwoFactorStep";
+import { useDemo } from "@/features/demo/useDemo";
 
 export function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [challenge, setChallenge] = useState<string | null>(null);
+  const demo = useDemo();
 
   const login = useMutation({
     mutationFn: api.auth.login,
@@ -38,6 +40,25 @@ export function LoginPage() {
         <h1 className="text-xl font-semibold tracking-tight">Sign in to BridgeBoard</h1>
         <p className="text-[13px] text-muted-foreground">Welcome back. Your boards are where you left them.</p>
       </div>
+      {demo.on && demo.account ? (
+        <div role="note" className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+          <p className="min-w-0 flex-1">
+            Public demo — resets daily. Sign in as <span className="font-medium text-foreground">{demo.account}</span> with the password{" "}
+            <span className="font-medium text-foreground">bridgeboard</span>.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setEmail(demo.account);
+              setPassword("bridgeboard");
+            }}
+          >
+            Fill in
+          </Button>
+        </div>
+      ) : null}
       <div className="space-y-3">
         <Field label="Email" htmlFor="email" error={fieldError(login.error, "email")}>
           <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />

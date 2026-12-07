@@ -1,0 +1,40 @@
+import "savy/config/config"
+import "savy/http/response"
+import "@/app/models/team" as "Team"
+import "@/app/models/user" as "User"
+
+const SWITCHED_OFF: string = "This is the public demo, so this is switched off."
+
+// The accounts the demo seeder makes; everyone signs in with them, so in demo mode nobody may lock the others out.
+fn accounts(): string[] {
+    return ["demo@bridgeboard.app", "grace@bridgeboard.app", "linus@bridgeboard.app"]
+}
+
+fn enabled(): bool {
+    return config.boolean("app.demo")
+}
+
+fn isAccount(email: string): bool {
+    return enabled() && accounts().contains(email.trim().toLower())
+}
+
+fn protect(email: string): void throws Exception {
+    response.abortIf(isAccount(email), 403, SWITCHED_OFF)
+}
+
+// The seeded team is the one a demo account owns.
+fn protectTeam(team: Team): void throws Exception {
+    if (!enabled()) {
+        return
+    }
+
+    let owner: User? = User.find(team.ownerId)
+    if (owner != null) {
+        protect(owner.email)
+    }
+}
+
+// For what the demo turns off for everyone, such as invitations, which it has no mail to send.
+fn forbid(): void throws Exception {
+    response.abortIf(enabled(), 403, SWITCHED_OFF)
+}

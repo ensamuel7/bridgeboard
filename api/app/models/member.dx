@@ -39,8 +39,7 @@ fn findInTeam(teamId: long, userId: long): Member throws Exception {
 }
 
 fn isMember(teamId: long, userId: long): bool throws Exception {
-    return DB.table("team_members")
-        .where("team_id", teamId)
-        .where("user_id", userId)
+    return inTeam(teamId)
+        .where("m.user_id", userId)
         .exists()
 }

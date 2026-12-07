@@ -2,6 +2,7 @@ import "http"
 import "savy/config/config"
 import "savy/http/request"
 import "savy/http/response"
+import "@/app/helpers/demo"
 
 fn show(req: http.HttpRequest): http.HttpResponse {
     let live: string = config.get("broadcasting.public_url")
@@ -9,7 +10,17 @@ fn show(req: http.HttpRequest): http.HttpResponse {
         live = sameHost(req)
     }
 
-    return response.ok({ name: config.get("app.name"), liveUrl: live })
+    let demoAccounts: string[] = []
+    if (demo.enabled()) {
+        demoAccounts = demo.accounts()
+    }
+
+    return response.ok({
+        name: config.get("app.name"),
+        liveUrl: live,
+        demo: demo.enabled(),
+        demoAccounts: demoAccounts
+    })
 }
 
 private fn sameHost(req: http.HttpRequest): string {

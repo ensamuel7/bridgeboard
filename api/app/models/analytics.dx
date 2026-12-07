@@ -1,7 +1,11 @@
-import "json"
-import "github.com/ensamuel7/dex-modules/dexqu" as "q"
-import "savy/database/db" as "DB"
+import "savy/database/sql"
+import "savy/support/concurrency"
 import "@/app/helpers/dates"
+import "@/app/models/activity" as "Activity"
+import "@/app/models/board" as "Board"
+import "@/app/models/sprint" as "Sprint"
+import "@/app/models/task" as "Task"
+import "@/app/models/user" as "User"
 
 struct Range {
     teamId: long
@@ -55,171 +59,210 @@ struct SlowTask {
     days: double
 }
 
-// Open counts and overdue are as of today, not the end of the range.
-fn totals(r: Range): Totals throws Exception {
-    let open: q.Expr = q.col("t.completed_at").isNull()
-    let done: q.Expr = within(r, "t.completed_at")
-    let overdue: q.Expr = open.and(q.col("t.due_on").lt(q.text(dates.today())))
-    let points: q.Expr = q.col("t.points")
-    let totals: q.Select = activeTasks(r).select([
-        q.countAll().filter(open).alias("open_tasks"),
-        orZero(q.sum(points).filter(open)).alias("open_points"),
-        q.countAll().filter(done).alias("done_tasks"),
-        orZero(q.sum(points).filter(done)).alias("done_points"),
-        q.countAll().filter(within(r, "t.created_at")).alias("created_tasks"),
-        q.countAll().filter(overdue).alias("overdue"),
-        days(q.avg(cycle()).filter(done)).alias("cycle_days")
-    ])
-    let found: Totals[] = DB.rows(Totals {}, totals)
-    return found[0]
+struct Report {
+    from: string
+    to: string
+    totals: Totals
+    velocity: Week[]
+    intake: Week[]
+    byPriority: Bucket[]
+    workload: Load[]
+    byBoard: Duration[]
+    bySprint: Duration[]
+    timeInColumn: Duration[]
+    slowest: SlowTask[]
 }
 
-fn velocity(r: Range): Week[] throws Exception {
+// Every figure for a range. The queries are independent, so each runs on its own connection at the same time.
+fn forRange(r: Range): Report throws Exception {
+    let totals = concurrency.start(fn() => totalsOf(r))
+    let velocity = concurrency.start(fn() => velocityOf(r))
+    let intake = concurrency.start(fn() => intakeOf(r))
+    let byPriority = concurrency.start(fn() => openByPriority(r))
+    let workload = concurrency.start(fn() => workloadOf(r))
+    let byBoard = concurrency.start(fn() => byBoardOf(r))
+    let bySprint = concurrency.start(fn() => bySprintOf(r))
+    let timeInColumn = concurrency.start(fn() => timeInColumnOf(r))
+    let slowest = concurrency.start(fn() => slowestOf(r))
+
+    return Report {
+        from: r.from,
+        to: r.to,
+        totals: totals.wait(),
+        velocity: velocity.wait(),
+        intake: intake.wait(),
+        byPriority: byPriority.wait(),
+        workload: workload.wait(),
+        byBoard: byBoard.wait(),
+        bySprint: bySprint.wait(),
+        timeInColumn: timeInColumn.wait(),
+        slowest: slowest.wait()
+    }
+}
+
+// Open counts and overdue are as of today, not the end of the range.
+private fn totalsOf(r: Range): Totals throws Exception {
+    let open: sql.Expr = sql.col("tasks.completed_at").isNull()
+    let done: sql.Expr = within(r, "tasks.completed_at")
+    let overdue: sql.Expr = open.and(sql.col("tasks.due_on").lt(sql.value(dates.today())))
+    let points: sql.Expr = sql.col("tasks.points")
+    let totals: Totals[] = Task.inTeam(r.teamId)
+        .selectExpr([
+            sql.count().filter(open).as("open_tasks"),
+            sql.orZero(sql.sum(points).filter(open)).as("open_points"),
+            sql.count().filter(done).as("done_tasks"),
+            sql.orZero(sql.sum(points).filter(done)).as("done_points"),
+            sql.count().filter(within(r, "tasks.created_at")).as("created_tasks"),
+            sql.count().filter(overdue).as("overdue"),
+            days(sql.avg(cycle("tasks")).filter(done)).as("cycle_days")
+        ])
+        .getAs(Totals {})
+    return totals[0]
+}
+
+private fn velocityOf(r: Range): Week[] throws Exception {
     return weekly(r, "completed_at")
 }
 
-fn intake(r: Range): Week[] throws Exception {
+private fn intakeOf(r: Range): Week[] throws Exception {
     return weekly(r, "created_at")
 }
 
-fn openByPriority(r: Range): Bucket[] throws Exception {
-    return DB.select(
-        Bucket {},
-        `SELECT t.priority AS label, count(*) AS tasks, COALESCE(sum(t.points), 0) AS points
-         FROM tasks t
-         JOIN boards b ON b.id = t.board_id
-         WHERE b.team_id = :team AND b.archived_at IS NULL AND t.completed_at IS NULL
-         GROUP BY t.priority
-         ORDER BY CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END`,
-        bindings(r)
-    )
-}
-
-fn workload(r: Range): Load[] throws Exception {
-    return DB.select(
-        Load {},
-        `SELECT u.id AS user_id, u.name, u.avatar_color, count(t.id) AS open_tasks,
-                COALESCE(sum(t.points), 0) AS open_points
-         FROM team_members m
-         JOIN users u ON u.id = m.user_id
-         LEFT JOIN task_user tu ON tu.user_id = u.id
-         LEFT JOIN tasks t ON t.id = tu.task_id
-              AND t.completed_at IS NULL
-              AND t.board_id IN (SELECT id FROM boards WHERE team_id = :team AND archived_at IS NULL)
-         WHERE m.team_id = :team
-         GROUP BY u.id, u.name, u.avatar_color
-         ORDER BY open_points DESC, u.name`,
-        bindings(r)
-    )
-}
-
-fn byBoard(r: Range): Duration[] throws Exception {
-    let finished: q.Expr = q.col("t.board_id")
-        .eq(q.col("b.id"))
-        .and(within(r, "t.completed_at"))
-    let boards: q.Select = q.from("boards b")
-        .leftJoin("tasks t", finished)
-        .select([
-            q.col("b.name").alias("label"),
-            q.count(q.col("t.id")).alias("tasks"),
-            orZero(q.sum(q.col("t.points"))).alias("points"),
-            days(q.avg(cycle())).alias("average_days"),
-            days(q.max(cycle())).alias("longest_days")
+private fn openByPriority(r: Range): Bucket[] throws Exception {
+    return Task.inTeam(r.teamId)
+        .whereNull("tasks.completed_at")
+        .selectExpr([
+            sql.col("tasks.priority").as("label"),
+            sql.count().as("tasks"),
+            sql.orZero(sql.sum(sql.col("tasks.points"))).as("points")
         ])
-        .where(q.col("b.team_id").eq(q.bigint(r.teamId)))
-        .where(q.col("b.archived_at").isNull())
-        .groupBy(["b.id", "b.name"])
-        .orderBy("average_days DESC")
+        .groupBy(["tasks.priority"])
+        .orderByRaw(Task.BY_PRIORITY)
+        .getAs(Bucket {})
+}
+
+// A member's open tasks on the team's boards in use, with nothing assigned counted as none.
+private fn workloadOf(r: Range): Load[] throws Exception {
+    return User.join("team_members m", "m.user_id", "=", "users.id")
+        .leftJoin("task_user tu", "tu.user_id", "=", "users.id")
+        .leftJoin(
+            "tasks t",
+            `t.id = tu.task_id
+             AND t.completed_at IS NULL
+             AND t.board_id IN (SELECT id FROM boards WHERE team_id = m.team_id AND archived_at IS NULL)`
+        )
+        .where("m.team_id", r.teamId)
+        .selectExpr([
+            sql.col("users.id").as("user_id"),
+            sql.col("users.name"),
+            sql.col("users.avatar_color"),
+            sql.count(sql.col("t.id")).as("open_tasks"),
+            sql.orZero(sql.sum(sql.col("t.points"))).as("open_points")
+        ])
+        .groupBy(["users.id", "users.name", "users.avatar_color"])
+        .orderBy("open_points", "desc")
+        .orderBy("users.name")
+        .getAs(Load {})
+}
+
+private fn byBoardOf(r: Range): Duration[] throws Exception {
+    let finished: sql.Expr = within(r, "t.completed_at")
+    return Board.where("boards.team_id", r.teamId)
+        .whereNull("boards.archived_at")
+        .leftJoin("tasks t", "t.board_id", "=", "boards.id")
+        .selectExpr([
+            sql.col("boards.name").as("label"),
+            sql.count(sql.col("t.id")).filter(finished).as("tasks"),
+            sql.orZero(sql.sum(sql.col("t.points")).filter(finished)).as("points"),
+            days(sql.avg(cycle("t")).filter(finished)).as("average_days"),
+            days(sql.max(cycle("t")).filter(finished)).as("longest_days")
+        ])
+        .groupBy(["boards.id", "boards.name"])
+        .orderBy("average_days", "desc")
         .orderBy("label")
-    return DB.rows(Duration {}, boards)
+        .getAs(Duration {})
 }
 
-fn bySprint(r: Range): Duration[] throws Exception {
-    let done: q.Expr = q.col("t.completed_at").isNotNull()
-    let sprints: q.Select = q.from("sprints s")
-        .leftJoin("tasks t", q.col("t.sprint_id").eq(q.col("s.id")))
-        .select([
-            q.col("s.name").alias("label"),
-            q.count(q.col("t.id")).filter(done).alias("tasks"),
-            orZero(q.sum(q.col("t.points")).filter(done)).alias("points"),
-            days(q.avg(cycle())).alias("average_days"),
-            days(q.max(cycle())).alias("longest_days")
+private fn bySprintOf(r: Range): Duration[] throws Exception {
+    let done: sql.Expr = sql.col("t.completed_at").isNotNull()
+    return Sprint.inTeam(r.teamId)
+        .leftJoin("tasks t", "t.sprint_id", "=", "sprints.id")
+        .where("sprints.starts_on <=", r.to)
+        .where("sprints.ends_on >=", r.from)
+        .selectExpr([
+            sql.col("sprints.name").as("label"),
+            sql.count(sql.col("t.id")).filter(done).as("tasks"),
+            sql.orZero(sql.sum(sql.col("t.points")).filter(done)).as("points"),
+            days(sql.avg(cycle("t"))).as("average_days"),
+            days(sql.max(cycle("t"))).as("longest_days")
         ])
-        .where(q.col("s.team_id").eq(q.bigint(r.teamId)))
-        .where(q.col("s.starts_on").lte(q.date(q.text(r.to))))
-        .where(q.col("s.ends_on").gte(q.date(q.text(r.from))))
-        .groupBy(["s.id", "s.name", "s.starts_on"])
-        .orderBy("s.starts_on")
-        .orderBy("s.id")
-    return DB.rows(Duration {}, sprints)
+        .groupBy(["sprints.id", "sprints.name", "sprints.starts_on"])
+        .orderBy("sprints.id")
+        .getAs(Duration {})
 }
 
 // Time in a column runs from arriving there, by a move or by being created there, to moving on.
-fn timeInColumn(r: Range): Duration[] throws Exception {
-    let moves: q.Select = q.from("activities a")
-        .join("tasks t", q.col("t.id").eq(q.col("a.task_id")))
-        .join("boards b", q.col("b.id").eq(q.col("t.board_id")))
-        .select([q.col("a.task_id"), q.col("a.before").alias("left_column"), q.col("a.created_at").alias("at")])
-        .where(q.col("b.team_id").eq(q.bigint(r.teamId)))
-        .where(q.col("a.kind").eq(q.text("moved")))
-        .where(q.col("a.field").eq(q.text("column")))
-    let previousMove: q.Expr = q.call("lag", [q.col("m.at")]).over([q.col("m.task_id")], [q.col("m.at")])
-    let stays: q.Select = q.from("moves m")
-        .join("tasks t", q.col("t.id").eq(q.col("m.task_id")))
-        .select([
-            q.col("m.left_column").alias("label"),
-            q.coalesce([previousMove, q.col("t.created_at")]).alias("arrived"),
-            q.col("m.at").alias("departed")
+private fn timeInColumnOf(r: Range): Duration[] throws Exception {
+    let at: sql.Expr = sql.col("activities.created_at")
+    // Two moves in the same second are taken in the order they were made.
+    let previousMove: sql.Expr = sql.lag(at).over([sql.col("activities.task_id")], [at, sql.col("activities.id")])
+    let stay: sql.Expr = sql.daysBetween(sql.col("arrived"), sql.col("departed"))
+    return Activity.join("tasks t", "t.id", "=", "activities.task_id")
+        .join("boards b", "b.id", "=", "t.board_id")
+        .where("b.team_id", r.teamId)
+        .where("activities.kind", "moved")
+        .where("activities.field", "column")
+        .selectExpr([
+            sql.col("activities.before").as("label"),
+            sql.coalesce([previousMove, sql.col("t.created_at")]).as("arrived"),
+            at.as("departed")
         ])
-    let stay: q.Expr = q.daysBetween(q.col("arrived"), q.col("departed"))
-    let columns: q.Select = q.from("stays")
-        .with("moves", moves)
-        .with("stays", stays)
-        .select([
-            q.col("label"),
-            q.countAll().alias("tasks"),
-            q.raw("0").alias("points"),
-            days(q.avg(stay)).alias("average_days"),
-            days(q.max(stay)).alias("longest_days")
+        .asTable("stays")
+        .whereExpr(within(r, "departed"))
+        .selectExpr([
+            sql.col("label"),
+            sql.count().as("tasks"),
+            sql.value(0).as("points"),
+            days(sql.avg(stay)).as("average_days"),
+            days(sql.max(stay)).as("longest_days")
         ])
-        .where(within(r, "departed"))
         .groupBy(["label"])
-        .orderBy("average_days DESC")
+        .orderBy("average_days", "desc")
         .orderBy("label")
-    return DB.rows(Duration {}, columns)
+        .getAs(Duration {})
 }
 
-fn slowest(r: Range): SlowTask[] throws Exception {
-    let key: q.Expr = q.col("b.key")
-        .concat(q.text("-"))
-        .concat(q.col("t.number"))
-    let slowest: q.Select = q.from("tasks t")
-        .join("boards b", q.col("b.id").eq(q.col("t.board_id")))
-        .select([
-            q.col("t.id"),
-            key.alias("key"),
-            q.col("t.title"),
-            q.col("b.name").alias("board"),
-            days(cycle()).alias("days")
+private fn slowestOf(r: Range): SlowTask[] throws Exception {
+    let key: sql.Expr = sql.col("b.key")
+        .concat(sql.value("-"))
+        .concat(sql.col("tasks.number"))
+    return Task.inTeam(r.teamId, withArchived: true)
+        .whereExpr(within(r, "tasks.completed_at"))
+        .selectExpr([
+            sql.col("tasks.id"),
+            key.as("key"),
+            sql.col("tasks.title"),
+            sql.col("b.name").as("board"),
+            days(cycle("tasks")).as("days")
         ])
-        .where(q.col("b.team_id").eq(q.bigint(r.teamId)))
-        .where(within(r, "t.completed_at"))
-        .orderBy("days DESC")
-        .orderBy("t.id")
+        .orderBy("days", "desc")
+        .orderBy("tasks.id")
         .limit(10)
-    return DB.rows(SlowTask {}, slowest)
+        .getAs(SlowTask {})
 }
 
 // column is one the callers name, never input. Weeks with nothing counted are filled in here, in order.
 private fn weekly(r: Range, column: string): Week[] throws Exception {
-    let week: q.Expr = q.weekStart(q.col("t." + column))
-    let counted: q.Select = q.from("tasks t")
-        .join("boards b", q.col("b.id").eq(q.col("t.board_id")))
-        .select([week.alias("week"), q.countAll().alias("tasks"), orZero(q.sum(q.col("t.points"))).alias("points")])
-        .where(q.col("b.team_id").eq(q.bigint(r.teamId)))
-        .where(week.between(q.weekStart(q.text(r.from)), q.weekStart(q.text(r.to))))
+    let week: sql.Expr = sql.weekStart(sql.col("tasks." + column))
+    let found: Week[] = Task.inTeam(r.teamId, withArchived: true)
+        .selectExpr([
+            week.as("week"),
+            sql.count().as("tasks"),
+            sql.orZero(sql.sum(sql.col("tasks.points"))).as("points")
+        ])
+        .whereExpr(week.between(sql.weekStart(sql.value(r.from)), sql.weekStart(sql.value(r.to))))
         .groupByExpr([week])
-    let found: Week[] = DB.rows(Week {}, counted)
+        .getAs(Week {})
     let weeks: Week[] = []
     foreach (dates.weekStarts(r.from, r.to) as start) {
         weeks.push(weekOf(found, start))
@@ -238,30 +281,15 @@ private fn weekOf(found: Week[], start: string): Week {
     return Week { week: start, tasks: 0, points: 0 }
 }
 
-// The team's tasks on boards still in use.
-private fn activeTasks(r: Range): q.Select {
-    return q.from("tasks t")
-        .join("boards b", q.col("b.id").eq(q.col("t.board_id")))
-        .where(q.col("b.team_id").eq(q.bigint(r.teamId)))
-        .where(q.col("b.archived_at").isNull())
+private fn within(r: Range, column: string): sql.Expr {
+    return sql.date(sql.col(column)).between(sql.date(sql.value(r.from)), sql.date(sql.value(r.to)))
 }
 
-private fn within(r: Range, column: string): q.Expr {
-    return q.date(q.col(column)).between(q.date(q.text(r.from)), q.date(q.text(r.to)))
+// Days from a task's creation to its completion, for the tasks table as the query names it.
+private fn cycle(tasks: string): sql.Expr {
+    return sql.daysBetween(sql.col(tasks + ".created_at"), sql.col(tasks + ".completed_at"))
 }
 
-private fn cycle(): q.Expr {
-    return q.daysBetween(q.col("t.created_at"), q.col("t.completed_at"))
-}
-
-private fn orZero(e: q.Expr): q.Expr {
-    return q.coalesce([e, q.raw("0")])
-}
-
-private fn days(e: q.Expr): q.Expr {
-    return q.round(orZero(e), 2)
-}
-
-private fn bindings(r: Range): json.Value {
-    return { team: r.teamId, from: r.from, to: r.to }
+private fn days(e: sql.Expr): sql.Expr {
+    return sql.round(sql.orZero(e), 2)
 }

@@ -1,5 +1,9 @@
 # BridgeBoard
 
+[![CI](https://github.com/ensamuel7/bridgeboard/actions/workflows/ci.yml/badge.svg)](https://github.com/ensamuel7/bridgeboard/actions/workflows/ci.yml)
+
+**Try it:** [the live demo](https://app-dexrail-bridgeboard.c0.dexrail.app), signed in as `demo@bridgeboard.app` / `bridgeboard`. It resets every day.
+
 Plan a team's work on boards, weeks and goals. BridgeBoard is a small, fast alternative to Jira, and a showcase for [Savy](https://github.com/ensamuel7/savy), the first web framework built on [Dex](https://github.com/ensamuel7/dex).
 
 Savy is a full-stack web framework built on most of Dex's standard library: routes with gates, controllers, models with their queries and relationships, repositories, migrations, queues, events, notifications and broadcasting, with Dex's syntax sugar on top. The API compiles to one native binary; the app is React.
@@ -11,6 +15,7 @@ Savy is a full-stack web framework built on most of Dex's standard library: rout
 - **Live and offline.** Changes appear on everyone's board at once, and the app keeps working offline, sending what you did when it is back.
 - **Notifications** in the app, live, and by email if you want them.
 - **Extend it** with signed webhooks and personal API tokens. The API is described in [docs/API.md](docs/API.md).
+- **An MCP server** at `/api/mcp`, so an AI assistant such as Claude can list boards, search, create, update and move tasks and comment, with exactly the permissions of the token's user.
 
 Live updates run on [LiveThing](https://livething.dev), created by [Gyen Abubakar Sadick](https://github.com/gyenabubakar). Thank you, Gyen.
 
@@ -18,7 +23,7 @@ Live updates run on [LiveThing](https://livething.dev), created by [Gyen Abubaka
 
 ## Running it
 
-You need dex 0.9.64, Node 24 with pnpm, and Postgres or SQLite.
+You need dex 0.9.65, Node 24 with pnpm, and Postgres or SQLite.
 
 ```sh
 pnpm install
@@ -54,7 +59,7 @@ Dockerfile            one image: the binary, the built app and the queue worker
 
 ## Deploying
 
-`docker build -t bridgeboard .` makes one image that migrates on start, then serves the app and API on 8000 and LiveThing on 8080, with a queue worker beside them. Route `/live` to port 8080, keep `/app/storage` on a volume for attachments, and set `SEED_DEMO=true` to load the demo team once.
+`docker build -t bridgeboard .` makes one image that migrates on start, then serves the app and API on 8000 and LiveThing on 8080, with a queue worker beside them. Route `/live` to port 8080, keep `/app/storage` on a volume for attachments, and set `SEED_DEMO=true` to load the demo team once. `DEMO_MODE=true` makes it a public demo: the seeded accounts and team cannot be locked or changed, invitations are off, and it resets to the seed every day.
 
 ## License
 

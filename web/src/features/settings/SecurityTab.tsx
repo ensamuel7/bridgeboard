@@ -14,8 +14,10 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { FormSheet } from "@/components/FormSheet";
 import { Section } from "@/components/Section";
 import { useMe } from "@/features/auth/useMe";
+import { DemoLocked } from "@/features/demo/DemoNote";
+import { DEMO_OFF, useDemo } from "@/features/demo/useDemo";
 
-function PasswordForm() {
+function PasswordForm({ locked }: { locked: boolean }) {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const change = useMutation({
@@ -35,17 +37,21 @@ function PasswordForm() {
   return (
     <Section title="Password">
       <form onSubmit={submit} className="grid gap-3 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <fieldset disabled={locked} className="contents">
         <Field label="Current password" error={fieldError(change.error, "currentPassword")}>
           <PasswordInput autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
         </Field>
         <Field label="New password" error={fieldError(change.error, "password")}>
           <PasswordInput autoComplete="new-password" required minLength={8} value={next} onChange={(e) => setNext(e.target.value)} />
         </Field>
-        <Button type="submit" disabled={change.isPending}>Change password</Button>
+        </fieldset>
+        <DemoLocked locked={locked}>
+          <Button type="submit" disabled={locked || change.isPending}>Change password</Button>
+        </DemoLocked>
         {change.error && !fieldError(change.error, "currentPassword") && !fieldError(change.error, "password") ? (
           <p className="text-xs text-destructive sm:col-span-3">{errorMessage(change.error)}</p>
         ) : null}
-        <p className="text-xs text-muted-foreground sm:col-span-3">Changing it signs out every other device and API token.</p>
+        <p className="text-xs text-muted-foreground sm:col-span-3">{locked ? DEMO_OFF : "Changing it signs out every other device and API token."}</p>
       </form>
     </Section>
   );
@@ -126,19 +132,21 @@ function TwoFactorSheet({ open, onOpenChange, onEnabled }: { open: boolean; onOp
   );
 }
 
-function EnableTwoFactor({ onEnabled }: { onEnabled: () => void }) {
+function EnableTwoFactor({ onEnabled, locked }: { onEnabled: () => void; locked: boolean }) {
   const [open, setOpen] = useState(false);
 
   return (
     <div className="flex items-center justify-between gap-4 p-4">
       <p className="text-[13px] text-muted-foreground">Ask for a code from an authenticator app each time you sign in.</p>
-      <Button onClick={() => setOpen(true)}><ShieldCheck /> Turn on</Button>
+      <DemoLocked locked={locked}>
+        <Button disabled={locked} onClick={() => setOpen(true)}><ShieldCheck /> Turn on</Button>
+      </DemoLocked>
       <TwoFactorSheet open={open} onOpenChange={setOpen} onEnabled={onEnabled} />
     </div>
   );
 }
 
-function DisableTwoFactor({ onDisabled }: { onDisabled: () => void }) {
+function DisableTwoFactor({ onDisabled, locked }: { onDisabled: () => void; locked: boolean }) {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -165,9 +173,11 @@ function DisableTwoFactor({ onDisabled }: { onDisabled: () => void }) {
   return (
     <div className="flex items-center justify-between gap-4 p-4">
       <p className="text-[13px] text-muted-foreground">Sign-ins ask for a code from your authenticator app.</p>
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        <ShieldOff /> Turn off
-      </Button>
+      <DemoLocked locked={locked}>
+        <Button variant="outline" disabled={locked} onClick={() => setOpen(true)}>
+          <ShieldOff /> Turn off
+        </Button>
+      </DemoLocked>
       <FormSheet open={open} onOpenChange={close} title="Turn off two-factor" description="Confirm it's you with your password and a current code from your authenticator app.">
         <form
           className="grid gap-4"
@@ -199,12 +209,13 @@ export function SecurityTab() {
   const queries = useQueryClient();
   const refresh = () => void queries.invalidateQueries({ queryKey: keys.me });
   const enabled = !!me?.twoFactorEnabled;
+  const locked = useDemo().isAccount(me?.email);
 
   return (
     <div className="space-y-5">
-      <PasswordForm />
+      <PasswordForm locked={locked} />
       <Section title="Two-factor authentication" actions={<Badge variant={enabled ? "fern" : "muted"}>{enabled ? "On" : "Off"}</Badge>}>
-        {enabled ? <DisableTwoFactor onDisabled={refresh} /> : <EnableTwoFactor onEnabled={refresh} />}
+        {enabled ? <DisableTwoFactor onDisabled={refresh} locked={locked} /> : <EnableTwoFactor onEnabled={refresh} locked={locked} />}
       </Section>
     </div>
   );

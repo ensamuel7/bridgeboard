@@ -5,6 +5,8 @@ fn load(): void {
     config.set("app.name", env.get("APP_NAME", "BridgeBoard"))
     config.set("app.env", env.get("APP_ENV", "production"))
     config.set("app.seed_demo", env.get("SEED_DEMO", "false"))
+    // The public demo: its seeded accounts and team cannot be locked or changed, and it resets every day.
+    config.set("app.demo", env.get("DEMO_MODE", "false"))
     config.set("app.debug", env.get("APP_DEBUG", "false"))
     config.set("app.port", env.get("APP_PORT", "8000"))
     // Handler threads; 0 sizes them from the CPU count, at least four. Handlers wait on Postgres, so keep "threads".

@@ -131,10 +131,14 @@ fn byKey(teamId: long, key: string, number: long): builder.Query<Task> throws Ex
         .where("number", number)
 }
 
-fn inTeam(teamId: long): builder.Query<Task> throws Exception {
-    return listed()
-        .where("b.team_id", teamId)
-        .whereNull("b.archived_at")
+// Tasks on the team's boards in use, or on every board it has had withArchived, as its history counts them.
+fn inTeam(teamId: long, withArchived: bool = false): builder.Query<Task> throws Exception {
+    let tasks: builder.Query<Task> = listed().where("b.team_id", teamId)
+    if (withArchived) {
+        return tasks
+    }
+
+    return tasks.whereNull("b.archived_at")
 }
 
 fn teamOf(id: long): long throws Exception {

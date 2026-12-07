@@ -2,14 +2,20 @@ import "file"
 import "http"
 import "savy/http/response"
 
-// App paths get index.html so a reload works; built files carry a hash in their names, so they cache for a year.
+// App paths get index.html so a reload works; built files carry a hash in their names, so they cache for a year. A
+// missing file or any dotfile, such as /.env, is a 404 rather than index.html with a 200 that says it exists.
 fn serve(req: http.HttpRequest): http.HttpResponse {
-    if (req.path.startsWith("/api/")) {
+    if (req.path.startsWith("/api/") || req.path.contains("..") || req.path.contains("/.")) {
         return response.notFound()
     }
 
     let path: string = "public" + req.path
-    if (req.path.contains("..") || !file.exists(path) || file.isDir(path)) {
+    let found: bool = file.exists(path) && !file.isDir(path)
+    if (!found && (req.path.startsWith("/assets/") || lastSegment(req.path).contains("."))) {
+        return response.notFound()
+    }
+
+    if (!found) {
         return response.file("public/index.html")
     }
 
@@ -18,4 +24,9 @@ fn serve(req: http.HttpRequest): http.HttpResponse {
     }
 
     return response.file(path)
+}
+
+private fn lastSegment(path: string): string {
+    let parts: string[] = path.split("/")
+    return parts[parts.len() - 1]
 }
