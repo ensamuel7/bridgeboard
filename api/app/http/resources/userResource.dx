@@ -8,6 +8,7 @@ struct UserResource {
     notifyByEmail: bool
     twoFactorEnabled: bool
     emailVerified: bool
+    currentTeamId: long?
     createdAt: string
 }
 
@@ -26,6 +27,7 @@ fn make(u: User): UserResource {
         notifyByEmail: u.notifyByEmail,
         twoFactorEnabled: u.twoFactorConfirmedAt != null,
         emailVerified: u.emailVerifiedAt != null,
+        currentTeamId: u.currentTeamId,
         createdAt: u.createdAt
     }
 }

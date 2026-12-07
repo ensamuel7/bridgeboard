@@ -6,7 +6,7 @@ import type { Id, Team } from "@/lib/types";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { session } from "@/lib/session";
+import { chooseTeam } from "@/features/teams/chooseTeam";
 import { useMe } from "@/features/auth/useMe";
 
 export function useTeamLive(teamId: Id) {
@@ -28,7 +28,7 @@ export function useTeamLive(teamId: Id) {
       const teams = await queries.fetchQuery({ queryKey: keys.teams, queryFn: api.teams.list, staleTime: 0 }).catch(() => [] as Team[]);
       const next = teams.find((t) => t.id !== id);
 
-      if (next) session.selectTeam(next.id);
+      if (next) chooseTeam(next.id);
 
       navigate("/week");
       toast.warning(reason === "team-deleted" ? `${name} was deleted` : `You were removed from ${name}`);

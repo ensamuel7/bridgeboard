@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, ChevronsUpDown, Plus } from "lucide-react";
-import { session } from "@/lib/session";
+import { chooseTeam } from "@/features/teams/chooseTeam";
 import { BrandMark } from "@/components/BrandMark";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useCurrentTeam } from "@/features/teams/useCurrentTeam";
@@ -32,7 +32,7 @@ export function TeamSwitcher() {
         <DropdownMenuContent align="start" className="w-60">
           <DropdownMenuLabel>Teams</DropdownMenuLabel>
           {teams.map((t) => (
-            <DropdownMenuItem key={t.id} onSelect={() => session.selectTeam(t.id)}>
+            <DropdownMenuItem key={t.id} onSelect={() => chooseTeam(t.id)}>
               <TeamMark name={t.name} />
               <span className="flex-1 truncate">{t.name}</span>
               {t.id === team?.id ? <Check /> : null}

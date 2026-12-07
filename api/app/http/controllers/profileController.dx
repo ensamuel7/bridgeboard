@@ -32,6 +32,12 @@ fn update(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     return response.ok(UserResource.make(user))
 }
 
+fn switchTeam(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
+    let input = validator.validate(req, auth.SwitchTeam {})
+    UserRepository.rememberTeam(me, input.teamId)
+    return response.noContent()
+}
+
 fn password(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let input = validator.validate(req, auth.ChangePassword {})
 

@@ -10,6 +10,7 @@ struct User {
     notifyByEmail: bool
     twoFactorConfirmedAt: string?
     emailVerifiedAt: string?
+    currentTeamId: long?
     createdAt: string
 }
 

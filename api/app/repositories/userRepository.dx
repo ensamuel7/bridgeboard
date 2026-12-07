@@ -12,6 +12,7 @@ import "savy/support/str" as "Str"
 import "savy/validation/validator"
 import "savy/database/db" as "DB"
 import "@/app/models/user" as "User"
+import "@/app/models/member" as "Member"
 import "@/app/models/passwordResetToken" as "PasswordResetToken"
 import "@/app/models/emailVerificationToken" as "EmailVerificationToken"
 import "@/app/helpers/dates"
@@ -105,6 +106,13 @@ fn update(user: User, changes: json.Value): User throws Exception {
     let saved: User = User.updateOrFail(user.id, changes)
     token.forget(user.id)
     return saved
+}
+
+// Remembered so the next sign-in, on any device, opens the same team.
+fn rememberTeam(user: User, teamId: long): void throws Exception {
+    response.abortUnless(Member.isMember(teamId, user.id), 404, "Team not found.")
+    User.updateOrFail(user.id, { currentTeamId: teamId })
+    token.forget(user.id)
 }
 
 // Signs out every other session, live connections included.

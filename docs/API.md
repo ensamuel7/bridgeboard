@@ -66,6 +66,7 @@ Everything else works as usual. Every day at 04:00 (server time) the demo is res
 |---|---|---|---|
 | GET | `/me` | | `User` |
 | PATCH | `/me` | `name?, avatarColor?, notifyByEmail?` | `User` |
+| PUT | `/me/team` | `{ teamId }`: the team the next sign-in opens | 204 |
 | PUT | `/me/password` | `currentPassword, password` | 204; every other session and token is signed out. Five wrong passwords in 5 minutes answer 429 (shared with turning two-factor off) |
 | POST | `/me/two-factor` | | `{ secret, otpauthUrl }`, not yet on |
 | POST | `/me/two-factor/confirm` | `code` | `{ recoveryCodes: string[] }` |

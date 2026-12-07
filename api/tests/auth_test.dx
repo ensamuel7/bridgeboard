@@ -32,6 +32,13 @@ fn main(): void {
     me.assertStatus(200)
     assert(me.json()["name"].asString() == "Ada Lovelace")
 
+    // The team last opened comes back on /me for the next sign-in; one the user is not in is refused.
+    let team: long = support.teamId(token)
+    test.put("/api/me/team", { teamId: team }, token: token).assertStatus(204)
+    assert(test.get("/api/me", token: token).json()["currentTeamId"].asLong() == team)
+    test.put("/api/me/team", { teamId: 999999 }, token: token).assertStatus(404)
+    test.put("/api/me/team", {}, token: token).assertStatus(422)
+
     let taken = test.post("/api/auth/register", { name: "Ada Again", email: "DEMO@bridgeboard.app", password: "long-enough" })
     taken.assertStatus(422)
     assert(taken.json()["errors"]["email"].len() == 1)

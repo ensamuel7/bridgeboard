@@ -9,7 +9,10 @@ export function useMe() {
   const me = useQuery({ queryKey: keys.me, queryFn: api.me.get, enabled: !!token });
 
   useEffect(() => {
-    if (me.data) session.setUser(me.data.id);
+    if (!me.data) return;
+    session.setUser(me.data.id);
+    // Signing in starts with no team chosen: open the one this account last worked in.
+    if (!session.teamId() && me.data.currentTeamId) session.selectTeam(me.data.currentTeamId);
   }, [me.data]);
 
   return me;

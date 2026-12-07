@@ -55,6 +55,7 @@ fn register(): void {
     me.get("/", ProfileController.show)
     me.patch("/", ProfileController.update)
     me.put("/password", ProfileController.password)
+    me.put("/team", ProfileController.switchTeam)
     me.get("/week", ProfileController.week)
     me.get("/invitations", ProfileController.invitations)
     me.post("/verify-email/resend", ProfileController.resendVerification)

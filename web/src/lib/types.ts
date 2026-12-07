@@ -8,6 +8,7 @@ export interface User {
   twoFactorEnabled: boolean;
   notifyByEmail: boolean;
   emailVerified: boolean;
+  currentTeamId: number | null;
   createdAt: string;
 }
 

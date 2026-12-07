@@ -21,6 +21,10 @@ struct UpdateProfile {
     notifyByEmail: bool `validate:"nullable|boolean"`
 }
 
+struct SwitchTeam {
+    teamId: long `validate:"required|integer"`
+}
+
 struct ChangePassword {
     currentPassword: string `validate:"required"`
     password: string `validate:"required|string|min:8|max:200"`

@@ -239,6 +239,7 @@ export const api = {
     readNotification: (id: string) => post<void>(`/me/notifications/${encodeURIComponent(id)}/read`),
     readAllNotifications: () => post<void>("/me/notifications/read-all"),
     password: (input: { currentPassword: string; password: string }) => put<void>("/me/password", input),
+    team: (teamId: number) => put<void>("/me/team", { teamId }),
     enableTwoFactor: () => post<{ secret: string; otpauthUrl: string }>("/me/two-factor"),
     confirmTwoFactor: (code: string) => post<{ recoveryCodes: string[] }>("/me/two-factor/confirm", { code }),
     disableTwoFactor: (input: { password: string; code: string }) => del("/me/two-factor", input),

@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { toastError } from "@/lib/errors";
 import { keys } from "@/lib/keys";
-import { session } from "@/lib/session";
+import { chooseTeam } from "@/features/teams/chooseTeam";
 import type { Id } from "@/lib/types";
 
 export function useMembers(team: Id) {
@@ -37,7 +37,7 @@ export function useCreateTeam() {
     mutationFn: api.teams.create,
     onSuccess: (team) => {
       queries.setQueryData(keys.teams, (old: unknown[] = []) => [...old, team]);
-      session.selectTeam(team.id);
+      chooseTeam(team.id);
       toast.success(`Created ${team.name}`);
     },
     onError: toastError,
@@ -52,7 +52,7 @@ export function useAcceptInvitation() {
     onSuccess: (team) => {
       void queries.invalidateQueries({ queryKey: keys.teams });
       void queries.invalidateQueries({ queryKey: keys.myInvitations });
-      session.selectTeam(team.id);
+      chooseTeam(team.id);
       toast.success(`Joined ${team.name}`);
     },
     onError: toastError,

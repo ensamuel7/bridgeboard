@@ -1,0 +1,14 @@
+import "savy/database/schema"
+
+// The team a person last worked in, so signing in again, on any device, opens it.
+fn up(): void throws Exception {
+    schema.table("users", fn(table: &schema.Blueprint): void {
+        table.foreignId("current_team_id").nullable()
+    })
+}
+
+fn down(): void throws Exception {
+    schema.table("users", fn(table: &schema.Blueprint): void {
+        table.dropColumn("current_team_id")
+    })
+}
