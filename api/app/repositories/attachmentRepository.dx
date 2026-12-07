@@ -20,6 +20,7 @@ fn attach(task: Task, file: NewAttachment, by: User): Attachment throws Exceptio
     response.abortUnless(storage.put(path, file.contents), 500, "The file could not be saved.")
 
     let stored: Attachment = Attachment {}
+    let saved: bool = false
     try {
         stored = DB.transaction(fn(): Attachment {
             let made: Attachment = Attachment.create({
@@ -34,9 +35,12 @@ fn attach(task: Task, file: NewAttachment, by: User): Attachment throws Exceptio
             history.record(task.id, kind: "attached", field: "attachment", after: file.name, by: by)
             return made
         })
-    } catch (e: Exception) {
-        storage.delete(path)
-        throw e
+        saved = true
+    } finally {
+        // A catch-all that rethrew would turn a broken constraint's 422 into a 500.
+        if (!saved) {
+            storage.delete(path)
+        }
     }
 
     changed(task.id, by)

@@ -1,0 +1,46 @@
+import "fmt"
+import "savy/testing/http" as "test"
+import "@/tests/support"
+
+fn main(): void {
+    try {
+        support.boot("auth")
+    } catch (e: Exception) {
+        fmt.println("boot failed: " + e.message)
+        assert(false)
+    }
+
+    let signedIn = test.post("/api/auth/login", { email: "demo@bridgeboard.app", password: "bridgeboard" })
+    signedIn.assertStatus(200)
+    let token: string = signedIn.json()["token"].asString()
+    assert(!token.isEmpty())
+    assert(signedIn.json()["user"]["email"].asString() == "demo@bridgeboard.app")
+
+    let wrong = test.post("/api/auth/login", { email: "demo@bridgeboard.app", password: "not-the-password" })
+    wrong.assertStatus(422)
+    assert(wrong.json()["errors"]["email"][0].asString() == "These credentials do not match our records.")
+
+    let blank = test.post("/api/auth/login", { email: "not an address" })
+    blank.assertStatus(422)
+    assert(blank.json()["errors"]["email"].len() == 1)
+    assert(blank.json()["errors"]["password"].len() == 1)
+
+    test.get("/api/me").assertStatus(401)
+    test.get("/api/me", token: "made-up").assertStatus(401)
+
+    let me = test.get("/api/me", token: token)
+    me.assertStatus(200)
+    assert(me.json()["name"].asString() == "Ada Lovelace")
+
+    let taken = test.post("/api/auth/register", { name: "Ada Again", email: "DEMO@bridgeboard.app", password: "long-enough" })
+    taken.assertStatus(422)
+    assert(taken.json()["errors"]["email"].len() == 1)
+
+    let joined = test.post("/api/auth/register", { name: "Mary Somerville", email: "mary@example.com", password: "long-enough" })
+    joined.assertStatus(201)
+    assert(!joined.json()["token"].asString().isEmpty())
+
+    test.post("/api/auth/logout", token: token).assertStatus(204)
+    test.get("/api/me", token: token).assertStatus(401)
+    fmt.println("ok")
+}

@@ -1,0 +1,77 @@
+import "file"
+import "json"
+import "savy/auth/permission"
+import "savy/config/config"
+import "savy/database/migrator"
+import "savy/encryption/crypt"
+import "savy/support/env"
+import "savy/testing/http" as "test"
+import "@/bootstrap/app"
+import "@/database/seeders/demoSeeder"
+import "@/app/models/user" as "User"
+import "@/app/repositories/memberRepository" as "MemberRepository"
+import "@/app/repositories/userRepository" as "UserRepository"
+
+const PASSWORD: string = "bridgeboard"
+
+// Boots the app on a SQLite file of the suite's own under build/, migrated and seeded with the demo team, so a run
+// never reaches the database .env names. The app's own throttle is off; sign-in keeps its limits.
+fn boot(suite: string): void throws Exception {
+    let database: string = "build/test-" + suite + ".sqlite"
+    foreach (["", "-wal", "-shm"] as suffix) {
+        file.remove(database + suffix)
+    }
+
+    env.set("APP_ENV", "testing")
+    env.set("APP_DEBUG", "true")
+    env.set("APP_KEY", crypt.generateKey())
+    env.set("APP_RATE_LIMIT", "0")
+    env.set("DEMO_MODE", "false")
+    env.set("DB_CONNECTION", "sqlite")
+    env.set("DB_DATABASE", database)
+    env.set("CACHE_STORE", "array")
+    env.set("QUEUE_CONNECTION", "sync")
+    env.set("BROADCAST_CONNECTION", "null")
+    env.set("MAIL_MAILER", "array")
+    env.set("FILESYSTEM_DISK", "local")
+    app.create()
+
+    let storage: string = "build/test-" + suite + "-storage"
+    file.removeAll(storage)
+    config.set("filesystems.local.root", storage)
+    config.set("filesystems.public.root", storage + "/public")
+    migrator.migrate()
+    demoSeeder.run()
+}
+
+fn login(email: string): string {
+    let res = test.post("/api/auth/login", { email: email, password: PASSWORD })
+    res.assertStatus(200)
+    return res.json()["token"].asString()
+}
+
+// A verified account holding the named role in the demo team.
+fn member(team: long, name: string, email: string, role: string): void throws Exception {
+    let user: User = UserRepository.register(name, email, password: PASSWORD, verified: true)
+    foreach (permission.rolesFor(team) as r) {
+        if (r.name == role) {
+            MemberRepository.join(team, user.id, r.id)
+        }
+    }
+}
+
+fn teamId(token: string): long {
+    return test.get("/api/teams", token: token).json()[0]["id"].asLong()
+}
+
+// The demo board with that key, columns included.
+fn board(token: string, key: string): json.Value {
+    let boards: json.Value = test.get("/api/teams/" + teamId(token) + "/boards", token: token).json()
+    for (let i: int = 0; i < boards.len(); i++) {
+        if (boards[i]["key"].asString() == key) {
+            return boards[i]
+        }
+    }
+
+    return json.of(null)
+}

@@ -1,0 +1,49 @@
+import "fmt"
+import "json"
+import "savy/testing/http" as "test"
+import "@/tests/support"
+
+fn main(): void {
+    let ada: string = ""
+    try {
+        support.boot("permissions")
+        ada = support.login("demo@bridgeboard.app")
+        let team: long = support.teamId(ada)
+        support.member(team, "Vera Viewer", "vera@example.com", "Viewer")
+        support.member(team, "Mel Member", "mel@example.com", "Member")
+    } catch (e: Exception) {
+        fmt.println("boot failed: " + e.message)
+        assert(false)
+    }
+
+    let vera: string = support.login("vera@example.com")
+    let mel: string = support.login("mel@example.com")
+    let outsider: string = test.post(
+        "/api/auth/register",
+        { name: "Otto Outsider", email: "otto@example.com", password: "long-enough" }
+    ).json()["token"].asString()
+
+    let web: json.Value = support.board(ada, "WEB")
+    let board: string = "/api/boards/" + web["id"].asLong()
+    let task: long = test.get(board, token: ada).json()["tasks"][0]["id"].asLong()
+
+    // A Viewer reads the board and comments, and is refused every change.
+    test.get(board, token: vera).assertStatus(200)
+    let refused = test.post(board + "/tasks", { title: "Not mine to add" }, token: vera)
+    refused.assertStatus(403)
+    assert(!refused.json()["message"].asString().isEmpty())
+    test.patch("/api/tasks/" + task, { title: "Renamed" }, token: vera).assertStatus(403)
+    test.post("/api/tasks/" + task + "/comments", { body: "Looks good" }, token: vera).assertStatus(201)
+
+    // A Member works on tasks but does not manage the board.
+    test.post(board + "/tasks", { title: "Mel's task" }, token: mel).assertStatus(201)
+    test.patch(board, { name: "Mel's board" }, token: mel).assertStatus(403)
+    test.delete(board, token: mel).assertStatus(403)
+
+    // Someone outside the team cannot tell the board exists.
+    test.get(board, token: outsider).assertStatus(404)
+    test.get("/api/tasks/" + task, token: outsider).assertStatus(404)
+
+    test.get(board).assertStatus(401)
+    fmt.println("ok")
+}

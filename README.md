@@ -21,7 +21,7 @@ Live updates run on [LiveThing](https://livething.dev), created by [Gyen Abubaka
 
 ## Running it
 
-You need dex 0.9.66, Node 24 with pnpm, and Postgres or SQLite.
+You need dex 0.9.67, Node 24 with pnpm, and Postgres or SQLite.
 
 ```sh
 pnpm install
@@ -37,6 +37,8 @@ dex build main.dx
 
 cd .. && pnpm dev               # the app on :5173
 ```
+
+**Tests:** `cd api && dex test tests` runs the API suite through its routes, each file on its own SQLite database under `api/build/`, migrated and seeded with the demo team; the database in `.env` is never opened.
 
 ## Layout
 

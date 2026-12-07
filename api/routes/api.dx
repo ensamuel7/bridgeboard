@@ -25,6 +25,7 @@ import "@/app/http/controllers/sprintController" as "SprintController"
 import "@/app/http/controllers/activityController" as "ActivityController"
 import "@/app/http/controllers/analyticsController" as "AnalyticsController"
 import "@/app/http/controllers/configController" as "ConfigController"
+import "@/app/http/controllers/healthController" as "HealthController"
 import "@/app/http/controllers/passwordResetController" as "PasswordResetController"
 import "@/app/http/controllers/mcpController" as "McpController"
 import "@/app/http/controllers/searchController" as "SearchController"
@@ -32,6 +33,7 @@ import "@/app/http/controllers/auditController" as "AuditController"
 
 fn register(): void {
     route.get("/api/config", ConfigController.show)
+    route.get("/api/health", HealthController.show)
 
     route.group("/api/auth", [rateLimiter.throttle(20, 60)], fn(): void {
         route.post("/register", AuthController.register)

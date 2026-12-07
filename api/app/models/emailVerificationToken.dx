@@ -1,0 +1,42 @@
+import "crypto"
+import "savy/database/db" as "DB"
+import "savy/database/query" as "builder"
+import "@/app/helpers/dates"
+
+// One link per address; only the token's hash is stored.
+struct EmailVerificationToken {
+    email: string
+    token: string
+    createdAt: string
+}
+
+fn query(): builder.Query<EmailVerificationToken> {
+    return DB.model(EmailVerificationToken {})
+}
+
+forward query()
+
+// Replaces the address's earlier link with this one.
+fn issue(email: string, plain: string): void throws Exception {
+    query().upsert(
+        { email: email, token: crypto.sha256Hex(plain), createdAt: dates.now() },
+        ["email"],
+        ["token", "created_at"]
+    )
+}
+
+// Whether the link matches the address's and is younger than a day.
+fn valid(email: string, plain: string): bool throws Exception {
+    let stored: EmailVerificationToken? = query()
+        .where("email", email)
+        .where("created_at >", dates.ago(86400))
+        .first()
+
+    return stored != null && crypto.secureEquals(stored.token, crypto.sha256Hex(plain))
+}
+
+fn spend(email: string): int throws Exception {
+    return query()
+        .where("email", email)
+        .delete()
+}

@@ -1,0 +1,76 @@
+import "fmt"
+import "json"
+import "savy/testing/http" as "test"
+import "@/tests/support"
+
+fn main(): void {
+    try {
+        support.boot("tasks")
+    } catch (e: Exception) {
+        fmt.println("boot failed: " + e.message)
+        assert(false)
+    }
+
+    let ada: string = support.login("demo@bridgeboard.app")
+    let web: json.Value = support.board(ada, "WEB")
+    let columns: json.Value = web["columns"]
+    let todo: long = columns[0]["id"].asLong()
+    let inProgress: long = columns[1]["id"].asLong()
+    let review: long = columns[2]["id"].asLong()
+    let tasks: string = "/api/boards/" + web["id"].asLong() + "/tasks"
+
+    let made = test.post(tasks, { title: "Write the test suite", priority: "high", points: 3, clientId: "c-1" }, token: ada)
+    made.assertStatus(201)
+    let task: long = made.json()["id"].asLong()
+    assert(made.json()["title"].asString() == "Write the test suite")
+    assert(made.json()["columnId"].asLong() == todo)
+    assert(made.json()["key"].asString().startsWith("WEB-"))
+
+    // Replaying the same clientId, as an offline client does, answers the task it already made.
+    let replayed = test.post(tasks, { title: "Write the test suite", clientId: "c-1" }, token: ada)
+    replayed.assertStatus(200)
+    assert(replayed.json()["id"].asLong() == task)
+
+    let invalid = test.post(tasks, { priority: "whenever", points: -1 }, token: ada)
+    invalid.assertStatus(422)
+    assert(invalid.json()["errors"]["title"].len() == 1)
+    assert(invalid.json()["errors"]["priority"].len() == 1)
+    assert(invalid.json()["errors"]["points"].len() == 1)
+
+    let shown = test.get("/api/tasks/" + task, token: ada)
+    shown.assertStatus(200)
+    assert(shown.json()["priority"].asString() == "high")
+
+    let edited = test.patch("/api/tasks/" + task, { title: "Write the whole test suite", points: 5 }, token: ada)
+    edited.assertStatus(200)
+    assert(edited.json()["title"].asString() == "Write the whole test suite")
+    assert(edited.json()["points"].asInt() == 5)
+
+    let moved = test.post("/api/tasks/" + task + "/move", { columnId: inProgress, position: 1 }, token: ada)
+    moved.assertStatus(200)
+    assert(moved.json()["columnId"].asLong() == inProgress)
+
+    let unconfirmed = test.post("/api/tasks/" + task + "/move", { columnId: review, position: 1 }, token: ada)
+    unconfirmed.assertStatus(409)
+    assert(unconfirmed.json()["code"].asString() == "confirmation_required")
+
+    let confirmed = test.post(
+        "/api/tasks/" + task + "/move",
+        { columnId: review, position: 1, confirmed: true, note: "Ready for a look" },
+        token: ada
+    )
+    confirmed.assertStatus(200)
+    assert(confirmed.json()["columnId"].asLong() == review)
+
+    let api: json.Value = support.board(ada, "API")
+    let elsewhere = test.post("/api/tasks/" + task + "/move", { columnId: api["columns"][0]["id"].asLong(), position: 1 }, token: ada)
+    elsewhere.assertStatus(422)
+    assert(elsewhere.json()["errors"]["columnId"].len() == 1)
+
+    test.post("/api/tasks/" + task + "/move", { position: 1 }, token: ada).assertStatus(422)
+
+    test.delete("/api/tasks/" + task, token: ada).assertStatus(204)
+    test.get("/api/tasks/" + task, token: ada).assertStatus(404)
+    test.get("/api/tasks/999999", token: ada).assertStatus(404)
+    fmt.println("ok")
+}

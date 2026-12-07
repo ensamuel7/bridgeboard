@@ -1,0 +1,56 @@
+import "fmt"
+import "json"
+import "savy/testing/http" as "test"
+import "@/tests/support"
+
+fn main(): void {
+    try {
+        support.boot("boards")
+    } catch (e: Exception) {
+        fmt.println("boot failed: " + e.message)
+        assert(false)
+    }
+
+    let ada: string = support.login("demo@bridgeboard.app")
+    let team: long = support.teamId(ada)
+    let boards: string = "/api/teams/" + team + "/boards"
+
+    let listed = test.get(boards, token: ada)
+    listed.assertStatus(200)
+    assert(listed.json().len() == 2)
+
+    let web: json.Value = support.board(ada, "WEB")
+    let opened = test.get("/api/boards/" + web["id"].asLong(), token: ada)
+    opened.assertStatus(200)
+    assert(opened.json()["name"].asString() == "Web app")
+    assert(opened.json()["columns"].len() == 4)
+    assert(opened.json()["columns"][2]["requiresConfirmation"].asBool())
+
+    let made = test.post(boards, { name: "Mobile", key: "MOB" }, token: ada)
+    made.assertStatus(201)
+    assert(made.json()["key"].asString() == "MOB")
+    assert(made.json()["columns"].len() == 4)
+
+    let invalid = test.post(boards, { key: "not a key!" }, token: ada)
+    invalid.assertStatus(422)
+    assert(invalid.json()["errors"]["name"].len() == 1)
+    assert(invalid.json()["errors"]["key"].len() == 1)
+
+    let duplicate = test.post(boards, { name: "Web again", key: "WEB" }, token: ada)
+    duplicate.assertStatus(422)
+    assert(duplicate.json()["errors"]["key"][0].asString().contains("WEB"))
+
+    let renamed = test.patch("/api/boards/" + made.json()["id"].asLong(), { name: "Mobile app" }, token: ada)
+    renamed.assertStatus(200)
+    assert(renamed.json()["name"].asString() == "Mobile app")
+
+    test.get("/api/boards/999999", token: ada).assertStatus(404)
+    test.get("/api/teams/999999/boards", token: ada).assertStatus(404)
+
+    // Tags check their name before saving, but a rename goes straight to the table's unique index.
+    let tags: json.Value = test.get("/api/teams/" + team + "/tags", token: ada).json()
+    let clash = test.patch("/api/tags/" + tags[0]["id"].asLong(), { name: tags[1]["name"].asString() }, token: ada)
+    clash.assertStatus(422)
+    assert(clash.json()["errors"]["name"].len() == 1)
+    fmt.println("ok")
+}

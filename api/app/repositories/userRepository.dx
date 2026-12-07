@@ -12,16 +12,12 @@ import "savy/support/str" as "Str"
 import "savy/validation/validator"
 import "savy/database/db" as "DB"
 import "@/app/models/user" as "User"
+import "@/app/models/passwordResetToken" as "PasswordResetToken"
+import "@/app/models/emailVerificationToken" as "EmailVerificationToken"
 import "@/app/helpers/dates"
 import "@/app/helpers/demo"
 import "@/app/guards/token"
 import "@/app/services/twoFactorService" as "TwoFactorService"
-
-struct ResetToken {
-    email: string
-    token: string
-    createdAt: string
-}
 
 // Addresses are stored lower-case, so one taken in any case is taken.
 fn register(
@@ -61,34 +57,22 @@ fn register(
     return user
 }
 
-// Only the token's hash is stored.
 fn sendVerification(user: User): void throws Exception {
     let plain: string = Str.random(48)
-    DB.table("email_verification_tokens").upsert(
-        { email: user.email, token: crypto.sha256Hex(plain), createdAt: dates.now() },
-        ["email"],
-        ["token", "created_at"]
-    )
-
+    EmailVerificationToken.issue(user.email, plain)
     mail.queue(verificationMail(user, plain))
 }
 
 // False when the link is invalid or older than a day.
 fn verifyEmail(email: string, verifyToken: string): bool throws Exception {
-    let stored: ResetToken? = DB.model(ResetToken {}, "email_verification_tokens")
-        .where("email", email)
-        .where("created_at >", dates.ago(86400))
-        .first()
-    if (stored == null || !crypto.secureEquals(stored.token, crypto.sha256Hex(verifyToken))) {
+    if (!EmailVerificationToken.valid(email, verifyToken)) {
         return false
     }
 
     let user: User = User.byEmail(email).firstOrFail()
     DB.transaction(fn(): int {
         User.updateOrFail(user.id, { emailVerifiedAt: dates.now() })
-        return DB.table("email_verification_tokens")
-            .where("email", email)
-            .delete()
+        return EmailVerificationToken.spend(email)
     })
 
     token.forget(user.id)
@@ -193,21 +177,15 @@ fn revokeToken(user: User, tokenId: long): bool throws Exception {
     return false
 }
 
-// Only the token's hash is stored.
 fn sendPasswordReset(user: User): void throws Exception {
     let plain: string = Str.random(48)
-    DB.table("password_reset_tokens").upsert(
-        { email: user.email, token: crypto.sha256Hex(plain), createdAt: dates.now() },
-        ["email"],
-        ["token", "created_at"]
-    )
-
+    PasswordResetToken.issue(user.email, plain)
     mail.queue(resetMail(user, plain))
 }
 
 // All or nothing: the password, the sign-outs and spending the link.
 fn resetPassword(email: string, resetToken: string, password: string): bool throws Exception {
-    if (!validReset(email, resetToken)) {
+    if (!PasswordResetToken.valid(email, resetToken)) {
         return false
     }
 
@@ -216,23 +194,12 @@ fn resetPassword(email: string, resetToken: string, password: string): bool thro
     DB.transaction(fn(): int {
         User.updateOrFail(user.id, { password: hash.make(password) })
         warden.revokeAll(user.id)
-        return DB.table("password_reset_tokens")
-            .where("email", email)
-            .delete()
+        return PasswordResetToken.spend(email)
     })
 
     token.forget(user.id)
     broadcast.disconnectUser(user.id)
     return true
-}
-
-private fn validReset(email: string, resetToken: string): bool throws Exception {
-    let stored: ResetToken? = DB.model(ResetToken {}, "password_reset_tokens")
-        .where("email", email)
-        .where("created_at >", dates.ago(3600))
-        .first()
-
-    return stored != null && crypto.secureEquals(stored.token, crypto.sha256Hex(resetToken))
 }
 
 private fn verificationMail(user: User, plain: string): mail.Message {
