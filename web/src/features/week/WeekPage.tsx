@@ -168,8 +168,8 @@ function Summary({ week, which, capacity, sprint }: { week: Week; which: Which; 
 export function WeekPage() {
   const [which, setWhich] = useState<Which>("this");
   const [grouping, setGrouping] = useState<Grouping>(savedGrouping);
-  const { data: week, isLoading } = useQuery({ queryKey: keys.week(which), queryFn: () => api.me.week(which) });
   const team = useTeamId();
+  const { data: week, isLoading } = useQuery({ queryKey: keys.week(which, team), queryFn: () => api.me.week(which, team), enabled: team > 0 });
   const { data: boards = [] } = useBoards(team);
   const { data: sprints = [] } = useSprints(team);
   const navigate = useNavigate();

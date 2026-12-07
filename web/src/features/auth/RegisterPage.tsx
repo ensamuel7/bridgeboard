@@ -8,8 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 
 export function RegisterPage() {
+  useDocumentTitle("Create an account");
   const [form, setForm] = useState({ name: "", email: "", password: "" });
 
   const register = useMutation({

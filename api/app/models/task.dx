@@ -85,9 +85,14 @@ fn replayed(boardId: long, clientId: string?, by: User): Task? throws Exception 
         .first()
 }
 
-fn forWeek(userId: long, week: dates.Week): builder.Query<Task> throws Exception {
-    return listed()
-        .whereRaw("tasks.id IN (SELECT task_id FROM task_user WHERE user_id = :user)", { user: userId })
+// Across every team, or only teamId's when it is above 0.
+fn forWeek(userId: long, week: dates.Week, teamId: long = 0): builder.Query<Task> throws Exception {
+    let mine: builder.Query<Task> = listed()
+    if (teamId > 0) {
+        mine = mine.where("b.team_id", teamId)
+    }
+
+    return mine.whereRaw("tasks.id IN (SELECT task_id FROM task_user WHERE user_id = :user)", { user: userId })
         .whereRaw(
             `(tasks.due_on BETWEEN :start AND :end
               OR tasks.sprint_id IN (SELECT id FROM sprints WHERE starts_on <= :end AND ends_on >= :start))`,

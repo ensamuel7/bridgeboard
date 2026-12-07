@@ -10,8 +10,10 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { TwoFactorStep } from "@/features/auth/TwoFactorStep";
 import { useDemo } from "@/features/demo/useDemo";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 
 export function LoginPage() {
+  useDocumentTitle("Sign in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [challenge, setChallenge] = useState<string | null>(null);

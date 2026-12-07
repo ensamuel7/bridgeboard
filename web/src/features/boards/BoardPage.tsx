@@ -80,6 +80,7 @@ export function BoardPage() {
   return (
     <Page>
       <PageHeader
+        pageTitle={board.name}
         crumbs={openKey ? [{ label: "Boards", to: "/boards" }, { label: board.name, to: `/boards/${board.id}` }] : [{ label: "Boards", to: "/boards" }]}
         title={
           openKey ?? (

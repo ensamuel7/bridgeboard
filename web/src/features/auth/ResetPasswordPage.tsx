@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 
 function Outcome({ icon, tone, title, children }: { icon: typeof CircleCheck; tone: "good" | "bad"; title: string; children: React.ReactNode }) {
   const Icon = icon;
@@ -26,6 +27,7 @@ function Outcome({ icon, tone, title, children }: { icon: typeof CircleCheck; to
 }
 
 export function ResetPasswordPage() {
+  useDocumentTitle("Reset password");
   const [params] = useSearchParams();
   const email = params.get("email") ?? "";
   const token = params.get("token") ?? "";

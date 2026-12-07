@@ -7,8 +7,10 @@ import { errorMessage, fieldError } from "@/lib/errors";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 
 export function ForgotPasswordPage() {
+  useDocumentTitle("Forgot password");
   const location = useLocation();
   const [email, setEmail] = useState((location.state as { email?: string } | null)?.email ?? "");
   const request = useMutation({ mutationFn: api.auth.forgotPassword });

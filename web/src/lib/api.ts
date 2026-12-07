@@ -246,7 +246,7 @@ export const api = {
     tokens: () => get<ApiToken[]>("/me/tokens"),
     createToken: (input: { name: string; abilities?: string[]; expiresInDays?: number }) => post<{ token: ApiToken; plainText: string }>("/me/tokens", input),
     revokeToken: (id: Id) => del(`/me/tokens/${id}`),
-    week: (week: "this" | "next") => get<Week>(`/me/week?week=${week}`),
+    week: (week: "this" | "next", team: number) => get<Week>(`/me/week?week=${week}&team=${team}`),
     invitations: () => get<Invitation[]>("/me/invitations"),
     accept: (token: string) => post<Team>(`/invitations/${encodeURIComponent(token)}/accept`),
   },

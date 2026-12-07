@@ -17,7 +17,7 @@ export const keys = {
   myInvitations: ["me", "invitations"] as const,
   tokens: ["me", "tokens"] as const,
   notifications: ["me", "notifications"] as const,
-  week: (week: "this" | "next") => ["me", "week", week] as const,
+  week: (week: "this" | "next", team: number) => ["me", "week", week, team] as const,
   board: (board: Id) => ["board", board] as const,
   task: (task: Id) => ["task", task] as const,
   attachmentBlob: (id: Id) => ["attachment", id, "blob"] as const,

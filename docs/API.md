@@ -74,7 +74,7 @@ Everything else works as usual. Every day at 04:00 (server time) the demo is res
 | POST | `/me/tokens` | `name, abilities?: string[]` (`write` adds writing; every token reads), `expiresInDays?` (1 to 3650; otherwise until revoked) | `{ token: ApiToken, plainText }`; the name `BridgeBoard web` is kept for browser sign-ins (422) |
 | DELETE | `/me/tokens/:id` | | 204; its live connections close |
 | POST | `/me/verify-email/resend` | | `{ message }`, a new link emailed; 409 when already verified, 429 after three in 10 minutes |
-| GET | `/me/week?week=this\|next` | | `{ start, end, tasks: Task[], points: { planned, done } }` |
+| GET | `/me/week?week=this\|next&team=:id` | team narrows it to that team (all teams without it) | `{ start, end, tasks: Task[], points: { planned, done } }` |
 | GET | `/me/invitations` | | `Invitation[]`; empty until the user's email is verified |
 | POST | `/invitations/:token/accept` | | `Team`; 403 until the user's email is verified |
 | POST | `/invitations/:token/decline` | | 204; 403 until the user's email is verified |

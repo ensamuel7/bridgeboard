@@ -22,6 +22,7 @@ import { TaskComments } from "@/features/tasks/TaskComments";
 import { TaskAttachments } from "@/features/tasks/TaskAttachments";
 import { TaskActivity } from "@/features/tasks/TaskActivity";
 import { topOf, useStatusChange } from "@/features/boards/StatusChange";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -180,6 +181,7 @@ function TaskBody({ task, board, onClose }: { task: TaskDetail; board: Board; on
 
 export function TaskSheet({ taskId, board, onClose }: { taskId: Id | null; board: Board; onClose: () => void }) {
   const { data: task, isLoading } = useTask(taskId);
+  useDocumentTitle(taskId && task ? `${task.key} ${task.title}` : undefined);
 
   return (
     <Sheet open={!!taskId} onOpenChange={(open) => !open && onClose()}>

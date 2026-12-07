@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
 import { SearchButton } from "@/features/search/SearchButton";
 import { useCurrentTeam } from "@/features/teams/useCurrentTeam";
@@ -19,6 +20,8 @@ interface PageHeaderProps {
   toolbar?: ReactNode;
   // The pages between the team and this one; the title is never a link.
   crumbs?: Crumb[];
+  // The browser tab's name, for a title that is not plain text.
+  pageTitle?: string;
 }
 
 function Trail({ crumbs }: { crumbs: Crumb[] }) {
@@ -42,8 +45,9 @@ function Trail({ crumbs }: { crumbs: Crumb[] }) {
   );
 }
 
-export function PageHeader({ title, description, icon, actions, toolbar, crumbs = [] }: PageHeaderProps) {
+export function PageHeader({ title, description, icon, actions, toolbar, crumbs = [], pageTitle }: PageHeaderProps) {
   const { team } = useCurrentTeam();
+  useDocumentTitle(pageTitle ?? (typeof title === "string" ? title : undefined));
   const trail = team ? [{ label: team.name, to: "/week" }, ...crumbs] : crumbs;
 
   return (

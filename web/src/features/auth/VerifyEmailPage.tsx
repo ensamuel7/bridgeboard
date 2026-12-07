@@ -9,8 +9,10 @@ import { useToken } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/Spinner";
 import { useResendVerification } from "@/features/auth/useResendVerification";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 
 export function VerifyEmailPage() {
+  useDocumentTitle("Verify email");
   const [params] = useSearchParams();
   const email = params.get("email") ?? "";
   const token = params.get("token") ?? "";
