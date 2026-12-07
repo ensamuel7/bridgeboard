@@ -26,8 +26,10 @@ fn relations(r: builder.Relations<AuditEntry>): void throws Exception {
     relation.belongsTo(r, "user", User.query(), "user_id")
 }
 
+// Newest first, in the order of the (team_id, created_at) index, so a page reads the index rather than the whole table.
 fn inTeam(teamId: long): builder.Query<AuditEntry> throws Exception {
     return query()
         .where("team_id", teamId)
+        .orderBy("created_at", "desc")
         .orderBy("id", "desc")
 }

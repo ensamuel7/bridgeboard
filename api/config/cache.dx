@@ -2,7 +2,7 @@ import "savy/config/config"
 import "savy/support/env"
 
 fn load(): void {
-    config.set("cache.default", env.get("CACHE_STORE", "database"))
+    config.set("cache.default", env.get("CACHE_STORE", "array"))
     config.set("cache.prefix", env.get("CACHE_PREFIX", "savy_cache_"))
 
     config.set("cache.redis.host", env.get("REDIS_HOST", "127.0.0.1"))

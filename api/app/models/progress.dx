@@ -7,7 +7,9 @@ fn of<T>(q: builder.Query<T>, tasks: string): builder.Query<T> throws Exception 
         .selectRaw("(SELECT count(t.completed_at)" + counted + " as doneTasks")
         .selectRaw("(SELECT COALESCE(sum(t.points), 0)" + counted + " as totalPoints")
         .selectRaw(
-            "(SELECT COALESCE(sum(t.points) FILTER (WHERE t.completed_at IS NOT NULL), 0)" + counted + " as donePoints"
+            "(SELECT COALESCE(sum(CASE WHEN t.completed_at IS NOT NULL THEN t.points END), 0)" +
+            counted +
+            " as donePoints"
         )
 }
 

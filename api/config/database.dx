@@ -9,6 +9,7 @@ fn load(): void {
     config.set("database.connections.sqlite.database", env.get("DB_DATABASE", "database/database.sqlite"))
 
     config.set("database.connections.postgres.driver", "postgres")
+    // A few connections per core: more only queue inside Postgres and add context switches.
     config.set("database.connections.postgres.pool", env.get("DB_POOL", "10"))
     config.set("database.connections.postgres.host", env.get("DB_HOST", "127.0.0.1"))
     config.set("database.connections.postgres.port", env.get("DB_PORT", "5432"))

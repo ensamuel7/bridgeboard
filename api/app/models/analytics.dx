@@ -1,5 +1,7 @@
 import "json"
+import "github.com/ensamuel7/dex-modules/dexqu" as "q"
 import "savy/database/db" as "DB"
+import "@/app/helpers/dates"
 
 struct Range {
     teamId: long
@@ -53,35 +55,23 @@ struct SlowTask {
     days: double
 }
 
-// Open counts and overdue are as of now, not the end of the range.
+// Open counts and overdue are as of today, not the end of the range.
 fn totals(r: Range): Totals throws Exception {
-    let found: Totals? = DB.selectOne(
-        Totals {},
-        `SELECT count(*) FILTER (WHERE t.completed_at IS NULL) AS open_tasks,
-                COALESCE(sum(t.points) FILTER (WHERE t.completed_at IS NULL), 0) AS open_points,
-                count(*) FILTER (WHERE t.completed_at::date BETWEEN :from::date AND :to::date) AS done_tasks,
-                COALESCE(
-                    sum(t.points) FILTER (WHERE t.completed_at::date BETWEEN :from::date AND :to::date),
-                    0
-                ) AS done_points,
-                count(*) FILTER (WHERE t.created_at::date BETWEEN :from::date AND :to::date) AS created_tasks,
-                count(*) FILTER (WHERE t.completed_at IS NULL AND t.due_on < CURRENT_DATE) AS overdue,
-                COALESCE(
-                    avg(EXTRACT(EPOCH FROM t.completed_at - t.created_at) / 86400)
-                        FILTER (WHERE t.completed_at::date BETWEEN :from::date AND :to::date),
-                    0
-                ) AS cycle_days
-         FROM tasks t
-         JOIN boards b ON b.id = t.board_id
-         WHERE b.team_id = :team AND b.archived_at IS NULL`,
-        bindings(r)
-    )
-
-    if (found == null) {
-        return Totals {}
-    }
-
-    return found
+    let open: q.Expr = q.col("t.completed_at").isNull()
+    let done: q.Expr = within(r, "t.completed_at")
+    let overdue: q.Expr = open.and(q.col("t.due_on").lt(q.text(dates.today())))
+    let points: q.Expr = q.col("t.points")
+    let totals: q.Select = activeTasks(r).select([
+        q.countAll().filter(open).alias("open_tasks"),
+        orZero(q.sum(points).filter(open)).alias("open_points"),
+        q.countAll().filter(done).alias("done_tasks"),
+        orZero(q.sum(points).filter(done)).alias("done_points"),
+        q.countAll().filter(within(r, "t.created_at")).alias("created_tasks"),
+        q.countAll().filter(overdue).alias("overdue"),
+        days(q.avg(cycle()).filter(done)).alias("cycle_days")
+    ])
+    let found: Totals[] = DB.rows(Totals {}, totals)
+    return found[0]
 }
 
 fn velocity(r: Range): Week[] throws Exception {
@@ -124,95 +114,152 @@ fn workload(r: Range): Load[] throws Exception {
 }
 
 fn byBoard(r: Range): Duration[] throws Exception {
-    return DB.select(
-        Duration {},
-        `SELECT b.name AS label, count(t.id) AS tasks, COALESCE(sum(t.points), 0) AS points,
-                COALESCE(avg(EXTRACT(EPOCH FROM t.completed_at - t.created_at) / 86400), 0) AS average_days,
-                COALESCE(max(EXTRACT(EPOCH FROM t.completed_at - t.created_at) / 86400), 0) AS longest_days
-         FROM boards b
-         LEFT JOIN tasks t ON t.board_id = b.id AND t.completed_at::date BETWEEN :from::date AND :to::date
-         WHERE b.team_id = :team AND b.archived_at IS NULL
-         GROUP BY b.id, b.name
-         ORDER BY average_days DESC`,
-        bindings(r)
-    )
+    let finished: q.Expr = q.col("t.board_id")
+        .eq(q.col("b.id"))
+        .and(within(r, "t.completed_at"))
+    let boards: q.Select = q.from("boards b")
+        .leftJoin("tasks t", finished)
+        .select([
+            q.col("b.name").alias("label"),
+            q.count(q.col("t.id")).alias("tasks"),
+            orZero(q.sum(q.col("t.points"))).alias("points"),
+            days(q.avg(cycle())).alias("average_days"),
+            days(q.max(cycle())).alias("longest_days")
+        ])
+        .where(q.col("b.team_id").eq(q.bigint(r.teamId)))
+        .where(q.col("b.archived_at").isNull())
+        .groupBy(["b.id", "b.name"])
+        .orderBy("average_days DESC")
+        .orderBy("label")
+    return DB.rows(Duration {}, boards)
 }
 
 fn bySprint(r: Range): Duration[] throws Exception {
-    return DB.select(
-        Duration {},
-        `SELECT s.name AS label,
-                count(t.id) FILTER (WHERE t.completed_at IS NOT NULL) AS tasks,
-                COALESCE(sum(t.points) FILTER (WHERE t.completed_at IS NOT NULL), 0) AS points,
-                COALESCE(avg(EXTRACT(EPOCH FROM t.completed_at - t.created_at) / 86400), 0) AS average_days,
-                COALESCE(max(EXTRACT(EPOCH FROM t.completed_at - t.created_at) / 86400), 0) AS longest_days
-         FROM sprints s
-         LEFT JOIN tasks t ON t.sprint_id = s.id
-         WHERE s.team_id = :team AND s.starts_on <= :to::date AND s.ends_on >= :from::date
-         GROUP BY s.id, s.name, s.starts_on
-         ORDER BY s.starts_on`,
-        bindings(r)
-    )
+    let done: q.Expr = q.col("t.completed_at").isNotNull()
+    let sprints: q.Select = q.from("sprints s")
+        .leftJoin("tasks t", q.col("t.sprint_id").eq(q.col("s.id")))
+        .select([
+            q.col("s.name").alias("label"),
+            q.count(q.col("t.id")).filter(done).alias("tasks"),
+            orZero(q.sum(q.col("t.points")).filter(done)).alias("points"),
+            days(q.avg(cycle())).alias("average_days"),
+            days(q.max(cycle())).alias("longest_days")
+        ])
+        .where(q.col("s.team_id").eq(q.bigint(r.teamId)))
+        .where(q.col("s.starts_on").lte(q.date(q.text(r.to))))
+        .where(q.col("s.ends_on").gte(q.date(q.text(r.from))))
+        .groupBy(["s.id", "s.name", "s.starts_on"])
+        .orderBy("s.starts_on")
+        .orderBy("s.id")
+    return DB.rows(Duration {}, sprints)
 }
 
-// Time in a column runs from arriving there, by a move or by being created there, to moving on, or to now.
+// Time in a column runs from arriving there, by a move or by being created there, to moving on.
 fn timeInColumn(r: Range): Duration[] throws Exception {
-    return DB.select(
-        Duration {},
-        `WITH moves AS (
-             SELECT a.task_id, a.before AS left_column, a.after AS entered, a.created_at AS at
-             FROM activities a
-             JOIN tasks t ON t.id = a.task_id
-             JOIN boards b ON b.id = t.board_id
-             WHERE b.team_id = :team AND a.kind = 'moved' AND a.field = 'column'
-         ),
-         stays AS (
-             SELECT m.task_id, m.left_column AS label,
-                    COALESCE(lag(m.at) OVER (PARTITION BY m.task_id ORDER BY m.at), t.created_at) AS arrived,
-                    m.at AS departed
-             FROM moves m
-             JOIN tasks t ON t.id = m.task_id
-         )
-         SELECT label, count(*) AS tasks, 0 AS points,
-                avg(EXTRACT(EPOCH FROM departed - arrived) / 86400) AS average_days,
-                max(EXTRACT(EPOCH FROM departed - arrived) / 86400) AS longest_days
-         FROM stays
-         WHERE departed::date BETWEEN :from::date AND :to::date
-         GROUP BY label
-         ORDER BY average_days DESC`,
-        bindings(r)
-    )
+    let moves: q.Select = q.from("activities a")
+        .join("tasks t", q.col("t.id").eq(q.col("a.task_id")))
+        .join("boards b", q.col("b.id").eq(q.col("t.board_id")))
+        .select([q.col("a.task_id"), q.col("a.before").alias("left_column"), q.col("a.created_at").alias("at")])
+        .where(q.col("b.team_id").eq(q.bigint(r.teamId)))
+        .where(q.col("a.kind").eq(q.text("moved")))
+        .where(q.col("a.field").eq(q.text("column")))
+    let previousMove: q.Expr = q.call("lag", [q.col("m.at")]).over([q.col("m.task_id")], [q.col("m.at")])
+    let stays: q.Select = q.from("moves m")
+        .join("tasks t", q.col("t.id").eq(q.col("m.task_id")))
+        .select([
+            q.col("m.left_column").alias("label"),
+            q.coalesce([previousMove, q.col("t.created_at")]).alias("arrived"),
+            q.col("m.at").alias("departed")
+        ])
+    let stay: q.Expr = q.daysBetween(q.col("arrived"), q.col("departed"))
+    let columns: q.Select = q.from("stays")
+        .with("moves", moves)
+        .with("stays", stays)
+        .select([
+            q.col("label"),
+            q.countAll().alias("tasks"),
+            q.raw("0").alias("points"),
+            days(q.avg(stay)).alias("average_days"),
+            days(q.max(stay)).alias("longest_days")
+        ])
+        .where(within(r, "departed"))
+        .groupBy(["label"])
+        .orderBy("average_days DESC")
+        .orderBy("label")
+    return DB.rows(Duration {}, columns)
 }
 
 fn slowest(r: Range): SlowTask[] throws Exception {
-    return DB.select(
-        SlowTask {},
-        `SELECT t.id, b.key || '-' || t.number AS key, t.title, b.name AS board,
-                EXTRACT(EPOCH FROM t.completed_at - t.created_at) / 86400 AS days
-         FROM tasks t
-         JOIN boards b ON b.id = t.board_id
-         WHERE b.team_id = :team AND t.completed_at::date BETWEEN :from::date AND :to::date
-         ORDER BY days DESC
-         LIMIT 10`,
-        bindings(r)
-    )
+    let key: q.Expr = q.col("b.key")
+        .concat(q.text("-"))
+        .concat(q.col("t.number"))
+    let slowest: q.Select = q.from("tasks t")
+        .join("boards b", q.col("b.id").eq(q.col("t.board_id")))
+        .select([
+            q.col("t.id"),
+            key.alias("key"),
+            q.col("t.title"),
+            q.col("b.name").alias("board"),
+            days(cycle()).alias("days")
+        ])
+        .where(q.col("b.team_id").eq(q.bigint(r.teamId)))
+        .where(within(r, "t.completed_at"))
+        .orderBy("days DESC")
+        .orderBy("t.id")
+        .limit(10)
+    return DB.rows(SlowTask {}, slowest)
 }
 
-// column is one the callers name, never input, so it is safe to write into the query.
+// column is one the callers name, never input. Weeks with nothing counted are filled in here, in order.
 private fn weekly(r: Range, column: string): Week[] throws Exception {
-    let sql: string =
-        `SELECT to_char(w.week, 'YYYY-MM-DD') AS week, count(t.id) AS tasks, COALESCE(sum(t.points), 0) AS points
-         FROM generate_series(
-                  date_trunc('week', :from::date),
-                  date_trunc('week', :to::date),
-                  interval '1 week'
-              ) AS w(week)
-         LEFT JOIN tasks t ON date_trunc('week', t.COLUMN) = w.week
-              AND t.board_id IN (SELECT id FROM boards WHERE team_id = :team)
-         GROUP BY w.week
-         ORDER BY w.week`
-    let counted: string = sql.replace("COLUMN", column)
-    return DB.select(Week {}, counted, bindings(r))
+    let week: q.Expr = q.weekStart(q.col("t." + column))
+    let counted: q.Select = q.from("tasks t")
+        .join("boards b", q.col("b.id").eq(q.col("t.board_id")))
+        .select([week.alias("week"), q.countAll().alias("tasks"), orZero(q.sum(q.col("t.points"))).alias("points")])
+        .where(q.col("b.team_id").eq(q.bigint(r.teamId)))
+        .where(week.between(q.weekStart(q.text(r.from)), q.weekStart(q.text(r.to))))
+        .groupByExpr([week])
+    let found: Week[] = DB.rows(Week {}, counted)
+    let weeks: Week[] = []
+    foreach (dates.weekStarts(r.from, r.to) as start) {
+        weeks.push(weekOf(found, start))
+    }
+
+    return weeks
+}
+
+private fn weekOf(found: Week[], start: string): Week {
+    foreach (found as week) {
+        if (week.week == start) {
+            return week
+        }
+    }
+
+    return Week { week: start, tasks: 0, points: 0 }
+}
+
+// The team's tasks on boards still in use.
+private fn activeTasks(r: Range): q.Select {
+    return q.from("tasks t")
+        .join("boards b", q.col("b.id").eq(q.col("t.board_id")))
+        .where(q.col("b.team_id").eq(q.bigint(r.teamId)))
+        .where(q.col("b.archived_at").isNull())
+}
+
+private fn within(r: Range, column: string): q.Expr {
+    return q.date(q.col(column)).between(q.date(q.text(r.from)), q.date(q.text(r.to)))
+}
+
+private fn cycle(): q.Expr {
+    return q.daysBetween(q.col("t.created_at"), q.col("t.completed_at"))
+}
+
+private fn orZero(e: q.Expr): q.Expr {
+    return q.coalesce([e, q.raw("0")])
+}
+
+private fn days(e: q.Expr): q.Expr {
+    return q.round(orZero(e), 2)
 }
 
 private fn bindings(r: Range): json.Value {

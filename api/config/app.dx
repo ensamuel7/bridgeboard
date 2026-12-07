@@ -7,6 +7,9 @@ fn load(): void {
     config.set("app.seed_demo", env.get("SEED_DEMO", "false"))
     config.set("app.debug", env.get("APP_DEBUG", "false"))
     config.set("app.port", env.get("APP_PORT", "8000"))
+    // Handler threads; 0 sizes them from the CPU count, at least four. Handlers wait on Postgres, so keep "threads".
+    config.set("app.threads", env.get("APP_THREADS", "0"))
+    config.set("app.server_mode", env.get("APP_SERVER_MODE", "threads"))
     config.set("app.url", env.get("APP_URL", "http://localhost:8000"))
     config.set("app.key", env.get("APP_KEY"))
     // Only the attachment route takes more (uploads up to 20 MB).

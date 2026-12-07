@@ -10,7 +10,9 @@ fn up(): void throws Exception {
 }
 
 fn down(): void throws Exception {
-    DB.statement("DROP INDEX tasks_board_id_created_by_client_id_unique")
+    schema.table("tasks", fn(table: &schema.Blueprint): void {
+        table.dropUnique(["board_id", "created_by", "client_id"])
+    })
 }
 
 // SQLite cannot drop a column's own UNIQUE, so there the old index stays beside the new one.

@@ -4,8 +4,15 @@ import "savy/queue/queue"
 import "savy/support/str" as "Str"
 import "@/app/models/webhook" as "Webhook"
 
-// Posted by a queue worker, which retries failures, so the request never waits on someone else's server.
-fn handle(e: json.Value): void throws Exception {
+// Recorded once the response has gone out, and posted by a queue worker that retries failures: the request never
+// waits on someone else's server.
+fn handle(e: json.Value): void {
+    queue.afterResponse(fn(): void {
+        record(e)
+    })
+}
+
+private fn record(e: json.Value): void throws Exception {
     let name: string = e["event"].asString()
     foreach (Webhook.listening(e["teamId"].asLong(), name) as hook) {
         let uuid: string = Str.uuid()

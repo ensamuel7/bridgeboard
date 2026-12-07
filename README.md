@@ -16,7 +16,7 @@ Live updates run on [LiveThing](https://livething.dev), created by [Gyen Abubaka
 
 ## Running it
 
-You need dex 0.9.63, Node 24 with pnpm, and Postgres.
+You need dex 0.9.64, Node 24 with pnpm, and Postgres.
 
 ```sh
 pnpm install
@@ -28,8 +28,7 @@ dex build main.dx
 ./build/main key:generate
 ./build/main migrate
 ./build/main db:seed            # a demo team: sign in as demo@bridgeboard.app / bridgeboard
-./build/main                    # the API on :8000, LiveThing on :8080
-./build/main queue:work         # in another terminal: webhooks and notifications
+./build/main                    # the API on :8000, LiveThing on :8080, and the queue workers
 
 cd .. && pnpm dev               # the app on :5173
 ```

@@ -85,8 +85,26 @@ fn isDay(text: string): bool {
     return date <= monthLength(year, month)
 }
 
+// The Monday of each week from the one from falls in to the one to falls in.
+fn weekStarts(from: string, to: string): string[] {
+    let first: long = midday(from)
+    let weekday: long = str.toLong(time.format(first, "%u"))
+    let last: long = midday(to)
+    let starts: string[] = []
+    for (let at: long = first - (weekday - 1) * DAY; at <= last; at = at + 7 * DAY) {
+        starts.push(day(at))
+    }
+
+    return starts
+}
+
 fn daysBetween(from: string, to: string): long {
     return dayNumber(to) - dayNumber(from)
+}
+
+// Noon, so formatting it gives the same date in any time zone.
+private fn midday(text: string): long {
+    return (dayNumber(text) - dayNumber("1970-01-01")) * DAY + DAY / 2
 }
 
 private fn stamp(at: long): string {

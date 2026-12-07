@@ -1,6 +1,7 @@
 import "savy/database/db" as "DB"
 import "savy/database/query" as "builder"
 import "savy/database/relation"
+import "savy/support/concurrency"
 import "@/app/models/column" as "Column"
 import "@/app/models/task" as "Task"
 import "@/app/models/goal" as "Goal"
@@ -67,9 +68,13 @@ fn archived(teamId: long): builder.Query<Board> throws Exception {
         .latest("archived_at")
 }
 
+// The board with its columns, and the first tasks of each column, read at the same time.
 fn opened(id: long): Board throws Exception {
+    let tasks = concurrency.start(fn(): Task[] {
+        return Task.firstOfEachColumn(id, perColumn: 50).get()
+    })
     let board: Board = withColumns().findOrFail(id)
-    board.tasks = Task.firstOfEachColumn(board.id, perColumn: 50).get()
+    board.tasks = tasks.wait()
     return board
 }
 
@@ -82,12 +87,11 @@ fn keyTaken(teamId: long, key: string, except: long = 0): bool throws Exception 
         .exists()
 }
 
-// Takes the next task number for the board in one statement, so two tasks created at once never share a key.
+// Takes the next task number for the board, inside the transaction that creates the task: the UPDATE holds the board's
+// row until it commits, so two tasks created at once never share a key. Two statements, as MySQL has no RETURNING.
 fn nextNumber(boardId: long): long throws Exception {
-    return DB.scalar(
-        "UPDATE boards SET task_counter = task_counter + 1 WHERE id = :board RETURNING task_counter",
-        { board: boardId }
-    )
+    DB.affectingStatement("UPDATE boards SET task_counter = task_counter + 1 WHERE id = :board", { board: boardId })
+    return DB.scalar("SELECT task_counter FROM boards WHERE id = :board", { board: boardId })
 }
 
 fn teamOf(id: long): long throws Exception {

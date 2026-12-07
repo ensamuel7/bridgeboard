@@ -2,6 +2,7 @@ import "http"
 import "savy/http/request"
 import "savy/http/response"
 import "savy/http/resource"
+import "savy/support/concurrency"
 import "@/app/http/resources/goalResource" as "GoalResource"
 import "@/app/http/resources/taskResource" as "TaskResource"
 import "@/app/models/goal" as "Goal"
@@ -15,10 +16,14 @@ fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let to: string = request.query(req, "to", dates.monthEnd())
     response.abortUnless(dates.isDay(from) && dates.isDay(to), 422, "from and to are dates written YYYY-MM-DD.")
 
-    let tasks: Task[] = Task.dueBetween(teamId, from, to).get()
-    let goals: Goal[] = Goal.endingBetween(teamId, from, to).get()
+    let tasks = concurrency.start(fn(): Task[] {
+        return Task.dueBetween(teamId, from, to).get()
+    })
+    let goals = concurrency.start(fn(): Goal[] {
+        return Goal.endingBetween(teamId, from, to).get()
+    })
     return response.ok({
-        tasks: resource.collection(tasks, TaskResource.make),
-        goals: resource.collection(goals, GoalResource.make)
+        tasks: resource.collection(tasks.wait(), TaskResource.make),
+        goals: resource.collection(goals.wait(), GoalResource.make)
     })
 }

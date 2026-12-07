@@ -2,13 +2,18 @@ import "savy/config/config"
 import "savy/support/env"
 
 fn load(): void {
-    // sync runs jobs in the request; database and redis need queue:work.
+    // sync runs jobs in the request. On database and redis, serve works the queues on threads of its own, woken the
+    // moment a job is dispatched; QUEUE_IN_PROCESS=false leaves them to separate queue:work processes.
     config.set("queue.default", env.get("QUEUE_CONNECTION", "sync"))
-    config.set("queue.workers", env.get("QUEUE_WORKERS", "4"))
+    config.set("queue.names", env.get("QUEUE_NAMES", "default,webhooks"))
+    config.set("queue.in_process", env.get("QUEUE_IN_PROCESS", "true"))
+    // Workers per queue.
+    config.set("queue.workers", env.get("QUEUE_WORKERS", "2"))
     config.set("queue.tries", env.get("QUEUE_TRIES", "3"))
     config.set("queue.backoff", env.get("QUEUE_BACKOFF", "10"))
     config.set("queue.retry_after", "90")
     config.set("queue.batch", "10")
+    // How often idle workers look for delayed jobs and retries coming due; new jobs wake them at once.
     config.set("queue.sleep", "1000")
 
     config.set("queue.redis.host", env.get("REDIS_HOST", "127.0.0.1"))
