@@ -1,6 +1,5 @@
 # BridgeBoard
 
-[![CI](https://github.com/ensamuel7/bridgeboard/actions/workflows/ci.yml/badge.svg)](https://github.com/ensamuel7/bridgeboard/actions/workflows/ci.yml)
 
 **Try it:** [the live demo](https://app-dexrail-bridgeboard.c0.dexrail.app), signed in as `demo@bridgeboard.app` / `bridgeboard`. It resets every day.
 
