@@ -38,7 +38,7 @@ dex build main.dx
 cd .. && pnpm dev               # the app on :5173
 ```
 
-**Tests:** `cd api && dex test tests` runs the API suite through its routes, each file on its own SQLite database under `api/build/`, migrated and seeded with the demo team; the database in `.env` is never opened.
+**Tests:** `cd api && dex test` runs the API suite through its routes, each file on its own SQLite database under `api/build/`, migrated and seeded with the demo team; the database in `.env` is never opened.
 
 ## Layout
 
