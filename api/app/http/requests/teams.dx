@@ -61,3 +61,11 @@ struct EditWebhook {
     events: string[] `validate:"nullable|array"`
     isActive: bool `validate:"nullable|boolean"`
 }
+
+struct AuditFilters {
+    action: string `validate:"nullable|string|max:64"`
+    user: string `validate:"nullable|integer"`
+    order: string `validate:"nullable|in:newest,oldest"`
+    from: string `validate:"nullable|date"`
+    to: string `validate:"nullable|date"`
+}

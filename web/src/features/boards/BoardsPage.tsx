@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -285,12 +285,13 @@ export function BoardsPage() {
   const archived = useQuery({ queryKey: keys.archivedBoards(team), queryFn: () => api.boards.archived(team), enabled: team > 0 && status === "archived" });
   const { data: goals = [] } = useGoals(team);
   const [params, setParams] = useSearchParams();
-  const [creating, setCreatingState] = useState(params.get("new") === "1");
+  const [creatingState, setCreatingState] = useState(false);
+  const creating = creatingState || params.get("new") === "1";
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<Sort>("name");
   const [view, setViewState] = useState<View>(savedView);
   const showingArchived = status === "archived";
-  const source = showingArchived ? (archived.data ?? []) : boards;
+  const source = useMemo(() => (showingArchived ? (archived.data ?? []) : boards), [showingArchived, archived.data, boards]);
 
   const shown = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -299,10 +300,6 @@ export function BoardsPage() {
     );
     return sortBoards(filtered, sort);
   }, [source, search, sort, status, showingArchived]);
-
-  useEffect(() => {
-    if (params.get("new") === "1") setCreatingState(true);
-  }, [params]);
 
   const setCreating = (next: boolean) => {
     setCreatingState(next);

@@ -46,7 +46,7 @@ export function GoalForm({ team, goal, boards, onDone }: { team: number; goal?: 
           <Input id="goal-target" type="date" value={targetOn} onChange={(e) => setTargetOn(e.target.value)} />
         </Field>
       </div>
-      <Field label="Colour">
+      <Field label="Colour" group>
         <ColorPicker value={color} onChange={setColor} />
       </Field>
       {boards.length > 0 ? (

@@ -2,6 +2,7 @@ import { session } from "@/lib/session";
 import type {
   AuditEntry,
   AuditFilters,
+  AuditOrder,
   SearchResults,
   BoardStatus,
   Analytics,
@@ -270,8 +271,8 @@ export const api = {
     removeRole: (role: Id) => del(`/roles/${role}`),
     permissions: () => get<PermissionInfo[]>("/permissions"),
     calendar: (team: Id, from: string, to: string) => get<Calendar>(`/teams/${team}/calendar?from=${from}&to=${to}`),
-    audit: (team: Id, page: number, f: AuditFilters) => {
-      const q = new URLSearchParams({ page: String(page) });
+    audit: (team: Id, page: number, f: AuditFilters, order: AuditOrder = "newest") => {
+      const q = new URLSearchParams({ page: String(page), order });
 
       if (f.action) q.set("action", f.action);
       if (f.user) q.set("user", String(f.user));

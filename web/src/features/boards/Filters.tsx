@@ -86,7 +86,7 @@ export function FiltersBar({ value, onChange, members, tags, sprints }: FiltersB
       <span className="mx-1 h-4 w-px shrink-0 bg-border" />
       <div className="relative shrink-0">
         <Search className="pointer-events-none absolute top-[7px] left-2.5 size-3.5 text-muted-foreground" />
-        <Input value={value.search} onChange={(e) => set("search")(e.target.value)} placeholder="Filter by title or key" className="h-7 w-56 bg-background pl-8 text-xs shadow-none" />
+        <Input aria-label="Filter tasks by title or key" value={value.search} onChange={(e) => set("search")(e.target.value)} placeholder="Filter by title or key" className="h-7 w-56 bg-background pl-8 text-xs shadow-none" />
       </div>
       <Combobox
         aria-label="Assignee"

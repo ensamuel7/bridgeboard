@@ -7,3 +7,4 @@ api/storage
 *.sqlite-*
 .DS_Store
 api/public
+*.tsbuildinfo

@@ -2,6 +2,7 @@ import { useId, useMemo, useRef, useState, type ComponentProps, type KeyboardEve
 import { Check, ChevronsUpDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useFieldControl } from "@/components/ui/field";
 
 export interface ComboOption {
   value: string;
@@ -63,10 +64,12 @@ function ComboList({ options, selected, onPick, searchPlaceholder, emptyText, mu
   };
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "ArrowDown") (e.preventDefault(), move(current + 1));
-    if (e.key === "ArrowUp") (e.preventDefault(), move(current - 1));
-    if (e.key === "Home") (e.preventDefault(), move(0));
-    if (e.key === "End") (e.preventDefault(), move(shown.length - 1));
+    const to = { ArrowDown: current + 1, ArrowUp: current - 1, Home: 0, End: shown.length - 1 }[e.key];
+
+    if (to !== undefined) {
+      e.preventDefault();
+      move(to);
+    }
 
     if (e.key === "Enter" && shown[current]) {
       e.preventDefault();
@@ -131,7 +134,9 @@ function ComboList({ options, selected, onPick, searchPlaceholder, emptyText, mu
 }
 
 // The popover trigger hands its handlers, ref and state to this button through the rest props, so they must all be passed on.
-function FieldTrigger({ children, disabled, className, label, ...rest }: ComponentProps<"button"> & { label?: string }) {
+function FieldTrigger({ children, disabled, className, label, ...props }: ComponentProps<"button"> & { label?: string }) {
+  const rest = useFieldControl(props);
+
   return (
     <button
       type="button"

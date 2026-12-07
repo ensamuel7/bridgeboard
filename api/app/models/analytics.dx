@@ -282,7 +282,7 @@ private fn weekOf(found: Week[], start: string): Week {
 }
 
 private fn within(r: Range, column: string): sql.Expr {
-    return sql.date(sql.col(column)).between(sql.date(sql.value(r.from)), sql.date(sql.value(r.to)))
+    return sql.col(column).between(sql.value(dates.startOf(r.from)), sql.value(dates.endOf(r.to)))
 }
 
 // Days from a task's creation to its completion, for the tasks table as the query names it.

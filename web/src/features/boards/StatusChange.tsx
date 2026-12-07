@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
-import { toastError } from "@/lib/errors";
 import type { Board, Column, Id, Task } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -110,7 +109,7 @@ export function useStatusChange(board: Board, options: { stacked?: boolean } = {
   const confirm = (note: string) => {
     if (!request) return;
 
-    move.mutate({ taskId: request.task.id, columnId: request.columnId, position: request.position, confirmed: true, note: note || undefined }, { onError: toastError });
+    move.mutate({ taskId: request.task.id, columnId: request.columnId, position: request.position, confirmed: true, note: note || undefined });
     setRequest(null);
   };
 

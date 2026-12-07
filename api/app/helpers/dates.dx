@@ -58,6 +58,15 @@ fn monthEnd(): string {
     return time.format(now, "%Y-%m-") + "${last}"
 }
 
+// A day's first and last second, so a range of days takes in both ends whole.
+fn startOf(day: string): string {
+    return day + " 00:00:00"
+}
+
+fn endOf(day: string): string {
+    return day + " 23:59:59"
+}
+
 // Written YYYY-MM-DD, dates order as numbers.
 fn before(a: string, b: string): bool {
     return str.toLong(a.replace("-", "")) < str.toLong(b.replace("-", ""))

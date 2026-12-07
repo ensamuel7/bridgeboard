@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { formatShort } from "@/lib/dates";
 import type { Sprint } from "@/lib/types";
 import { cn, pluralize } from "@/lib/utils";
@@ -32,10 +32,6 @@ export function CompleteSprintSheet({ team, sprint, planned, open, onOpenChange 
   const complete = useCompleteSprint(team, sprint);
   const [moveTo, setMoveTo] = useState<number | null>(planned[0]?.id ?? null);
   const unfinished = sprint.progress.totalTasks - sprint.progress.doneTasks;
-
-  useEffect(() => {
-    if (open) setMoveTo(planned[0]?.id ?? null);
-  }, [open, planned]);
 
   return (
     <FormSheet

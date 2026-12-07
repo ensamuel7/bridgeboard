@@ -60,9 +60,12 @@ export function CommandPalette() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(open);
+
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (!open) setQuery("");
-  }, [open]);
+  }
 
   const items = useMemo<Item[]>(() => {
     const go = (to: string) => () => navigate(to);
@@ -103,8 +106,12 @@ export function CommandPalette() {
   };
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "ArrowDown") (e.preventDefault(), move(current + 1));
-    if (e.key === "ArrowUp") (e.preventDefault(), move(current - 1));
+    const to = { ArrowDown: current + 1, ArrowUp: current - 1 }[e.key];
+
+    if (to !== undefined) {
+      e.preventDefault();
+      move(to);
+    }
 
     if (e.key === "Enter" && items[current]) {
       e.preventDefault();

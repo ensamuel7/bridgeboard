@@ -201,6 +201,8 @@ function AnimatedList({ tasks, done, onOpen, canMove, animate }: ListProps & { a
 }
 
 function VirtualList({ tasks, done, onOpen, canMove, scroller, onNearEnd }: ListProps & { scroller: HTMLElement | null; onNearEnd: () => void }) {
+  // The virtualizer returns functions that can't be memoized safely; this app doesn't run the React Compiler, so nothing is lost.
+  // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
     count: tasks.length,
     getScrollElement: () => scroller,

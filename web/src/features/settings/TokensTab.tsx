@@ -17,11 +17,13 @@ import { FormSheet } from "@/components/FormSheet";
 import { Section } from "@/components/Section";
 
 function Expiry({ at }: { at: number }) {
+  const [now] = useState(Date.now);
+
   if (!at) return <span>never expires</span>;
 
   const when = new Date(at * 1000);
 
-  if (when.getTime() < Date.now()) return <span className="text-rose">expired {formatShort(toIsoDate(when))}</span>;
+  if (when.getTime() < now) return <span className="text-rose">expired {formatShort(toIsoDate(when))}</span>;
 
   return <span>expires {formatShort(toIsoDate(when))}</span>;
 }

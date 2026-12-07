@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Markdown } from "@/components/Markdown";
@@ -7,7 +7,12 @@ export function TaskDescription({ value, editable, onSave }: { value: string; ed
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
 
-  useEffect(() => setDraft(value), [value]);
+  const [synced, setSynced] = useState(value);
+
+  if (value !== synced) {
+    setSynced(value);
+    setDraft(value);
+  }
 
   if (editing) {
     return (

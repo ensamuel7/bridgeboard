@@ -84,7 +84,7 @@ export function BoardForm({ board, submitLabel, pending, error, onSubmit }: Boar
         </Field>
       </div>
       {board ? (
-        <Field label="Status" hint={statuses.find((x) => x.value === status)?.hint}>
+        <Field label="Status" group hint={statuses.find((x) => x.value === status)?.hint}>
           <div role="radiogroup" aria-label="Board status" className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
             {statuses.map((option) => (
               <button
@@ -108,7 +108,7 @@ export function BoardForm({ board, submitLabel, pending, error, onSubmit }: Boar
       <Field label="Description" htmlFor="board-description">
         <Textarea id="board-description" value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-16" placeholder="What this board is for" />
       </Field>
-      <Field label="Colour">
+      <Field label="Colour" group>
         <ColorPicker value={color} onChange={setColor} />
       </Field>
       <div className="grid grid-cols-[minmax(0,1fr)_8rem] items-start gap-x-3 gap-y-4">

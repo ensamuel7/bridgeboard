@@ -98,7 +98,7 @@ function CreateWebhook({ team, open, onOpenChange }: { team: Team; open: boolean
             <Field label="Payload URL">
               <Input type="url" required placeholder="https://example.com/hooks/bridgeboard" value={url} onChange={(e) => setUrl(e.target.value)} />
             </Field>
-            <Field label="Send me">
+            <Field label="Send me" group>
               <EventPicker value={chosen} onChange={setChosen} />
             </Field>
             <div className="flex justify-end">

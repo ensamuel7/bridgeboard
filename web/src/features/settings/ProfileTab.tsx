@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
@@ -18,12 +18,13 @@ export function ProfileTab() {
   const [name, setName] = useState("");
   const [color, setColor] = useState("#2f5bea");
 
-  useEffect(() => {
-    if (me) {
-      setName(me.name);
-      setColor(me.avatarColor);
-    }
-  }, [me]);
+  const [loaded, setLoaded] = useState(me);
+
+  if (me && me !== loaded) {
+    setLoaded(me);
+    setName(me.name);
+    setColor(me.avatarColor);
+  }
 
   const save = useMutation({
     mutationFn: api.me.update,

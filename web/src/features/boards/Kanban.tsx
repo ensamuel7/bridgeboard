@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   closestCorners,
   DndContext,
@@ -14,7 +14,6 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { toastError } from "@/lib/errors";
 import type { Board, Id, Task } from "@/lib/types";
 import { useCan } from "@/components/PermissionGate";
 import { TaskCard } from "@/features/tasks/TaskCard";
@@ -30,19 +29,18 @@ const collide: CollisionDetection = (args) => {
 
 // Layout animation and dnd-kit's own transforms would fight, so it pauses while dragging and for a moment after the drop.
 function useSettling(dragging: boolean): boolean {
-  const [settling, setSettling] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [settled, setSettled] = useState(true);
+
+  if (dragging && settled) setSettled(false);
 
   useEffect(() => {
-    clearTimeout(timer.current);
+    if (dragging) return;
 
-    if (dragging) setSettling(true);
-    else timer.current = setTimeout(() => setSettling(false), 350);
-
-    return () => clearTimeout(timer.current);
+    const timer = setTimeout(() => setSettled(true), 350);
+    return () => clearTimeout(timer);
   }, [dragging]);
 
-  return settling;
+  return !settled;
 }
 
 function groupByColumn(board: Board, tasks: Task[]) {
@@ -114,7 +112,7 @@ export function Kanban({ board, tasks, filtered, onOpen }: KanbanProps) {
     const position = positionAt(target.others, target.index, column ? hasMoreTasks(board, column) : false);
 
     if (target.columnId === target.dragged.columnId) {
-      if (position !== target.dragged.position) status.move.mutate({ taskId: target.dragged.id, columnId: target.columnId, position }, { onError: toastError });
+      if (position !== target.dragged.position) status.move.mutate({ taskId: target.dragged.id, columnId: target.columnId, position });
       return;
     }
 

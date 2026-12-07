@@ -1,4 +1,4 @@
-import type { Id } from "@/lib/types";
+import type { AuditOrder, Id } from "@/lib/types";
 
 export const keys = {
   config: ["config"] as const,
@@ -24,7 +24,7 @@ export const keys = {
   activity: (task: Id) => ["task", task, "activity"] as const,
   sprints: (team: Id) => ["team", team, "sprints"] as const,
   analytics: (team: Id, from = "", to = "") => ["team", team, "analytics", from, to] as const,
-  audit: (team: Id, filters: object) => ["team", team, "audit", filters] as const,
+  audit: (team: Id, filters: object, order: AuditOrder = "newest") => ["team", team, "audit", filters, order] as const,
   search: (team: Id, q: string) => ["team", team, "search", q] as const,
   archivedBoards: (team: Id) => ["team", team, "boards", "archived"] as const,
   goal: (goal: Id) => ["goal", goal] as const,

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Lock, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { allows, can } from "@/lib/permissions";
@@ -88,13 +88,18 @@ function RoleSheet({ team, role, catalog, manage, open, onOpenChange }: RoleShee
   const locked = !manage || role?.name === "Owner";
   const renamable = manage && !role?.isSystem;
 
-  useEffect(() => {
-    if (!open) return;
+  const [wasOpen, setWasOpen] = useState(false);
 
-    setName(role?.name ?? "");
-    setDescription(role?.description ?? "");
-    setGranted(role?.permissions ?? ["comments.create"]);
-  }, [role, open]);
+  // Filled when the sheet opens, not whenever the roles refetch, so edits are never reset.
+  if (open !== wasOpen) {
+    setWasOpen(open);
+
+    if (open) {
+      setName(role?.name ?? "");
+      setDescription(role?.description ?? "");
+      setGranted(role?.permissions ?? ["comments.create"]);
+    }
+  }
 
   const toggle = (permission: string, on: boolean) => {
     const current = expand(granted, catalog);

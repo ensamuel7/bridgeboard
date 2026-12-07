@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { MoreHorizontal, Trash2, X } from "lucide-react";
 import type { Board, Id, TaskDetail } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -36,7 +36,12 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 function TitleEditor({ value, editable, onSave }: { value: string; editable: boolean; onSave: (title: string) => void }) {
   const [draft, setDraft] = useState(value);
 
-  useEffect(() => setDraft(value), [value]);
+  const [synced, setSynced] = useState(value);
+
+  if (value !== synced) {
+    setSynced(value);
+    setDraft(value);
+  }
 
   const commit = () => {
     if (draft.trim() && draft !== value) onSave(draft.trim());

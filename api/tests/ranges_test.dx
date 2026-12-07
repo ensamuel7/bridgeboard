@@ -1,5 +1,6 @@
 import "fmt"
 import "savy/testing/http" as "test"
+import "@/app/helpers/dates"
 import "@/tests/support"
 
 fn main(): void {
@@ -33,5 +34,25 @@ fn main(): void {
     let tooLong = test.get(team + "/calendar?from=2020-01-01&to=2026-01-01", token: ada)
     tooLong.assertStatus(422)
     assert(tooLong.json()["errors"]["to"][0].asString() == "A range can cover 366 days at most.")
+
+    // A day range takes in the whole of its last day, so a board made just now is in a range ending today.
+    test.post(team + "/boards", { name: "Ranges", key: "RNG" }, token: ada).assertStatus(201)
+    let today: string = dates.today()
+    let made = test.get(team + "/audit?action=board.created&from=" + today + "&to=" + today, token: ada)
+    made.assertStatus(200)
+    assert(made.json()["data"][0]["subjectName"].asString() == "Ranges")
+
+    let newest = test.get(team + "/audit", token: ada).json()["data"]
+    let oldest = test.get(team + "/audit?order=oldest", token: ada).json()["data"]
+    assert(newest.len() > 1)
+    let newestDay: string = newest[0]["createdAt"].asString().substring(0, 10)
+    let oldestDay: string = oldest[0]["createdAt"].asString().substring(0, 10)
+    assert(!dates.before(newestDay, oldestDay))
+    assert(newest[0]["id"].asLong() != oldest[0]["id"].asLong())
+
+    let badOrder = test.get(team + "/audit?order=sideways", token: ada)
+    badOrder.assertStatus(422)
+    assert(badOrder.json()["errors"]["order"].len() == 1)
+    test.get(team + "/audit?user=abc", token: ada).assertStatus(422)
     fmt.println("ok")
 }

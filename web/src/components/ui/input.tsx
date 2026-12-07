@@ -1,7 +1,10 @@
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
+import { useFieldControl } from "@/components/ui/field";
 
-export function Input({ className, ...props }: ComponentProps<"input">) {
+export function Input({ className, ...rest }: ComponentProps<"input">) {
+  const props = useFieldControl(rest);
+
   return (
     <input
       className={cn(

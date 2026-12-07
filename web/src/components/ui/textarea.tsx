@@ -1,7 +1,10 @@
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
+import { useFieldControl } from "@/components/ui/field";
 
-export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
+export function Textarea({ className, ...rest }: ComponentProps<"textarea">) {
+  const props = useFieldControl(rest);
+
   return (
     <textarea
       className={cn(

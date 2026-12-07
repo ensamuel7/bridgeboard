@@ -29,68 +29,77 @@ function SprintRow({ team, sprint, planned, onEdit }: { team: number; sprint: Sp
   const can = useCan();
   const remove = useDeleteSprint(team, sprint);
   const [completing, setCompleting] = useState(false);
+  const [completions, setCompletions] = useState(0);
   const [deleting, setDeleting] = useState(false);
 
   const { totalTasks, doneTasks, totalPoints, donePoints } = sprint.progress;
   const percent = totalPoints > 0 ? (donePoints / totalPoints) * 100 : totalTasks > 0 ? (doneTasks / totalTasks) * 100 : 0;
   const opens = can("sprints.manage") && sprint.status !== "completed";
 
+  const startCompleting = () => {
+    setCompletions((n) => n + 1);
+    setCompleting(true);
+  };
+
   return (
-    <li
-      onClick={opens ? onEdit : undefined}
-      className={cn("animate-enter grid items-center gap-x-4 gap-y-2 px-4 py-3.5 sm:px-5", ROW, opens && "group cursor-pointer transition-colors hover:bg-muted/50")}
-    >
-      <div className="min-w-0 [grid-area:name] lg:[grid-area:auto]">
-        <div className="flex items-center gap-2">
-          {opens ? (
-            <button onClick={onEdit} className={cn("truncate rounded text-left text-[14px] font-semibold", clickable, "focus-visible:ring-offset-0")}>
-              {sprint.name}
-            </button>
-          ) : (
-            <h2 className="truncate text-[14px] font-semibold">{sprint.name}</h2>
-          )}
-          <SprintStatusBadge status={sprint.status} />
+    <>
+      <li
+        onClick={opens ? onEdit : undefined}
+        className={cn("animate-enter grid items-center gap-x-4 gap-y-2 px-4 py-3.5 sm:px-5", ROW, opens && "group cursor-pointer transition-colors hover:bg-muted/50")}
+      >
+        <div className="min-w-0 [grid-area:name] lg:[grid-area:auto]">
+          <div className="flex items-center gap-2">
+            {opens ? (
+              <button onClick={onEdit} className={cn("truncate rounded text-left text-[14px] font-semibold", clickable, "focus-visible:ring-offset-0")}>
+                {sprint.name}
+              </button>
+            ) : (
+              <h2 className="truncate text-[14px] font-semibold">{sprint.name}</h2>
+            )}
+            <SprintStatusBadge status={sprint.status} />
+          </div>
+          <p className="truncate text-[12.5px] text-muted-foreground">
+            {formatShort(sprint.startsOn)} to {formatShort(sprint.endsOn)}
+            <span className="text-muted-foreground/80">, {timing(sprint)}</span>
+            {sprint.goal ? <span className="text-foreground/75">. {sprint.goal}</span> : null}
+          </p>
         </div>
-        <p className="truncate text-[12.5px] text-muted-foreground">
-          {formatShort(sprint.startsOn)} to {formatShort(sprint.endsOn)}
-          <span className="text-muted-foreground/80">, {timing(sprint)}</span>
-          {sprint.goal ? <span className="text-foreground/75">. {sprint.goal}</span> : null}
+        <div className="h-1.5 overflow-hidden rounded-full bg-muted [grid-area:bar] lg:[grid-area:auto]">
+          <div className="h-full rounded-full bg-chart-1 transition-[width] duration-500" style={{ width: `${percent}%` }} />
+        </div>
+        <p className="text-[12px] tabular text-muted-foreground [grid-area:numbers] lg:[grid-area:auto] lg:text-right">
+          {doneTasks}/{totalTasks} tasks, {donePoints}/{totalPoints} pts
+          <span className="block text-[11.5px] text-muted-foreground/80">{perWeek(sprint)} pts a week</span>
         </p>
-      </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-muted [grid-area:bar] lg:[grid-area:auto]">
-        <div className="h-full rounded-full bg-chart-1 transition-[width] duration-500" style={{ width: `${percent}%` }} />
-      </div>
-      <p className="text-[12px] tabular text-muted-foreground [grid-area:numbers] lg:[grid-area:auto] lg:text-right">
-        {doneTasks}/{totalTasks} tasks, {donePoints}/{totalPoints} pts
-        <span className="block text-[11.5px] text-muted-foreground/80">{perWeek(sprint)} pts a week</span>
-      </p>
-      <p className="text-right text-[13px] font-semibold tabular [grid-area:percent] lg:[grid-area:auto]">{Math.round(percent)}%</p>
-      <div onClick={(e) => e.stopPropagation()} className="flex items-center justify-end gap-1 [grid-area:actions] lg:[grid-area:auto]">
-        {sprint.status === "active" && can("sprints.manage") ? (
-          <Button size="sm" variant="outline" onClick={() => setCompleting(true)}>
-            <CheckCircle2 /> Complete
-          </Button>
-        ) : null}
-        {opens ? <OpenHint label="Open sprint" /> : null}
-        {can("sprints.manage") && sprint.status !== "completed" ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${sprint.name}`}>
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={onEdit}>
-                <Pencil /> Edit sprint
-              </DropdownMenuItem>
-              <DropdownMenuItem destructive onSelect={() => setDeleting(true)}>
-                <Trash2 /> Delete sprint
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
-      </div>
-      <CompleteSprintSheet team={team} sprint={sprint} planned={planned} open={completing} onOpenChange={setCompleting} />
+        <p className="text-right text-[13px] font-semibold tabular [grid-area:percent] lg:[grid-area:auto]">{Math.round(percent)}%</p>
+        <div onClick={(e) => e.stopPropagation()} className="flex items-center justify-end gap-1 [grid-area:actions] lg:[grid-area:auto]">
+          {sprint.status === "active" && can("sprints.manage") ? (
+            <Button size="sm" variant="outline" onClick={startCompleting}>
+              <CheckCircle2 /> Complete
+            </Button>
+          ) : null}
+          {opens ? <OpenHint label="Open sprint" /> : null}
+          {can("sprints.manage") && sprint.status !== "completed" ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${sprint.name}`}>
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={onEdit}>
+                  <Pencil /> Edit sprint
+                </DropdownMenuItem>
+                <DropdownMenuItem destructive onSelect={() => setDeleting(true)}>
+                  <Trash2 /> Delete sprint
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+        </div>
+      </li>
+      {/* Outside the clickable row: React events bubble through portals, so clicks in these would open the edit sheet. */}
+      <CompleteSprintSheet key={completions} team={team} sprint={sprint} planned={planned} open={completing} onOpenChange={setCompleting} />
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
@@ -100,7 +109,7 @@ function SprintRow({ team, sprint, planned, onEdit }: { team: number; sprint: Sp
         destructive
         onConfirm={() => remove.mutate(undefined)}
       />
-    </li>
+    </>
   );
 }
 

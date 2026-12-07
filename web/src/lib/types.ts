@@ -368,6 +368,8 @@ export interface AuditEntry {
   user: Person;
 }
 
+export type AuditOrder = "newest" | "oldest";
+
 export interface AuditFilters {
   action?: string;
   user?: Id;

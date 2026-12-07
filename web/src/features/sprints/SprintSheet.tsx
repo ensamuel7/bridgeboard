@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { addDays, mondayOf, parseDate, toIsoDate } from "@/lib/dates";
 import { fieldError } from "@/lib/errors";
 import type { Sprint } from "@/lib/types";
@@ -29,15 +29,20 @@ export function SprintSheet({ team, sprint, after, open, onOpenChange }: SprintS
   const [startsOn, setStartsOn] = useState("");
   const [endsOn, setEndsOn] = useState("");
 
-  useEffect(() => {
-    if (!open) return;
+  const [wasOpen, setWasOpen] = useState(false);
 
-    const d = defaults(after);
-    setName(sprint?.name ?? "");
-    setGoal(sprint?.goal ?? "");
-    setStartsOn(sprint?.startsOn ?? d.startsOn);
-    setEndsOn(sprint?.endsOn ?? d.endsOn);
-  }, [open, sprint, after]);
+  // Filled when the sheet opens, not whenever the sprint list refetches, so typing is never reset.
+  if (open !== wasOpen) {
+    setWasOpen(open);
+
+    if (open) {
+      const d = defaults(after);
+      setName(sprint?.name ?? "");
+      setGoal(sprint?.goal ?? "");
+      setStartsOn(sprint?.startsOn ?? d.startsOn);
+      setEndsOn(sprint?.endsOn ?? d.endsOn);
+    }
+  }
 
   const submit = (e: FormEvent) => {
     e.preventDefault();

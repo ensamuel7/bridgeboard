@@ -27,7 +27,8 @@ function refreshHistory(queries: QueryClient, task: Id) {
   void queries.invalidateQueries({ queryKey: keys.activity(task) });
 }
 
-let tempIds = -1;
+// Seeded from the clock because queued creates outlive the page, and their temp ids must not repeat after a reload.
+let nextTempId = -Date.now();
 
 function draftTask(board: Board, input: TaskInput, me: User | undefined): Task {
   const columnTasks = (board.tasks ?? []).filter((t) => t.columnId === input.columnId);
@@ -35,7 +36,7 @@ function draftTask(board: Board, input: TaskInput, me: User | undefined): Task {
   const now = new Date().toISOString();
 
   return {
-    id: tempIds--,
+    id: nextTempId--,
     boardId: board.id,
     columnId: input.columnId ?? board.columns?.[0]?.id ?? 0,
     number: 0,
@@ -58,25 +59,38 @@ function draftTask(board: Board, input: TaskInput, me: User | undefined): Task {
   };
 }
 
+// onMutate makes the draft, and mutationFn needs its temp id for the outbox; both receive the same input object.
+const drafts = new WeakMap<TaskInput, Task>();
+
+// A queued change resolves with nothing: it stays applied and the outbox syncs it later, so only a rejection rolls back.
 export function useCreateTask(board: Board) {
   const queries = useQueryClient();
 
   return useMutation({
-    mutationFn: async (input: TaskInput) => {
-      const me = queries.getQueryData<User>(keys.me);
-      const draft = draftTask(board, input, me);
+    onMutate: async (input: TaskInput) => {
+      await queries.cancelQueries({ queryKey: keys.board(board.id) });
+
+      const draft = draftTask(board, input, queries.getQueryData<User>(keys.me));
+
+      drafts.set(input, draft);
+      upsertBoardTask(queries, draft);
+      return { draft };
+    },
+    mutationFn: (input: TaskInput) => {
+      const draft = drafts.get(input)!;
       const withClient = { ...input, clientId: input.clientId ?? uuid() };
 
-      upsertBoardTask(queries, draft);
-
-      const saved = await outbox.perform<Task>({ kind: "createTask", boardId: board.id, tempId: draft.id, input: withClient });
-
-      if (saved) replaceBoardTask(queries, board.id, draft.id, saved);
-      return saved;
+      return outbox.perform<Task>({ kind: "createTask", boardId: board.id, tempId: draft.id, input: withClient });
     },
-    onError: (error) => {
+    onSuccess: (saved, _input, context) => {
+      if (saved) replaceBoardTask(queries, board.id, context.draft.id, saved);
+    },
+    onError: (error, _input, context) => {
+      if (context) removeBoardTask(queries, board.id, context.draft.id);
       toastError(error);
-      void queries.invalidateQueries({ queryKey: keys.board(board.id) });
+    },
+    onSettled: (_saved, error) => {
+      if (error) void queries.invalidateQueries({ queryKey: keys.board(board.id) });
     },
   });
 }
@@ -85,22 +99,32 @@ export function useUpdateTask(task: Pick<Task, "id" | "boardId">) {
   const queries = useQueryClient();
 
   return useMutation({
-    mutationFn: async (changes: TaskChanges) => {
+    onMutate: async (changes: TaskChanges) => {
+      await Promise.all([queries.cancelQueries({ queryKey: keys.board(task.boardId) }), queries.cancelQueries({ queryKey: keys.task(task.id) })]);
+
       const current = findTask(queries, task.boardId, task.id);
+      const detail = queries.getQueryData<TaskDetail>(keys.task(task.id));
 
       if (current) upsertBoardTask(queries, { ...current, ...changes } as Task);
       queries.setQueryData<TaskDetail>(keys.task(task.id), (d) => (d ? { ...d, ...changes } : d));
-
-      const saved = await outbox.perform<Task>({ kind: "updateTask", taskId: task.id, changes });
-
-      if (saved) upsertBoardTask(queries, saved);
-      refreshHistory(queries, task.id);
-      return saved;
+      return { current, detail };
     },
-    onError: (error) => {
+    mutationFn: (changes: TaskChanges) => outbox.perform<Task>({ kind: "updateTask", taskId: task.id, changes }),
+    onSuccess: (saved) => {
+      if (saved) upsertBoardTask(queries, saved);
+    },
+    onError: (error, _changes, context) => {
+      if (context?.current) upsertBoardTask(queries, context.current);
+      if (context?.detail) queries.setQueryData(keys.task(task.id), context.detail);
       toastError(error);
-      void queries.invalidateQueries({ queryKey: keys.board(task.boardId) });
-      void queries.invalidateQueries({ queryKey: keys.task(task.id) });
+    },
+    onSettled: (saved, error) => {
+      if (error) {
+        void queries.invalidateQueries({ queryKey: keys.board(task.boardId) });
+        void queries.invalidateQueries({ queryKey: keys.task(task.id) });
+      } else if (saved) {
+        refreshHistory(queries, task.id);
+      }
     },
   });
 }
@@ -109,21 +133,25 @@ export function useMoveTask(boardId: Id) {
   const queries = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ taskId, ...input }: MoveInput & { taskId: Id }) => {
+    onMutate: async ({ taskId, columnId, position }: MoveInput & { taskId: Id }) => {
+      await queries.cancelQueries({ queryKey: keys.board(boardId) });
+
       const current = findTask(queries, boardId, taskId);
-      const before = current ? { ...current } : undefined;
 
-      if (current) upsertBoardTask(queries, { ...current, columnId: input.columnId, position: input.position });
-
-      try {
-        const saved = await outbox.perform<Task>({ kind: "moveTask", taskId, input });
-        if (saved) upsertBoardTask(queries, saved);
-        refreshHistory(queries, taskId);
-        return saved;
-      } catch (error) {
-        if (before) upsertBoardTask(queries, before);
-        throw error;
-      }
+      if (current) upsertBoardTask(queries, { ...current, columnId, position });
+      return { current };
+    },
+    mutationFn: ({ taskId, ...input }: MoveInput & { taskId: Id }) => outbox.perform<Task>({ kind: "moveTask", taskId, input }),
+    onSuccess: (saved) => {
+      if (saved) upsertBoardTask(queries, saved);
+    },
+    onError: (error, _input, context) => {
+      if (context?.current) upsertBoardTask(queries, context.current);
+      toastError(error);
+    },
+    onSettled: (saved, error, { taskId }) => {
+      if (error) void queries.invalidateQueries({ queryKey: keys.board(boardId) });
+      else if (saved) refreshHistory(queries, taskId);
     },
   });
 }
@@ -172,9 +200,10 @@ export function useAddComment(taskId: Id) {
   const queries = useQueryClient();
 
   return useMutation({
-    mutationFn: async (body: string) => {
+    onMutate: async (body: string) => {
+      await queries.cancelQueries({ queryKey: keys.task(taskId) });
+
       const me = queries.getQueryData<User>(keys.me);
-      const clientId = uuid();
       const draft: Comment = {
         id: -Date.now(),
         taskId,
@@ -184,17 +213,22 @@ export function useAddComment(taskId: Id) {
       };
 
       queries.setQueryData<TaskDetail>(keys.task(taskId), (d) => (d ? { ...d, comments: [...d.comments, draft], commentCount: d.commentCount + 1 } : d));
+      return { draft };
+    },
+    mutationFn: (body: string) => outbox.perform<Comment>({ kind: "comment", taskId, body, clientId: uuid() }),
+    onSuccess: (saved, _body, context) => {
+      if (!saved) return;
 
-      const saved = await outbox.perform<Comment>({ kind: "comment", taskId, body, clientId });
-
-      if (saved) {
-        queries.setQueryData<TaskDetail>(keys.task(taskId), (d) => (d ? { ...d, comments: d.comments.map((c) => (c.id === draft.id ? saved : c)) } : d));
-        refreshHistory(queries, taskId);
+      queries.setQueryData<TaskDetail>(keys.task(taskId), (d) => (d ? { ...d, comments: d.comments.map((c) => (c.id === context.draft.id ? saved : c)) } : d));
+      refreshHistory(queries, taskId);
+    },
+    onError: (error, _body, context) => {
+      if (context) {
+        queries.setQueryData<TaskDetail>(keys.task(taskId), (d) =>
+          d ? { ...d, comments: d.comments.filter((c) => c.id !== context.draft.id), commentCount: Math.max(0, d.commentCount - 1) } : d,
+        );
       }
 
-      return saved;
-    },
-    onError: (error) => {
       toastError(error);
       void queries.invalidateQueries({ queryKey: keys.task(taskId) });
     },

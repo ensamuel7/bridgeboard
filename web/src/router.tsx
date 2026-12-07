@@ -17,36 +17,47 @@ import { AuditPage } from "@/features/audit/AuditPage";
 import { WeekPage } from "@/features/week/WeekPage";
 import { TeamPage } from "@/features/teams/TeamPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
+import { PageError, RootError } from "@/components/RouteError";
 
 export const router = createBrowserRouter([
   {
-    element: <AuthLayout />,
+    errorElement: <RootError />,
     children: [
-      { path: "/login", element: <LoginPage /> },
-      { path: "/register", element: <RegisterPage /> },
-      { path: "/forgot-password", element: <ForgotPasswordPage /> },
-      { path: "/reset-password", element: <ResetPasswordPage /> },
-      { path: "/verify-email", element: <VerifyEmailPage /> },
+      {
+        element: <AuthLayout />,
+        children: [
+          { path: "/login", element: <LoginPage /> },
+          { path: "/register", element: <RegisterPage /> },
+          { path: "/forgot-password", element: <ForgotPasswordPage /> },
+          { path: "/reset-password", element: <ResetPasswordPage /> },
+          { path: "/verify-email", element: <VerifyEmailPage /> },
+        ],
+      },
+      {
+        element: <AppLayout />,
+        children: [
+          {
+            errorElement: <PageError />,
+            children: [
+              { path: "/", element: <Navigate to="/week" replace /> },
+              { path: "/week", element: <WeekPage /> },
+              { path: "/boards", element: <BoardsPage /> },
+              { path: "/boards/:boardId", element: <BoardPage /> },
+              { path: "/calendar", element: <CalendarPage /> },
+              { path: "/sprints", element: <SprintsPage /> },
+              { path: "/goals", element: <GoalsPage /> },
+              { path: "/analytics", element: <AnalyticsPage /> },
+              { path: "/audit", element: <AuditPage /> },
+              { path: "/goals/:goalId", element: <GoalPage /> },
+              { path: "/team", element: <Navigate to="/team/members" replace /> },
+              { path: "/team/:tab", element: <TeamPage /> },
+              { path: "/settings", element: <Navigate to="/settings/profile" replace /> },
+              { path: "/settings/:tab", element: <SettingsPage /> },
+            ],
+          },
+        ],
+      },
+      { path: "*", element: <Navigate to="/" replace /> },
     ],
   },
-  {
-    element: <AppLayout />,
-    children: [
-      { path: "/", element: <Navigate to="/week" replace /> },
-      { path: "/week", element: <WeekPage /> },
-      { path: "/boards", element: <BoardsPage /> },
-      { path: "/boards/:boardId", element: <BoardPage /> },
-      { path: "/calendar", element: <CalendarPage /> },
-      { path: "/sprints", element: <SprintsPage /> },
-      { path: "/goals", element: <GoalsPage /> },
-      { path: "/analytics", element: <AnalyticsPage /> },
-      { path: "/audit", element: <AuditPage /> },
-      { path: "/goals/:goalId", element: <GoalPage /> },
-      { path: "/team", element: <Navigate to="/team/members" replace /> },
-      { path: "/team/:tab", element: <TeamPage /> },
-      { path: "/settings", element: <Navigate to="/settings/profile" replace /> },
-      { path: "/settings/:tab", element: <SettingsPage /> },
-    ],
-  },
-  { path: "*", element: <Navigate to="/" replace /> },
 ]);

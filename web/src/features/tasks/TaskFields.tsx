@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { CalendarDays, CircleDot, Flag, Goal as GoalIcon, Hash, Timer } from "lucide-react";
 import { formatShort } from "@/lib/dates";
 import type { Board, Goal, Priority, Sprint, TaskDetail } from "@/lib/types";
@@ -115,9 +115,14 @@ interface PointsPickerProps {
 // A board that allows custom points also takes any whole number from 1 to 1000.
 function PointsPicker({ board, value, editable, onChange }: PointsPickerProps) {
   const custom = value !== null && !board.pointScale.includes(value);
-  const [draft, setDraft] = useState(custom ? String(value) : "");
+  const shownDraft = custom ? String(value) : "";
+  const [draft, setDraft] = useState(shownDraft);
+  const [synced, setSynced] = useState(shownDraft);
 
-  useEffect(() => setDraft(value !== null && !board.pointScale.includes(value) ? String(value) : ""), [value, board.pointScale]);
+  if (shownDraft !== synced) {
+    setSynced(shownDraft);
+    setDraft(shownDraft);
+  }
 
   const commit = () => {
     const n = Math.round(Number(draft));

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { ChevronLeft, ChevronRight, Download, ImageOff, X } from "lucide-react";
@@ -16,23 +16,22 @@ function useBlob(attachment: Attachment) {
   return useQuery({ queryKey: keys.attachmentBlob(attachment.id), queryFn: () => attachmentBlob(attachment), staleTime: Infinity, gcTime: 10 * 60_000 });
 }
 
-function useObjectUrl(blob: Blob | undefined) {
-  const [url, setUrl] = useState<string | null>(null);
+// The object URL lives exactly as long as the effect, so it is handed to the element rather than kept in state.
+function BlobImage({ blob, ...props }: { blob: Blob } & Omit<ComponentProps<"img">, "src">) {
+  const img = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
-    if (!blob) return;
+    const url = URL.createObjectURL(blob);
 
-    const next = URL.createObjectURL(blob);
-    setUrl(next);
-    return () => URL.revokeObjectURL(next);
+    if (img.current) img.current.src = url;
+    return () => URL.revokeObjectURL(url);
   }, [blob]);
 
-  return url;
+  return <img ref={img} {...props} />;
 }
 
 function Picture({ attachment, className }: { attachment: Attachment; className?: string }) {
   const blob = useBlob(attachment);
-  const url = useObjectUrl(blob.data);
 
   if (blob.isError) {
     return (
@@ -42,7 +41,7 @@ function Picture({ attachment, className }: { attachment: Attachment; className?
     );
   }
 
-  if (!url) {
+  if (!blob.data) {
     return (
       <span className={cn("flex items-center justify-center bg-muted", className)}>
         <Spinner />
@@ -50,7 +49,7 @@ function Picture({ attachment, className }: { attachment: Attachment; className?
     );
   }
 
-  return <img src={url} alt={attachment.name} className={className} draggable={false} />;
+  return <BlobImage blob={blob.data} alt={attachment.name} className={className} draggable={false} />;
 }
 
 function Lightbox({ images, index, onIndex, onClose }: { images: Attachment[]; index: number | null; onIndex: (i: number) => void; onClose: () => void }) {

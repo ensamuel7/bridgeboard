@@ -1,6 +1,6 @@
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { BarChart3, ScrollText, CalendarDays, CalendarRange, Goal, KanbanSquare, LogOut, Menu, Moon, Settings, Sun, Timer, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { api } from "@/lib/api";
 import { session } from "@/lib/session";
@@ -144,7 +144,12 @@ export function MobileBar() {
   const location = useLocation();
   const { team } = useCurrentTeam();
 
-  useEffect(() => setOpen(false), [location.pathname]);
+  const [path, setPath] = useState(location.pathname);
+
+  if (path !== location.pathname) {
+    setPath(location.pathname);
+    setOpen(false);
+  }
 
   return (
     <div className="flex h-12 shrink-0 items-center gap-2 bg-sidebar px-2 text-white md:hidden">

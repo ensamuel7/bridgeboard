@@ -12,7 +12,7 @@ Errors:
 | 422 | `{ "message": "...", "errors": { "field": ["..."] } }` |
 | 429 | `{ "message": "..." }` with `Retry-After`; each signed-in user has their own budget, anyone else their address's |
 
-Dates are `YYYY-MM-DD`; timestamps are `YYYY-MM-DD HH:MM:SS` in UTC.
+Dates are `YYYY-MM-DD`; timestamps are `YYYY-MM-DD HH:MM:SS` in UTC. A `from`/`to` range takes in both days whole, from 00:00:00 on `from` to 23:59:59 on `to`.
 
 ## Config
 
@@ -31,7 +31,7 @@ Everything else works as usual. Every day at 04:00 (server time) the demo is res
 
 ## Audit log
 
-`GET /teams/:team/audit?page=&action=&user=&from=&to=` (needs `audit.view`, which Owners and Admins hold) answers a page of `{ id, action, subjectType, subjectId, subjectName, details, createdAt, user: { id, name, avatarColor } }`, newest first, 30 a page. The subject's name is kept, so a deleted board or task still reads. Actions: `webhook.secret_rotated`, `team.renamed`, `member.joined`, `member.role_changed`, `member.removed`, `invitation.sent`, `invitation.revoked`, `role.created`, `role.updated`, `role.deleted`, `board.created`, `board.status_changed`, `board.archived`, `board.restored`, `column.deleted`, `task.deleted`, `sprint.created`, `sprint.completed`, `sprint.deleted`, `goal.created`, `goal.deleted`, `tag.deleted`, `webhook.created`, `webhook.deleted`.
+`GET /teams/:team/audit?page=&action=&user=&from=&to=&order=` (needs `audit.view`, which Owners and Admins hold) answers a page of `{ id, action, subjectType, subjectId, subjectName, details, createdAt, user: { id, name, avatarColor } }`, newest first (`order=oldest` for oldest first), 30 a page; a filter that is not valid answers 422 with errors by field. The subject's name is kept, so a deleted board or task still reads. Actions: `webhook.secret_rotated`, `team.renamed`, `member.joined`, `member.role_changed`, `member.removed`, `invitation.sent`, `invitation.revoked`, `role.created`, `role.updated`, `role.deleted`, `board.created`, `board.status_changed`, `board.archived`, `board.restored`, `column.deleted`, `task.deleted`, `sprint.created`, `sprint.completed`, `sprint.deleted`, `goal.created`, `goal.deleted`, `tag.deleted`, `webhook.created`, `webhook.deleted`.
 
 ## Search
 

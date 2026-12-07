@@ -7,27 +7,26 @@ import "savy/validation/validator"
 import "@/app/http/resources/auditResource" as "AuditResource"
 import "@/app/models/auditEntry" as "AuditEntry"
 import "@/app/models/user" as "User"
-import "@/app/http/requests/ranges"
+import "@/app/helpers/dates"
+import "@/app/http/requests/teams"
 
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
-    let entries = AuditEntry.inTeam(request.id(req, "team")).with(["user"])
-    let action: string = request.query(req, "action")
-    if (!action.isEmpty()) {
-        entries = entries.where("action", action)
+    let filters = validator.validate(req, teams.AuditFilters {})
+    let entries = AuditEntry.inTeam(request.id(req, "team"), oldestFirst: filters.order == "oldest").with(["user"])
+    if (!filters.action.isEmpty()) {
+        entries = entries.where("action", filters.action)
     }
 
-    let userId: string = request.query(req, "user")
-    if (!userId.isEmpty()) {
-        entries = entries.where("user_id", str.toLong(userId))
+    if (!filters.user.isEmpty()) {
+        entries = entries.where("user_id", str.toLong(filters.user))
     }
 
-    let range = validator.validate(req, ranges.DateRange {})
-    if (!range.from.isEmpty()) {
-        entries = entries.where("created_at >=", range.from)
+    if (!filters.from.isEmpty()) {
+        entries = entries.where("created_at >=", dates.startOf(filters.from))
     }
 
-    if (!range.to.isEmpty()) {
-        entries = entries.where("created_at <", range.to + " 23:59:60")
+    if (!filters.to.isEmpty()) {
+        entries = entries.where("created_at <=", dates.endOf(filters.to))
     }
 
     let page = entries.paginate(req, 30)

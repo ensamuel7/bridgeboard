@@ -15,10 +15,21 @@ interface FormSheetProps {
   stacked?: boolean;
 }
 
+// Radix focuses the first button by default, which is the close button when a sheet has no fields; its tooltip then
+// opens and swallows the first Escape. Focus the first field instead, or the sheet itself.
+function focusFirstField(event: Event) {
+  event.preventDefault();
+
+  const sheet = event.currentTarget as HTMLElement;
+  const field = sheet.querySelector<HTMLElement>("input:not([type=hidden]):not(:disabled), textarea:not(:disabled), [role=combobox]:not(:disabled)");
+
+  (field ?? sheet).focus();
+}
+
 export function FormSheet({ open, onOpenChange, title, description, children, footer, wide, stacked }: FormSheetProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent stacked={stacked} className={cn(wide ? "max-w-2xl" : "max-w-md")}>
+      <SheetContent stacked={stacked} onOpenAutoFocus={focusFirstField} className={cn(wide ? "max-w-2xl" : "max-w-md")}>
         <header className="flex items-start gap-3 border-b px-5 py-4">
           <div className="min-w-0 flex-1 space-y-1">
             <SheetTitle className="text-base font-semibold tracking-tight">{title}</SheetTitle>

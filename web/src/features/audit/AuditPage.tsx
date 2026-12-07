@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ScrollText } from "lucide-react";
@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { addDays, formatAgo, parseTimestamp, toIsoDate } from "@/lib/dates";
 import { toastError } from "@/lib/errors";
 import { keys } from "@/lib/keys";
-import type { AuditEntry, AuditFilters } from "@/lib/types";
+import type { AuditEntry, AuditFilters, AuditOrder } from "@/lib/types";
 import { cn, pluralize } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -152,13 +152,13 @@ export function AuditPage() {
   const filters: AuditFilters = useMemo(() => ({ action: action === ALL ? undefined : action, user: user === ALL ? undefined : Number(user), from: range.from, to: range.to }), [action, user, range]);
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<Sort>({ key: "when", direction: "desc" });
-  const audit = useQuery({ queryKey: [...keys.audit(team, filters), page], queryFn: () => api.teams.audit(team, page, filters), enabled: team > 0, placeholderData: keepPreviousData });
+  const order: AuditOrder = sort.direction === "asc" ? "oldest" : "newest";
+  const audit = useQuery({ queryKey: [...keys.audit(team, filters, order), page], queryFn: () => api.teams.audit(team, page, filters, order), enabled: team > 0, placeholderData: keepPreviousData });
   const { data: members = [] } = useMembers(team);
   const { data: boards = [] } = useBoards(team);
   const { data: goals = [] } = useGoals(team);
   const { data: sprints = [] } = useSprints(team);
   const entries = useMemo(() => audit.data?.data ?? [], [audit.data]);
-  const shown = sort.direction === "asc" ? [...entries].reverse() : entries;
   const total = audit.data?.total ?? 0;
   const lastPage = audit.data?.lastPage ?? 1;
 
@@ -172,7 +172,12 @@ export function AuditPage() {
     [boards, goals, sprints, entries],
   );
 
-  useEffect(() => setPage(1), [filters]);
+  const firstPage =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      set(value);
+      setPage(1);
+    };
 
   // A task's board is not in the log, so it is looked up first; a task that has gone since says so.
   const openTask = (id: number) =>
@@ -202,26 +207,26 @@ export function AuditPage() {
           <>
             <Summary team={team} filters={filters} entries={entries} total={total} partial={lastPage > 1} />
             <div className="flex flex-wrap items-center gap-2">
-              <Combobox aria-label="Action" className="w-full sm:w-60" value={action} onChange={setAction} searchPlaceholder="Find an action" options={actionOptions} />
+              <Combobox aria-label="Action" className="w-full sm:w-60" value={action} onChange={firstPage(setAction)} searchPlaceholder="Find an action" options={actionOptions} />
               <Combobox
                 aria-label="Person"
                 className="w-full sm:w-52"
                 value={user}
-                onChange={setUser}
+                onChange={firstPage(setUser)}
                 searchPlaceholder="Find a person"
                 options={[{ value: ALL, label: "Anyone" }, ...members.map((m) => ({ value: String(m.userId), label: m.name, keywords: m.email, icon: <Avatar name={m.name} color={m.avatarColor} size="xs" /> }))]}
               />
               <span className="flex-1" />
-              <DateRange preset={preset} custom={custom} onPreset={setPreset} onCustom={setCustom} />
+              <DateRange preset={preset} custom={custom} onPreset={firstPage(setPreset)} onCustom={firstPage(setCustom)} />
             </div>
             <DataTable
               caption="Audit log"
               mobileLead="action"
-              rows={shown}
+              rows={entries}
               rowKey={(e) => e.id}
               columns={columns(known, openTask)}
               sort={sort}
-              onSort={setSort}
+              onSort={firstPage(setSort)}
               busy={audit.isFetching}
               empty={
                 <EmptyState

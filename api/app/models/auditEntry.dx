@@ -27,9 +27,14 @@ fn relations(r: builder.Relations<AuditEntry>): void throws Exception {
 }
 
 // Newest first, in the order of the (team_id, created_at) index, so a page reads the index rather than the whole table.
-fn inTeam(teamId: long): builder.Query<AuditEntry> throws Exception {
+fn inTeam(teamId: long, oldestFirst: bool = false): builder.Query<AuditEntry> throws Exception {
+    let direction: string = "desc"
+    if (oldestFirst) {
+        direction = "asc"
+    }
+
     return query()
         .where("team_id", teamId)
-        .orderBy("created_at", "desc")
-        .orderBy("id", "desc")
+        .orderBy("created_at", direction)
+        .orderBy("id", direction)
 }
