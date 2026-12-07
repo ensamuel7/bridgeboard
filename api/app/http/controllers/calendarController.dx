@@ -3,24 +3,25 @@ import "savy/http/request"
 import "savy/http/response"
 import "savy/http/resource"
 import "savy/support/concurrency"
+import "savy/validation/validator"
 import "@/app/http/resources/goalResource" as "GoalResource"
 import "@/app/http/resources/taskResource" as "TaskResource"
 import "@/app/models/goal" as "Goal"
 import "@/app/models/task" as "Task"
 import "@/app/models/user" as "User"
 import "@/app/helpers/dates"
+import "@/app/http/requests/ranges"
 
 fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let teamId: long = request.id(req, "team")
-    let from: string = request.query(req, "from", dates.monthStart())
-    let to: string = request.query(req, "to", dates.monthEnd())
-    response.abortUnless(dates.isDay(from) && dates.isDay(to), 422, "from and to are dates written YYYY-MM-DD.")
+    let input = validator.validate(req, ranges.DateRange {})
+    let range = input.within(dates.monthStart(), dates.monthEnd(), maxDays: 366)
 
     let tasks = concurrency.start(fn(): Task[] {
-        return Task.dueBetween(teamId, from, to).get()
+        return Task.dueBetween(teamId, range.from, range.to).get()
     })
     let goals = concurrency.start(fn(): Goal[] {
-        return Goal.endingBetween(teamId, from, to).get()
+        return Goal.endingBetween(teamId, range.from, range.to).get()
     })
     return response.ok({
         tasks: resource.collection(tasks.wait(), TaskResource.make),

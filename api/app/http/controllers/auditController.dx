@@ -3,10 +3,11 @@ import "str"
 import "savy/http/request"
 import "savy/http/response"
 import "savy/http/resource"
+import "savy/validation/validator"
 import "@/app/http/resources/auditResource" as "AuditResource"
 import "@/app/models/auditEntry" as "AuditEntry"
 import "@/app/models/user" as "User"
-import "@/app/helpers/dates"
+import "@/app/http/requests/ranges"
 
 fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     let entries = AuditEntry.inTeam(request.id(req, "team")).with(["user"])
@@ -20,20 +21,13 @@ fn index(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
         entries = entries.where("user_id", str.toLong(userId))
     }
 
-    let from: string = request.query(req, "from")
-    let to: string = request.query(req, "to")
-    response.abortUnless(
-        (from.isEmpty() || dates.isDay(from)) && (to.isEmpty() || dates.isDay(to)),
-        422,
-        "from and to are dates written YYYY-MM-DD."
-    )
-
-    if (!from.isEmpty()) {
-        entries = entries.where("created_at >=", from)
+    let range = validator.validate(req, ranges.DateRange {})
+    if (!range.from.isEmpty()) {
+        entries = entries.where("created_at >=", range.from)
     }
 
-    if (!to.isEmpty()) {
-        entries = entries.where("created_at <", to + " 23:59:60")
+    if (!range.to.isEmpty()) {
+        entries = entries.where("created_at <", range.to + " 23:59:60")
     }
 
     let page = entries.paginate(req, 30)

@@ -171,7 +171,7 @@ A sprint belongs to the team, across its boards. `status` is `planned` before it
 | GET | `/goals/:goal` | | `Goal` with `boards` and `tasks` |
 | PATCH | `/goals/:goal` | same fields | `Goal` |
 | DELETE | `/goals/:goal` | | 204 |
-| GET | `/teams/:team/calendar?from=&to=` | | `{ tasks: Task[], goals: Goal[] }`: tasks due, and goals ending, in the range (this month by default; 422 for a date that is not real) |
+| GET | `/teams/:team/calendar?from=&to=` | | `{ tasks: Task[], goals: Goal[] }`: tasks due, and goals ending, in the range (this month by default; 422 for a date that is not real, a range that ends before it starts, or one over 366 days) |
 
 A goal's `status` is `on_track`, `at_risk`, `off_track` or `done`. Its progress counts the tasks linked to it directly and every task on its boards.
 

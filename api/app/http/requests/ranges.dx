@@ -1,0 +1,30 @@
+import "savy/validation/validator"
+import "@/app/helpers/dates"
+
+struct DateRange {
+    from: string `validate:"nullable|date"`
+    to: string `validate:"nullable|date"`
+
+    // Fills a missing end with its default, then checks what a rule on one field cannot: the order, and a length cap
+    // so one request cannot walk the whole history.
+    fn within(defaultFrom: string, defaultTo: string, maxDays: long): DateRange throws Exception {
+        let range = DateRange { from: from, to: to }
+        if (range.from.isEmpty()) {
+            range.from = defaultFrom
+        }
+
+        if (range.to.isEmpty()) {
+            range.to = defaultTo
+        }
+
+        if (dates.before(range.to, range.from)) {
+            validator.reject("to", "The range ends before it starts.")
+        }
+
+        if (dates.daysBetween(range.from, range.to) > maxDays) {
+            validator.reject("to", "A range can cover ${maxDays} days at most.")
+        }
+
+        return range
+    }
+}

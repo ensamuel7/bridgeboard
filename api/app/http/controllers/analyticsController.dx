@@ -1,7 +1,9 @@
 import "http"
 import "savy/http/request"
 import "savy/http/response"
+import "savy/validation/validator"
 import "@/app/helpers/dates"
+import "@/app/http/requests/ranges"
 import "@/app/models/analytics" as "Analytics"
 import "@/app/models/user" as "User"
 
@@ -11,12 +13,8 @@ fn show(req: http.HttpRequest, me: User): http.HttpResponse throws Exception {
     return response.ok(report)
 }
 
-// At most two years, so one request cannot walk the whole history.
 private fn rangeOf(req: http.HttpRequest): Analytics.Range throws Exception {
-    let from: string = request.query(req, "from", dates.daysAgo(56))
-    let to: string = request.query(req, "to", dates.today())
-    response.abortUnless(dates.isDay(from) && dates.isDay(to), 422, "from and to are dates written YYYY-MM-DD.")
-    response.abortIf(dates.before(to, from), 422, "The range ends before it starts.")
-    response.abortIf(dates.daysBetween(from, to) > 731, 422, "A range can cover two years at most.")
-    return Analytics.Range { teamId: request.id(req, "team"), from: from, to: to }
+    let input = validator.validate(req, ranges.DateRange {})
+    let range = input.within(dates.daysAgo(56), dates.today(), maxDays: 731)
+    return Analytics.Range { teamId: request.id(req, "team"), from: range.from, to: range.to }
 }
