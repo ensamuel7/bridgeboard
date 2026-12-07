@@ -2,7 +2,7 @@
 
 Plan a team's work on boards, weeks and goals. BridgeBoard is a small, fast alternative to Jira, and a showcase for [Savy](https://github.com/ensamuel7/savy), the first web framework built on [Dex](https://github.com/ensamuel7/dex).
 
-Savy uses most of Dex's standard library to give the structure and developer experience of Laravel: routes with gates, controllers, Eloquent-style models, repositories, migrations, queues, events, notifications and broadcasting, with Dex's syntax sugar on top. The API compiles to one native binary; the app is React.
+Savy is a full-stack web framework built on most of Dex's standard library: routes with gates, controllers, models with their queries and relationships, repositories, migrations, queues, events, notifications and broadcasting, with Dex's syntax sugar on top. The API compiles to one native binary; the app is React.
 
 - **Teams and people.** Invitations by email, roles that hold permissions (Owner, Admin, Member and Viewer to start, plus your own), two-factor sign-in with an authenticator app and recovery codes.
 - **Boards.** Kanban columns with WIP limits; every change of status is confirmed and kept in the task's history with an optional note. Each board has its own key (`WEB-12`) and point scale.
@@ -14,9 +14,11 @@ Savy uses most of Dex's standard library to give the structure and developer exp
 
 Live updates run on [LiveThing](https://livething.dev), created by [Gyen Abubakar Sadick](https://github.com/gyenabubakar). Thank you, Gyen.
 
+[Emmanuel Sunday Akomaning](https://github.com/duixe) built many of the first-party libraries Savy uses under the hood, such as dexqu and the Redis client. Thank you, Sunday.
+
 ## Running it
 
-You need dex 0.9.64, Node 24 with pnpm, and Postgres.
+You need dex 0.9.64, Node 24 with pnpm, and Postgres or SQLite.
 
 ```sh
 pnpm install
@@ -39,7 +41,7 @@ cd .. && pnpm dev               # the app on :5173
 api/                  the Savy app
   routes/             every route, with the permission it needs: .can("tasks.update")
   app/http/           controllers (input, validation, output) and resources (JSON shapes)
-  app/models/         reading: Eloquent-style models and their query scopes
+  app/models/         reading: models, their relationships and query scopes
   app/repositories/   writing: each change with its rules, audit line and event
   app/services/       reusable pieces: notifications, two-factor
   app/gates/          who may do what, asked by every route's .can()

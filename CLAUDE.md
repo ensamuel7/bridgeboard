@@ -17,7 +17,7 @@ Monorepo: `api/` (Savy app in Dex) and `web/` (React 19 + Vite + Tailwind 4, sha
 - No app middleware unless the app needs its own: Savy's defaults already add the security headers, and throttling is on the routes.
 - Named arguments where values would be ambiguous (`Task.firstOfEachColumn(board.id, perColumn: 50)`). Structs and constants at the top of a file. Multi-step writes go in `DB.transaction`.
 - `json.of(value)` makes a `json.Value` of anything; `{}` is the empty object.
-- No mention of Laravel in code or comments. No file-header comments.
+- Never name other frameworks in code, comments or docs. No file-header comments.
 - Web: side sheets rather than modals; every change of a task's column opens the confirmation sheet.
 
 ## Verifying
